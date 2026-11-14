@@ -24,8 +24,7 @@ const mutable=[{width:2,samples:[{x:0,z:0}]}];assert(nearSampledRoad(mutable,0,0
 for(const [x,z]of [[0,0],[-300,-120],[202,61]])assert.equal(roadContains(x,z),original(ROADS,x,z,1.2));
 const world=new VoxelWorld(),hash=b=>createHash('sha256').update(b).digest('hex');
 // Release92 map oracle: changing the layout requires an explicit new baseline.
-// Removing four generated buildings clears the island bridge approaches;
-// the checked world diff is restricted to x50..75, y22..47, z202..229.
-assert.equal(hash(world.data),'1400753316aca89a032c0dbc2300549f5d725767a0c82d6ba6f2392a2e7cfca5');
-assert.equal(hash(new Uint8Array(world.surface.buffer)),'995465d1bbe3c03b6c5bd6d01ad3a636d8076dfe0b0c155bbf6304347d72b88a');
+// The Expo branch adds an east-bank route and extends the shoreline south of the old city.
+assert.equal(hash(world.data),'f7aaee1a44add8878b7ab80844f01159a83d71fa5428629ab2c02336ffeffae4');
+assert.equal(hash(new Uint8Array(world.surface.buffer)),'dcd7ad6e0fb2535acb44764985154bde7553310cf9f589d46a9fbcf9d6fda0df');
 console.log(JSON.stringify({passed:true,checks,bundOriginMapHashVerified:true}));
