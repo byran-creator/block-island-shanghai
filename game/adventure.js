@@ -31,11 +31,22 @@ export function createAdventure({scene,world,notify,beep,teleport,setFlying,getF
  sign('弹跳广场 · 踩上去！',95,13.2,339,'#d5fd87',3.6);sign('森林观景台',63.5,16,339.5,'#d5fd87',3);
  for(const c of CRYSTALS){const group=new THREE.Group();group.position.set(c.x,c.y,c.z);const gem=new THREE.Mesh(gemGeo,new THREE.MeshBasicMaterial({color:c.id==='deck'?'#ff98cb':'#bdff75'}));group.add(gem);const ring=new THREE.Mesh(new THREE.TorusGeometry(.68,.035,5,24),new THREE.MeshBasicMaterial({color:'#ffffdc',transparent:true,opacity:.7}));ring.rotation.x=Math.PI/2;group.add(ring);scene.add(group);crystals.push({data:c,group,gem});}
  const minimap=$('minimap'),mc=minimap.getContext('2d'),mapBg=document.createElement('canvas');mapBg.width=SIZE;mapBg.height=SIZE;const bg=mapBg.getContext('2d');
+ const showColumn=(x,z,y,id)=>{
+  if(y!==26||id!==1&&id!==9)return true;
+  if(z>=210&&z<=338&&x>=-133&&x<=35)return true; // Yuyuan
+  if(x>=215&&z>=174&&z<=357){
+   const edge=z<215?317:z<286?389:381;
+   return x<=edge;
+  }
+  if(z>=215)return true; // Existing islands and dive sites
+  if(x>=100)return x<=317&&z>=-160;
+  return x>=-176&&z>=-156;
+ };
  if(bg?.createImageData){
-  const imgData=bg.createImageData(SIZE,SIZE);mapBackgroundPixels(world,imgData.data);
+  const imgData=bg.createImageData(SIZE,SIZE);mapBackgroundPixels(world,imgData.data,showColumn);
   bg.putImageData(imgData,0,0);
  }else{
-  for(let x=WORLD_MIN;x<WORLD_MAX;x++)for(let z=WORLD_MIN;z<WORLD_MAX;z++){const y=world.ground(x,z),id=world.get(x,y-1,z);bg.fillStyle=y<WATER_LEVEL?'#236179':id===5?'#315b40':BLOCKS[id]?.color??'#46874e';bg.fillRect(x-WORLD_MIN,z-WORLD_MIN,1,1)}
+  for(let x=WORLD_MIN;x<WORLD_MAX;x++)for(let z=WORLD_MIN;z<WORLD_MAX;z++){const y=world.ground(x,z),id=world.get(x,y-1,z);bg.fillStyle=y<WATER_LEVEL||!showColumn(x,z,y,id)?'#236179':id===5?'#315b40':BLOCKS[id]?.color??'#46874e';bg.fillRect(x-WORLD_MIN,z-WORLD_MIN,1,1)}
  }
  function drawExpoPath(context,toPixel){
   context.strokeStyle='#97dfab';context.lineWidth=2;context.beginPath();
@@ -63,7 +74,7 @@ export function createAdventure({scene,world,notify,beep,teleport,setFlying,getF
  function open(id){if(panel)return;pause();panel=id;$(id).showModal();if(id==='paint-dialog'){const dc=$('paint-canvas').getContext('2d');dc.drawImage(poster,0,0,1024,448);}hud();}
  function close(){if(!panel)return;$(panel).close();panel=null;resume();}
  function paint(){if(near(LANDMARKS.gallery,6))open('paint-dialog');else notify('先到涂鸦街的白墙旁，再按 B。地图上的粉色墙标记就是它。');}
- function map(){open('map-dialog');$('map-dialog').scrollTop=0;}
+ function map(){open('map-dialog');$('map-dialog').querySelector('.map-sidebar-body')?.scrollTo(0,0);}
  function travel(p){if(state.race){notify('跑酷中不能传送；按 V 退出挑战后再使用。');return;}if(fastTravel(p)!==false){close();hud();notify('已传送到'+p.name);}}
  for(const p of TRAVEL_POINTS){const button=document.createElement('button');button.textContent=p.name;button.dataset.destination=p.id;button.onclick=()=>travel(p);$('map-destinations').appendChild(button);}
  $('large-map').addEventListener('click',e=>{const canvas=$('large-map'),rect=canvas.getBoundingClientRect(),isForced=document.body.classList.contains('force-landscape');const mx=isForced?((e.clientY-rect.top)/rect.height*canvas.width):((e.clientX-rect.left)/rect.width*canvas.width);const mz=isForced?((rect.right-e.clientX)/rect.width*canvas.height):((e.clientY-rect.top)/rect.height*canvas.height);const goal=getQuestTarget();if(goal&&Math.hypot(mx-(goal.x-WORLD_MIN)/SIZE*canvas.width,mz-(goal.z-WORLD_MIN)/SIZE*canvas.height)<28){notify(goal.label+'：'+goal.instruction);return;}const p=mapHit(mx,mz,canvas.width,28);if(p)travel(p);});

@@ -8,6 +8,7 @@ import {ShanghaiJourneyState} from '../game/shanghai-journey-state.js';
 const root=new T.Group(),geometry=new T.BoxGeometry(1,1,1),material=new T.MeshBasicMaterial(),makePart=()=>{const m=new T.Mesh(geometry,material);root.add(m);return m;};
 const rig=createBicyclePedaling({legs:[makePart(),makePart()],makePart});
 const first=rig.rigs[0].shoe.position.clone();rig.advance(.5);assert(first.distanceTo(rig.rigs[0].shoe.position)>.08,'A travelling bicycle must visibly pedal');
+assert(rig.rigs[0].shoe.position.z<first.z,'The upper pedal moves forward, towards the bicycle’s -Z front');
 for(let i=0;i<120;i++){rig.advance(.03);for(const r of rig.rigs){assert(Math.abs(r.upper.scale.y-.41)<1e-9&&Math.abs(r.shin.scale.y-.41)<1e-9,'Leg segments must not stretch');assert(Math.abs(r.shoe.position.y-r.pedal.position.y-.055)<1e-9,'Shoe stays on its pedal');}assert(Math.abs(rig.rigs[0].pedal.position.y+rig.rigs[1].pedal.position.y-1.02)<1e-9,'Opposing pedals remain half a turn apart');}
 const atRest=rig.rigs.map(r=>r.shoe.position.clone());for(let i=0;i<30;i++)rig.advance(0);assert(rig.rigs.every((r,i)=>r.shoe.position.equals(atRest[i])),'Stopping freezes the feet');
 const previous=globalThis.document,context=new Proxy({measureText:()=>({width:30})},{get:(o,k)=>o[k]??(()=>{})}),elements=new Map();
