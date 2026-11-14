@@ -21,7 +21,7 @@ export function onExpoPromenade(x,z) {
 export const EXPO = {
  palace:{x:340,z:334,rx:23,rz:19,top:52},
  arena:{x:326,z:294,rx:21,rz:15,top:43},
- arrival:{x:363.5,y:26,z:307.5,name:'中华艺术宫 · 世博园',viewTarget:{x:340,y:38,z:334}},
+ arrival:{x:377.5,y:26,z:303.5,name:'中华艺术宫 · 世博园',viewTarget:{x:340,y:39,z:334}},
  concert:{x:326.5,y:26,z:310.5,name:'梅赛德斯-奔驰文化中心',viewTarget:{x:326,y:31,z:294}},
  river:{x:296.5,y:26,z:315.5,name:'世博滨江 · 三道',viewTarget:{x:286,y:25,z:291}},
  bicycle:{x:302.5,z:316.5},
@@ -71,14 +71,17 @@ export function expoProtected(x,y,z) {
 // Use the existing terrain atlas. These color multipliers run only while meshing Expo chunks.
 const crownRed=[1.45,.43,.43], beamShadow=[1.02,.30,.28];
 const trackRed=[1.06,.70,.64], cycleGreen=[.61,.91,.87];
-const fascia=[.15,.23,.30], lowerHull=[.62,.67,.71], seats=[.26,.34,.44], arenaFloor=[.59,.53,.45];
+const fascia=[.15,.23,.30], lowerHull=[.62,.67,.71], seats=[.18,.38,.88], arenaFloor=[.59,.53,.45];
+const display=[.70,.80,1.65];
 export function expoShade(x,y,z,id) {
  if (id===8&&y>=26&&inside(x,z,EXPO.palace)) return y>=36&&y%2===0?beamShadow:crownRed;
+ if (id===8&&y>=32&&y<=34&&z===EXPO.palace.z-22&&Math.abs(x-EXPO.palace.x)<=20) return crownRed;
  if (inside(x,z,EXPO.arena)&&y>=25&&y<=42) {
   if(id===11) return fascia;
   if(id===7) return seats;
   if(id===6) return arenaFloor;
   if(id===3) return lowerHull;
+  if(id===12) return display;
  }
  if (id===8&&y===25&&z>=174&&z<=357) {
   const offset=x-expoBank(z);
