@@ -1,6 +1,7 @@
 import {nanpuSurfaceAt} from './bridge-road.js';
+import {SOUTH_ISLANDS} from './south-islands.js';
 // Game-scale Shanghai: east is +x, south is +z. Heights and distances are compressed.
-export const MAP_REVISION=11;
+export const MAP_REVISION=12;
 export const MAP_BOUNDS={min:-224,max:400};
 export const BUND_SHIFT=56;
 export const CITY={jinmao:{x:191.5,z:78.5,top:99},swfc:{x:217.5,z:90.5,top:112},shanghai:{x:189.5,z:106.5,top:136}};
@@ -31,11 +32,11 @@ const route=(id,name,points,width=2)=>({id,name,points,width});
 export const BRIDGES=[
  route('nanpu','南浦风格斜拉桥',[[176-BUND_SHIFT,190,26],[176-BUND_SHIFT,206,26],[192-BUND_SHIFT,206,26],[212,206,31],[255,206,31],[275,206,26],[282,206,26]],3),
  route('city','陆家嘴滨江步道',[[124,54,26],[139,54,26],[139,110,26],[183,122,26],[215,174,26]]),
- route('mountain','长江风格山岛桥',[[312,42,26],[328,42,31],[328,80,33],[330,75,34]]),
- route('forest','翡翠跨海桥',[[278,216,26],[318,217,29],[330,228,31],[331,240,35]]),
+ route('mountain','南部山岛桥',[[321,348,26],[313,360,26],[298,366,30],[SOUTH_ISLANDS.mountain.arrival.x,SOUTH_ISLANDS.mountain.arrival.z,34]]),
+ route('forest','翡翠跨海桥',[[305,342,26],[289,342,26],[279,342,28],[250,343,31],[SOUTH_ISLANDS.forest.arrival.x,SOUTH_ISLANDS.forest.arrival.z,35]]),
  route('sand','金沙跨海桥',[[30,190,26],[30,204,26],[65,210,28],[65,230,29]]),
  route('home','生活岛连接桥',[[65,230,29],[50,257,29],[45,285,26],[45,329,26],[75,329,26]]),
- route('outer','远岛连接桥',[[353,278,29],[363,328,32],[350,355,30]])
+ route('outer','远岛连接桥',[[346,349,26],[346,355,26],[360,367,29],[SOUTH_ISLANDS.outer.arrival.x,SOUTH_ISLANDS.outer.arrival.z,30]])
 ];
 export function bridgeSamples(b){const samples=[];for(let k=1;k<b.points.length;k++){const [ax,az,ay]=b.points[k-1],[bx,bz,by]=b.points[k],n=Math.max(Math.abs(bx-ax),Math.abs(bz-az))*2;for(let i=k===1?0:1;i<=n;i++){const t=i/n;samples.push({x:Math.round(ax+(bx-ax)*t),z:Math.round(az+(bz-az)*t),y:Math.round(ay+(by-ay)*t)});}}return samples;}
 export function cityProtected(x,y,z){

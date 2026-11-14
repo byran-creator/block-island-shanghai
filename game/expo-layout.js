@@ -1,8 +1,7 @@
 import {riverEastEdge} from './shanghai-map.js';
 
-// Game coordinates, east +x / south +z. Leave the old dive sites and outer bridge in place.
+// Game coordinates, east +x / south +z.
 const shore = [[173,216],[234,249],[259,267],[284,289],[308,293],[338,291],[357,299]];
-const landEnd = [[235,273],[259,282],[284,300],[300,333],[322,345],[350,344],[357,323]];
 function interpolate(points,z) {
  for (let i=1;i<points.length;i++) {
   const [az,ax]=points[i-1], [bz,bx]=points[i];
@@ -13,20 +12,27 @@ function interpolate(points,z) {
 export function expoBank(z) {
  return z<=234?Math.ceil(riverEastEdge(z))+2:interpolate(shore,z);
 }
+export function onExpoPromenade(x,z) {
+ if(z<174||z>357)return false;
+ const bank=expoBank(z);
+ return x>=bank&&x<=bank+(z<214?3:10);
+}
 
 export const EXPO = {
- palace:{x:325,z:334,rx:16,rz:14,top:54},
- arena:{x:317,z:301,rx:13,rz:10,top:39},
- arrival:{x:329.5,y:26,z:308.5,name:'中华艺术宫 · 世博园',viewTarget:{x:325,y:39,z:334}},
+ palace:{x:340,z:334,rx:23,rz:19,top:52},
+ arena:{x:326,z:294,rx:21,rz:15,top:43},
+ arrival:{x:363.5,y:26,z:307.5,name:'中华艺术宫 · 世博园',viewTarget:{x:340,y:38,z:334}},
+ concert:{x:326.5,y:26,z:310.5,name:'梅赛德斯-奔驰文化中心',viewTarget:{x:326,y:31,z:294}},
  river:{x:296.5,y:26,z:315.5,name:'世博滨江 · 三道',viewTarget:{x:286,y:25,z:291}},
  bicycle:{x:302.5,z:316.5},
- bounds:{minX:215,maxX:345,minZ:173,maxZ:357},
+ bounds:{minX:215,maxX:378,minZ:173,maxZ:357},
  signs:[
   [215.5,28.6,174.5,'浦东滨江 · 南行：南浦大桥 / 世博园'],
   [244.5,28.7,218.5,'世博滨江 · 漫步道 / 跑步道 / 骑行道'],
   [298.5,28.6,314.5,'世博园 · 向东：中华艺术宫'],
-  [317.5,29,313.5,'梅赛德斯-奔驰文化中心 · 演艺广场'],
-  [317.5,30,333.5,'中华艺术宫 · 2010 上海世博会中国馆'],
+  [304.5,28.4,271.5,'浦东南段 · 塘桥 / 南码头'],
+  [326.5,29.5,308.5,'梅赛德斯-奔驰文化中心 · 南入口'],
+  [332.5,30,319.5,'中华艺术宫 · 2010 上海世博会中国馆'],
   [309.5,29,326.5,'世博轴 · 世博源与阳光谷'],
   [319.5,30.3,350.5,'中华艺术宫站 · 地铁 8 号线 · 3号口地面标识']
  ]
@@ -49,16 +55,12 @@ export function addExpoLandmarkChunks(desired,point,size) {
  }
 }
 
-export function expoLandSpan(z) {
- if (z<235||z>357) return null;
- const bank=expoBank(z);
- return [bank,Math.max(bank+12,interpolate(landEnd,z))];
-}
-export const EXPO_SHORE = Array.from({length:123},(_,i)=>expoLandSpan(i+235));
-export function expoLand(x,z) {
- const span=EXPO_SHORE[z-235];
- return !!span&&x>=span[0]&&x<=span[1];
-}
+// North of the southern shoreline, the whole east side is mainland.
+export const PUDONG_LAND_START = -224;
+export const EXPO_SHORE = Array.from({length:582},(_,i)=>{
+ const z=i+PUDONG_LAND_START;
+ return z<=234?Math.floor(riverEastEdge(z))+2:expoBank(z);
+});
 
 const inside = (x,z,b,extra=0)=>Math.abs(x-b.x)<=b.rx+extra&&Math.abs(z-b.z)<=b.rz+extra;
 export function expoProtected(x,y,z) {
@@ -67,10 +69,17 @@ export function expoProtected(x,y,z) {
 }
 
 // Use the existing terrain atlas. These color multipliers run only while meshing Expo chunks.
-const crownRed=[1.15,.43,.45], beamShadow=[.82,.31,.34];
+const crownRed=[1.45,.43,.43], beamShadow=[1.02,.30,.28];
 const trackRed=[1.06,.70,.64], cycleGreen=[.61,.91,.87];
+const fascia=[.15,.23,.30], lowerHull=[.62,.67,.71], seats=[.26,.34,.44], arenaFloor=[.59,.53,.45];
 export function expoShade(x,y,z,id) {
- if (id===8&&y>=26&&inside(x,z,EXPO.palace)) return y>=40&&y%3===0?beamShadow:crownRed;
+ if (id===8&&y>=26&&inside(x,z,EXPO.palace)) return y>=36&&y%2===0?beamShadow:crownRed;
+ if (inside(x,z,EXPO.arena)&&y>=25&&y<=42) {
+  if(id===11) return fascia;
+  if(id===7) return seats;
+  if(id===6) return arenaFloor;
+  if(id===3) return lowerHull;
+ }
  if (id===8&&y===25&&z>=174&&z<=357) {
   const offset=x-expoBank(z);
   if (offset>=4&&offset<=5) return trackRed;
@@ -95,7 +104,7 @@ function buildPromenade(w) {
   }
   // Solid parapet, with a continuous footprint around the stepped shoreline.
   const next=expoBank(z+1);
-  if (z>=179&&(z<195||z>213)) {
+  if (z>=179&&(z<195||z>213)&&(z<340||z>344)&&z!==357) {
    w.fill(bank,26,z,Math.max(bank,next-1),26,z,9);
    if (z%12===2) {
     w.fill(bank,27,z,bank,28,z,3);
@@ -107,37 +116,63 @@ function buildPromenade(w) {
 
 function buildPalace(w) {
  const {x,z}=EXPO.palace;
- w.fill(x-17,25,z-17,x+17,25,z+15,9);
- for (const dx of [-7,7]) for (const dz of [-6,6]) {
-  w.fill(x+dx-2,26,z+dz-2,x+dx+2,41,z+dz+2,8);
-  w.fill(x+dx-2,26,z+dz-2,x+dx+2,26,z+dz+2,3);
+ w.fill(x-23,25,z-20,x+23,25,z+20,9);
+ for (const dx of [-9,9]) for (const dz of [-7,7]) {
+  w.fill(x+dx-2,26,z+dz-2,x+dx+2,39,z+dz+2,8);
+  w.fill(x+dx,27,z+dz-2,x+dx,36,z+dz-2,3);
+  w.fill(x+dx,27,z+dz+2,x+dx,36,z+dz+2,3);
  }
- // Four giant piers leave the ground-level plaza open beneath the flying roof.
- // Each successive squared tier adds paired cantilever beams on every face.
- for (const [y,rx,rz] of [[40,9,8],[43,11,10],[46,13,11],[49,15,13],[52,16,14]]) {
-  w.fill(x-rx,y,z-rz,x+rx,y+1,z+rz,8);
-  for (let dx=-(rx-2);dx<=rx-2;dx+=4) {
-   w.fill(x+dx,y+2,z-rz,x+dx+1,y+2,z+rz,8);
-  }
-  for (let dz=-(rz-2);dz<=rz-2;dz+=4) {
-   w.fill(x-rx,y+2,z+dz,x+rx,y+2,z+dz+1,8);
+ // The deep, visible underside is a lattice of cantilevers with recessed soffits.
+ for (const [y,rx,rz] of [[37,11,9],[39,13,11],[41,15,13],[43,17,15],[45,19,16],[47,21,18],[49,23,19]]) {
+  w.fill(x-rx+1,y+1,z-rz+1,x+rx-1,y+1,z+rz-1,3);
+  for(const dx of [-9,-5,-1,4,8])w.fill(x+dx,y,z-rz,x+dx+1,y+1,z+rz,8);
+  for(const dz of [-7,-3,2,6])w.fill(x-rx,y,z+dz,x+rx,y+1,z+dz+1,8);
+  for(const side of [-1,1]){
+   w.fill(x-rx,y+1,z+side*rz,x+rx,y+1,z+side*rz,8);
+   w.fill(x+side*rx,y+1,z-rz,x+side*rx,y+1,z+rz,8);
   }
  }
- // Floor inlays lead from the western plaza into the covered courtyard.
- w.fill(x-17,25,z-1,x+7,25,z+1,6);
- for (const dz of [-8,8]) w.fill(x-18,25,z+dz,x+14,25,z+dz,3);
+ w.fill(x-23,51,z-19,x+23,51,z+19,8);
+ w.fill(x-18,52,z-15,x+18,52,z+15,3);
+ for(const dx of [-16,0,16]){
+  w.fill(x+dx,26,z-22,x+dx,34,z-22,9);
+  w.fill(x+dx+1,32,z-22,x+dx+4,34,z-22,8);
+  w.set(x+dx+1,34,z-22,12);
+ }
+ w.fill(x-19,25,z-1,x+7,25,z+1,6);
 }
 
 function buildArena(w) {
  const {x,z,rx,rz}=EXPO.arena;
- for (const [y,scale,id] of [[26,.78,3],[27,.85,9],[28,.92,9],[29,1,9],[30,1,11],[31,1,11],[32,1,9],[33,.98,9],[34,.92,9],[35,.85,9],[36,.76,9],[37,.63,9],[38,.47,3]]) {
+ for (const [y,scale,id] of [[26,.78,3],[27,.82,3],[28,.85,3],[29,.90,3],[30,.94,3],[31,.97,3],[32,1,9],[33,1,11],[34,1,11],[35,1,9],[36,.99,9],[37,.96,9],[38,.90,9],[39,.82,9],[40,.70,9],[41,.53,9],[42,.31,9]]) {
   const a=rx*scale,b=rz*scale;
   for (let dx=-Math.floor(a);dx<=a;dx++) for (let dz=-Math.floor(b);dz<=b;dz++) {
-   if ((dx/a)**2+(dz/b)**2<=1) w.set(x+dx,y,z+dz,id);
+   const distance=(dx/a)**2+(dz/b)**2;
+   if(distance>1)continue;
+   const inner=(dx/(a-1.7))**2+(dz/(b-1.7))**2;
+   if(y>=39||inner>1)w.set(x+dx,y,z+dz,id);
   }
  }
- // Covered public entrance set back from the plaza.
- w.fill(x-2,26,z+6,x+2,28,z+10,0);
+ for(let dx=-16;dx<=16;dx++)for(let dz=-12;dz<=12;dz++){
+  const radius=Math.hypot(dx/16,dz/12);
+  if(radius>1)continue;
+  w.set(x+dx,25,z+dz,6);
+  const aisle=Math.abs(dx)<=2&&dz>0;
+  if(radius<.56||aisle||dz<-6&&Math.abs(dx)<=8)continue;
+  const tier=Math.min(5,Math.floor((radius-.56)*13));
+  if(tier)w.fill(x+dx,26,z+dz,x+dx,25+tier,z+dz,Math.abs(dz)<=1?9:7);
+ }
+ w.fill(x-2,26,z+7,x+2,29,z+15,0);
+ w.fill(x-2,25,z+8,x+2,25,z+17,9);
+ // The stage and hanging four-sided display are static voxels.
+ w.fill(x-7,26,z-8,x+7,27,z-4,3);
+ w.fill(x-6,28,z-8,x+6,32,z-8,11);
+ w.fill(x-5,30,z-7,x+5,31,z-7,12);
+ w.fill(x-2,35,z-2,x+2,37,z+2,3);
+ for(const side of [-1,1]){
+  w.fill(x-1,36,z+2*side,x+1,36,z+2*side,12);
+  w.fill(x+2*side,36,z-1,x+2*side,36,z+1,12);
+ }
 }
 
 function buildAxis(w) {
@@ -166,7 +201,7 @@ function buildAxis(w) {
 
 function buildPlazaEdge(w) {
  // Low public frontage keeps the arena and the Crown visible above the plaza.
- for (const [x,z,width,depth] of [[333,313,6,4],[328,351,6,3]]) {
+ for (const [x,z,width,depth] of [[371,325,6,4],[368,345,7,4]]) {
   w.fill(x,25,z,x+width,25,z+depth,9);
   w.fill(x,29,z,x+width,29,z+depth,9);
   w.fill(x+1,30,z+1,x+width-1,30,z+depth-1,3);
@@ -175,10 +210,35 @@ function buildPlazaEdge(w) {
   }
   w.fill(x,26,z,x+width,28,z,11);
  }
- for (const [x,z] of [[304,327],[304,341],[338,319],[333,319]]) {
+ for (const [x,z] of [[304,327],[304,341],[372,319],[375,338]]) {
   w.fill(x,26,z,x,29,z,4);
   w.fill(x-1,29,z-1,x+1,30,z+1,5);
   w.set(x,31,z,5);
+ }
+}
+
+function buildSouthPudong(w) {
+ // Street blocks inspired by Tangqiao and Nanmatou: loose residential slabs,
+ // low public frontage and open yards behind the continuous riverside park.
+ for(const x of [313,359]) w.fill(x-2,25,215,x+2,25,277,3);
+ w.fill(282,25,212,315,25,216,3);
+ for(const z of [222,248,271])w.fill(309,25,z-2,389,25,z+2,3);
+ for(const [x,z,rx,rz,h] of [
+  [330,234,6,4,15],[345,234,5,4,18],[377,233,7,4,13],
+  [333,259,7,5,12],[350,260,4,4,16],[378,258,7,5,11],
+  [352,283,5,4,12],[380,282,8,5,8]
+ ]){
+  w.fill(x-rx-1,25,z-rz-1,x+rx+1,25,z+rz+1,9);
+  const top=25+h;
+  w.fill(x-rx,26,z-rz,x+rx,top,z+rz,9);
+  w.fill(x-rx+1,top+1,z-rz+1,x+rx-1,top+1,z+rz-1,3);
+  for(let y=28;y<top;y+=3){
+   for(let dx=2-rx;dx<rx;dx+=3)for(const side of [-1,1]){
+    w.set(x+dx,y,z+side*rz,11);
+    w.set(x+dx+1,y,z+side*rz,11);
+   }
+   for(let dz=1-rz;dz<rz;dz+=3)for(const side of [-1,1])w.set(x+side*rx,y,z+dz,11);
+  }
  }
 }
 
@@ -188,8 +248,10 @@ export function buildExpo(w) {
  w.fill(298,25,311,325,25,318,9);
  w.fill(310,25,317,316,25,348,9);
  w.fill(325,25,305,332,25,318,9);
+ w.fill(310,25,346,320,25,360,9);
  buildPalace(w);
  buildArena(w);
  buildAxis(w);
  buildPlazaEdge(w);
+ buildSouthPudong(w);
 }
