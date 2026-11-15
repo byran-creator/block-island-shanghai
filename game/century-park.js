@@ -1,7 +1,9 @@
 export const CENTURY_PARK={
  bounds:{minX:316,maxX:383,minZ:45,maxZ:124},
- arrival:{x:321.5,y:26,z:58.5,name:'世纪公园 · 西入口',viewTarget:{x:332,y:27.5,z:63}},
+ arrival:{x:321.5,y:26,z:58.5,name:'世纪公园 · 西入口',viewTarget:{x:331,y:27.8,z:66}},
  lake:{x:342,z:85},
+ flowerClock:{minX:326,maxX:336,minZ:62,maxZ:71},
+ bridge:{rails:[356,360],fromZ:82,toZ:96},
  signs:[
   [324.5,30.1,58.5,'世纪公园 · 镜天湖 / 世纪花钟'],
   [342.5,29.0,67.5,'镜天湖 · 湖滨观景台'],
@@ -73,15 +75,11 @@ function gateAndClock(w){
  }
  w.fill(317,30,54,321,30,62,9);
  w.fill(318,31,55,320,31,61,3);
- // Flower clock face on a low rectangular planted bank, with a contrasting rim and hands.
- w.fill(326,25,61,336,25,70,9);
- w.disc(331,26,65,4.3,5);
- w.disc(331,26,65,3.65,10);
- for(let h=0;h<12;h++){
-  const a=h*Math.PI/6;
-  w.set(Math.round(331+3*Math.sin(a)),26,Math.round(65+3*Math.cos(a)),5);
- }
- for(const [x,z] of [[331,65],[331,64],[330,63],[332,65],[333,64],[334,63]])w.set(x,27,z,9);
+ // Two low terraces form the planter beneath the sloped floral clock.
+ const {minX,maxX,minZ,maxZ}=CENTURY_PARK.flowerClock;
+ w.fill(minX-1,25,minZ-1,maxX,25,maxZ,9);
+ w.fill(minX,26,minZ,maxX-1,26,maxZ-1,5);
+ w.fill(332,27,minZ,maxX-1,27,maxZ-1,5);
 }
 
 function waterfront(w){
@@ -93,24 +91,23 @@ function waterfront(w){
  for(const x of [339,343]){
   w.fill(x,26,69,x,26,72,4);
  }
- // Keep a level walking deck and express the real bridge's arch in its two side trusses.
- for(let z=80;z<=97;z++){
+ // The fabric sides and mast bases have real collision via these voxel supports.
+ const {rails,fromZ,toZ}=CENTURY_PARK.bridge;
+ for(let z=fromZ-2;z<=toZ+1;z++){
   for(let x=357;x<=359;x++)w.fill(x,24,z,x,25,z,9);
-  if(z<82||z>95)continue;
-  for(const x of [356,360]){
-   w.set(x,26,z,9);
-   const rise=Math.floor(4*Math.sin((z-81)/15*Math.PI));
-   w.set(x,27+rise,z,9);
-   if(z%3===0)w.fill(x,26,z,x,27+rise,z,9);
+  if(z>=fromZ&&z<toZ)for(const x of rails)w.set(x,26,z,9);
+ }
+ for(const z of [fromZ+1,toZ-2])for(const x of rails){
+  w.fill(x,w.surfaceAt(x,z)-1,z,x,27,z,9);
+ }
+ // Pebble beaches on the lake shelves, denser reeds on the quiet wetland side.
+ for(let z=69;z<=103;z++)for(let x=327;x<=378;x++){
+  if(w.surfaceAt(x,z)!==25||w.get(x,25,z))continue;
+  if(x<356)w.set(x,24,z,(x*3+z*5)%7<2?3:6);
+  else{
+   w.set(x,24,z,2);
+   if((x+z*3)%5<2)w.set(x,25,z,5);
   }
- }
- for(const z of [83,94])for(const x of [356,360]){
-  w.fill(x,w.surfaceAt(x,z)-1,z,x,30,z,9);
- }
- // Stone and soft reeds along the farther marsh shore, leaving the bird island unbridged.
- for(let z=76;z<=103;z++)for(let x=362;x<=378;x++){
-  if(w.surfaceAt(x,z)!==25||(x+z*3)%5!==0)continue;
-  w.set(x,25,z,5);
  }
 }
 
@@ -123,6 +120,15 @@ function fieldsAndWoodland(w){
  ])tree(w,x,z,h,r);
  for(let x=324;x<=330;x+=3)for(const z of [99,105,113]){
   if(w.get(x,25,z)===1)tree(w,x,z,4,2);
+ }
+ for(const [x,z,h] of [[326,96,5],[327,102,5],[332,107,5],[331,111,6],[333,115,5]])tree(w,x,z,h,2.4);
+ for(const [x,z,h] of [[334,70,5],[349,66,6],[352,102,6],[364,76,5],[374,100,6]]){
+  tree(w,x,z,h,2.6);
+  if(w.get(x,26,z)!==4)continue;
+  for(const [dx,dz] of [[-2,0],[2,0],[0,2]]){
+   w.set(x+dx,25+h,z+dz,5);
+   w.set(x+dx,24+h,z+dz,5);
+  }
  }
  for(let x=363;x<=372;x+=2)for(let z=47;z<=54;z++){
   w.set(x,25,z,2);
@@ -158,14 +164,14 @@ export function buildCenturyPark(w){
 export function centuryParkChunk(cx,cz,size){
  return (cx+1)*size>308&&cx*size<=bounds.maxX&&(cz+1)*size>bounds.minZ&&cz*size<=127;
 }
-const flowerFace=[1.25,.51,.72],cherry=[2.55,.70,1.65],sunflower=[1.1,.83,.11],trailTone=[.88,.82,.74];
+const cherry=[2.55,.70,1.65],sunflower=[1.1,.83,.11],trailTone=[.88,.82,.74],sail=[1.13,1.17,1.24];
 const runningTone=[1.12,.72,.65],cycleTone=[.62,.90,.80];
 export function centuryParkShade(x,y,z,id){
  if(x<308||x>bounds.maxX||z<bounds.minZ||z>127)return;
  if(id===6&&y===25)return trailTone;
  if(id===8&&y===25)return runningTone;
  if(id===3&&y===25&&x>350&&x<382&&z<=bounds.maxZ)return cycleTone;
- if(id===10&&x>=326&&x<=336&&z>=61&&z<=70&&y===26)return flowerFace;
- if(id===5&&x>=322&&x<=332&&z>=97&&z<=115&&y>=29)return cherry;
+ if(id===9&&x>=356&&x<=360&&z>=82&&z<96&&y>=24&&y<=27)return sail;
+ if(id===5&&x>=322&&x<=335&&z>=95&&z<=117&&y>=29)return cherry;
  if(id===12&&x>=363&&x<=372&&z>=47&&z<=54&&y===26)return sunflower;
 }

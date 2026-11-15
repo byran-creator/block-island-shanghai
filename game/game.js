@@ -23,6 +23,7 @@ import {createSettingsPanel} from './settings-panel.js';
 import {createChunkMesher,createChunkQueue} from './chunk-work.js';
 import {EXPO,expoChunk,expoShade,addExpoLandmarkChunks} from './expo-layout.js';
 import {CENTURY_PARK,centuryParkChunk,centuryParkShade} from './century-park.js';
+import {addCenturyParkDetails} from './century-park-details.js';
 import {createParkLife} from './park-life.js';
 import {createWorldCaption} from './world-caption.js';
 import {menuVisibleChunks} from './menu-background.js';
@@ -204,6 +205,7 @@ function updateRegionalSigns(point){
     const sign=createWorldCaption(text,{width:entry.width});
     sign.position.set(x,y,z);entry.group.add(sign);
    }
+   if(entry.region===CENTURY_PARK)addCenturyParkDetails(entry.group);
    scene.add(entry.group);
   }
   if(entry.group)entry.group.visible=near;

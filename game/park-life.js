@@ -8,12 +8,16 @@ import {pedestrianStepClear} from './pedestrian-traffic.js';
 import {styleNpc} from './npc-appearance.js';
 import {overlaps} from './world.js';
 
-const riverStops=Array.from({length:22},(_,i)=>270+i);
-export const EXPO_RIVER_WALK=[
- ...riverStops.map(z=>[expoBank(z)+2,z]),
- ...riverStops.slice().reverse().map(z=>[expoBank(z)+3,z]),
- [expoBank(riverStops[0])+1,riverStops[0]]
-];
+function riverLoop(start,end,inner,outer){
+ const stations=Array.from({length:end-start+1},(_,i)=>start+i);
+ return [
+  ...stations.map(z=>[expoBank(z)+inner,z]),
+  ...stations.reverse().map(z=>[expoBank(z)+outer,z]),
+  [expoBank(start)+inner,start]
+ ];
+}
+export const EXPO_RIVER_WALK=riverLoop(270,291,2,3);
+export const EXPO_RIVER_RUN=riverLoop(280,337,4,5);
 const sample=points=>routeSamples(points.map(([x,z])=>[x+.5,z+.5]));
 const parkActors=[
  ['guide','唐晴 · 公园志愿者',[323,59],'欢迎来世纪公园。面前是世纪花钟，沿右手边的步道就能到镜天湖。','第一次来，怎么逛？','先到木平台看湖，再往东走过云帆桥。想跑步的话，可以沿南边的红色慢跑道绕一圈。'],
@@ -26,7 +30,15 @@ const parkActors=[
 ];
 const expoActors=[
  ['walk','沈阿姨 · 滨江散步',.15,'我常顺着黄浦江散步，看江面一会儿，再往世博园走。','往哪走去中华艺术宫？','沿这条滨江道向南，到场馆前的广场再往内陆走。'],
- ['walk','陆鸣 · 滨江游客',.57,'今天时间够，就沿江慢慢逛。','附近有什么景色？','黄浦江对岸能看到老城区，往南走还能看到文化中心的银色圆屋顶。']
+ ['walk','陆鸣 · 滨江游客',.57,'今天时间够，就沿江慢慢逛。','附近有什么景色？','黄浦江对岸能看到老城区，往南走还能看到文化中心的银色圆屋顶。'],
+ ['run','乔雨 · 滨江跑者',.03,'顺着江风跑，今天这一趟很轻松。','跑道怎么走？','走脚下这条红色跑道。靠江的是步道，另一侧绿色的是骑行道。'],
+ ['run','小顾 · 夜跑爱好者',.15,'我习惯在圆屋顶亮灯之前跑完这一圈。','附近哪里能歇脚？','到文化中心附近的滨江广场，从跑道转到步道上就有地方停。'],
+ ['run','俞阿姨 · 滨江慢跑',.28,'我跑一会儿就走一会儿，沿江不急。','你从哪儿开始跑？','我从南边广场起跑，折回去的时候还能再看一遍对岸。'],
+ ['run','夏河 · 长跑爱好者',.40,'我今天练匀速。江边路长，跑起来有节奏。','前面是什么建筑？','银色圆顶是梅赛德斯-奔驰文化中心，再往东就是中华艺术宫。'],
+ ['run','贺晨 · 滨江晨跑',.53,'早上这一段最安静，船比人先忙起来。','晨跑有什么好看的？','跑过弯道时朝江面看，能看到从上游过来的船。'],
+ ['run','许悠 · 周末跑者',.65,'周末才有空来这里，今天约了朋友在广场见。','从哪里能看江？','沿靠江的步道更适合停下来。跑道窄，我一般先让到旁边。'],
+ ['run','凌舒 · 社区跑友',.78,'我住在浦东，傍晚常来这里跑一小段。','跑多远合适？','先到前面广场折返试试，觉得舒服再延长。'],
+ ['run','闻帆 · 夕阳跑者',.90,'跑到这一段，灯亮起来的时候很好看。','哪里能看夕阳？','往靠水的步道去，站在开阔处，能望到江对岸。']
 ];
 
 export function createParkLife({scene,world,getPos,getVehicles=()=>[]}){
@@ -76,9 +88,9 @@ export function createParkLife({scene,world,getPos,getVehicles=()=>[]}){
   return {wheels,pedaling:createBicyclePedaling({legs,makePart:(...args)=>cube(root,...args)})};
  }
  const routes={walk:sample(CENTURY_PARK_ROUTES.walking),run:sample(CENTURY_PARK_ROUTES.running),bike:sample(CENTURY_PARK_ROUTES.cycling)};
- const river=sample(EXPO_RIVER_WALK),b=CENTURY_PARK.bounds;
+ const river={walk:sample(EXPO_RIVER_WALK),run:sample(EXPO_RIVER_RUN)},b=CENTURY_PARK.bounds;
  const parkNear=p=>p.x>=b.minX-25&&p.x<=b.maxX+25&&p.z>=b.minZ-25&&p.z<=b.maxZ+25;
- const riverNear=p=>p.z>=248&&p.z<=317&&Math.abs(p.x-expoBank(p.z))<=32;
+ const riverNear=p=>p.z>=248&&p.z<=362&&Math.abs(p.x-expoBank(p.z))<=34;
  function place(actor,pose){
   actor.root.position.set(pose.x,26,pose.z);
   actor.root.rotation.y=pose.yaw;
@@ -87,7 +99,7 @@ export function createParkLife({scene,world,getPos,getVehicles=()=>[]}){
   const root=new THREE.Group();root.visible=false;scene.add(root);
   const people=items.map(([kind,npcRole,start,intro,question,answer],i)=>{
    const model=new THREE.Group();root.add(model);model.visible=false;
-   const route=isPark?routes[kind]:river;
+   const route=(isPark?routes:river)[kind];
    const actor={root:model,kind:'park-'+kind,person:true,npcRole,district:isPark?'century-park':'expo',
     guide:{intro,choices:[[question,answer]]},route,distance:route?route.lengthMeters*start:0,phase:i,
     speed:kind==='bike'?3.6:kind==='run'?2.5:1.05,

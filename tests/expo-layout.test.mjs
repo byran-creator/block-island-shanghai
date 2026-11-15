@@ -80,8 +80,10 @@ assert(parkVisits.has('306,58'),'The park path connects to the Pudong street');
 let visitor={x:306,y:26,z:58};
 const parkLife=createParkLife({scene:new THREE.Scene(),world,getPos:()=>visitor});
 const bikers=parkLife.people.filter(actor=>actor.pedaling);
+const riverRunners=parkLife.people.filter(actor=>actor.kind==='park-run'&&actor.district==='expo');
 assert.equal(bikers.length,2);
-assert.equal(parkLife.people.filter(actor=>actor.kind==='park-run').length,2);
+assert.equal(parkLife.people.filter(actor=>actor.kind==='park-run'&&actor.district==='century-park').length,2);
+assert.equal(riverRunners.length,8);
 for(const actor of parkLife.people){
  assert(actor.npcRole&&actor.guide.choices.length,'Every park and waterfront actor can be greeted');
  if(!actor.route)continue;
@@ -90,6 +92,7 @@ for(const actor of parkLife.people){
   for(const offset of actor.pedaling?[-.76,0,.76]:[0]){
    const x=at.x+Math.sin(at.yaw)*offset,z=at.z+Math.cos(at.yaw)*offset;
    assert(!blocked(x,26,z,.29)&&world.get(Math.floor(x),25,Math.floor(z)),'Authored routes have solid footing and clear scenery, including bike wheel positions');
+   if(actor.kind==='park-run'&&actor.district==='expo')assert.equal(world.get(Math.floor(x),25,Math.floor(z)),8,'Expo runners stay on the red running lane');
   }
  }
 }
@@ -102,8 +105,10 @@ parkLife.tick(1);
 assert(!first.root.visible&&first.distance===offscreen,'Park movement and rendering stop outside the region');
 const walker=parkLife.people.find(actor=>actor.district==='expo'),walkDistance=walker.distance;
 visitor={x:EXPO.river.x,y:26,z:EXPO.river.z};
+const runnerPositions=riverRunners.map(actor=>actor.distance);
 parkLife.tick(.05);
 assert(walker.root.visible&&walker.distance>walkDistance,'Expo waterfront walkers move in their own region');
+assert(riverRunners.every((actor,i)=>actor.root.visible&&actor.distance!==runnerPositions[i]),'All eight runners move around the waterfront');
 for(const [x,z] of [[369,-89],[331,12],[391,56],[354,142],[333,259]])assert(world.get(x,28,z),'The park is surrounded by developed parcels');
 for(const x of [-180,370]){
  assert(world.surfaceAt(x,-140)>=WATER_LEVEL,'The northern city still has land near the road loop');

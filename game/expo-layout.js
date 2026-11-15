@@ -309,4 +309,9 @@ export function buildExpo(w) {
  buildAxis(w);
  buildPlazaEdge(w);
  buildPudongQuarters(w);
+ // Keep the running lane legible where the arena plaza meets the waterfront.
+ for(let z=311;z<=315;z++){
+  const x=expoBank(z)+5;
+  w.set(x,25,z,8);
+ }
 }
