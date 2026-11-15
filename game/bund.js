@@ -15,7 +15,7 @@ import {createCustomsClock} from './customs-clock.js';
 import {roadSegmentOrientation} from './road-orientation.js';
 import * as THREE from './three.module.js';
 import {getBundGraniteTexture,getPeaceCopperRoofTexture,getHistoricWindowTexture,getRusticatedGraniteTexture,getCurtainWallTexture} from './shanghai-textures.js';
-import {riverCenter,CITY,MAP_BOUNDS,BUND_SHIFT} from './shanghai-map.js';
+import {riverCenter,CITY,NORTH_BANK_END,BUND_SHIFT} from './shanghai-map.js';
 import {windowLightGroup,lightGroupVisible} from './city-lighting.js';
 import {createCityTraffic,trafficSeed} from './city-traffic.js';
 import {pedestrianBlocked,pedestrianStepClear} from './pedestrian-traffic.js';
@@ -30,8 +30,9 @@ import {inSuzhou} from './waibaidu-layout.js';
 import {promenadeX,roadX,westSpine,roadContains,BUND_BUILDINGS,BUND_STREETS,ALL_BUILDINGS,CITY_BUILDINGS,buildingEntrance,AVENUE,AVENUE_POINTS,CENTURY,ROADS,CAR_ROUTES,routeSamples,layoutProtected,buildCity} from './city-layout.js';
 export {promenadeX,roadX,BUND_BUILDINGS,BUND_STREETS,ALL_BUILDINGS,CITY_BUILDINGS,buildingEntrance,AVENUE,AVENUE_POINTS,CENTURY,CAR_ROUTES};
 export const bundProtected=layoutProtected;
+const promenadeStart=NORTH_BANK_END+2;
 export function buildBund(w){
- for(let z=MAP_BOUNDS.min;z<=242;z++){const p=promenadeX(z),r=Math.round(roadX(z));for(let x=r-5;x<=p+2;x++){w.fill(x,18,z,x,24,z,3);w.set(x,25,z,x>=p-10?9:x>=r-3&&x<=r+3?3:1);w.fill(x,26,z,x,38,z,0);}}
+ for(let z=promenadeStart;z<=242;z++){const p=promenadeX(z),r=Math.round(roadX(z));for(let x=r-5;x<=p+2;x++){w.fill(x,18,z,x,24,z,3);w.set(x,25,z,x>=p-10?9:x>=r-3&&x<=r+3?3:1);w.fill(x,26,z,x,38,z,0);}}
  buildCity(w);
  w.fill(258,25,214,262,25,218,7);w.fill(258,26,214,262,30,230,0);w.fill(258,24,219,262,24,220,7);w.fill(258,23,221,262,23,222,7);w.fill(258,22,223,262,22,230,7);
  for(let x=178;x<=214;x++)for(let z=40;z<=58;z++)if(Math.abs(x-195)<2||Math.abs(z-49)<2)w.set(x,25,z,6);
@@ -366,7 +367,7 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
  }
  const cc=CITY_BUILDINGS.find(b=>b.id==='convention');for(const dx of [-4,4]){const orb=new THREE.Mesh(new THREE.SphereGeometry(3.2,20,12),new THREE.MeshPhongMaterial({color:'#9bcbd3',shininess:85}));orb.position.set(cc.x+dx,26+cc.h+1,cc.z);orb.userData.range=285;scene.add(orb);const ring=new THREE.Mesh(new THREE.TorusGeometry(3.25,.06,4,28),mat('#dbe5d7',true));ring.position.copy(orb.position);ring.rotation.x=Math.PI/2;ring.userData.range=285;scene.add(ring);}
  // A broad continuous observation deck, with seats and warm riverside edge lights.
- for(let z=-148;z<=240;z+=8){if(Math.abs(z-185)<9||inSuzhou(promenadeX(z),z))continue;const p=promenadeX(z),r=new THREE.Group();r.position.set(p+2.4,26,z+.5);const cuts=waterfrontParapetSpans(z,r.position.x,CRUISE_DOCK.z);for(const [a,b]of cuts){if(b<=a)continue;const dz=(a+b)/2-(z+.5);cube(r,'#deded5',0,.62,dz,.2,1.2,b-a);fixtures.add(r.position.x-.10,26.02,a,r.position.x+.10,27.22,b,'parapet');facadeLights.push(cube(r,'#ffdea0',0,.08,dz,.3,.12,b-a,true));}scene.add(r);}
+ for(let z=promenadeStart;z<=240;z+=8){if(Math.abs(z-185)<9||inSuzhou(promenadeX(z),z))continue;const p=promenadeX(z),r=new THREE.Group();r.position.set(p+2.4,26,z+.5);const cuts=waterfrontParapetSpans(z,r.position.x,CRUISE_DOCK.z);for(const [start,b]of cuts){const a=Math.max(promenadeStart,start);if(b<=a)continue;const dz=(a+b)/2-(z+.5);cube(r,'#deded5',0,.62,dz,.2,1.2,b-a);fixtures.add(r.position.x-.10,26.02,a,r.position.x+.10,27.22,b,'parapet');facadeLights.push(cube(r,'#ffdea0',0,.08,dz,.3,.12,b-a,true));}scene.add(r);}
  label('外滩大观景台 · 对岸陆家嘴',promenadeX(86)-15,29.2,86);
  const customsClock=createCustomsClock(scene,BUND_BUILDINGS.find(b=>b.kind==='clock'));
  function carModel(i,route){const appearance=cityCarAppearance(route,i);if(appearance){const car=createCitySpecialCar(appearance);scene.add(car.root);return car;}const root=new THREE.Group(),body=['#e7b44d','#75b7b2','#dc7274','#7395c6','#f0ecdb','#607181'][i%6];cube(root,body,0,.48,0,1.2,.7,2.5);cube(root,'#b5dde2',0,1,.1,1.04,.5,1.3);for(const x of [-.62,.62])for(const z of [-.78,.78])cube(root,'#263137',x,.25,z,.18,.48,.48);const lights=[];for(const x of [-.39,.39])lights.push(cube(root,'#fff5b8',x,.55,-1.28,.22,.16,.08,true));scene.add(root);return {root,lights};}

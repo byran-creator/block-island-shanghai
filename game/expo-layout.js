@@ -1,5 +1,7 @@
 import {riverEastEdge} from './shanghai-map.js';
 
+export const CENTURY_PARK_RESERVE={minX:327,maxX:383,minZ:45,maxZ:124};
+const park=CENTURY_PARK_RESERVE;
 // Game coordinates, east +x / south +z.
 const shore = [[173,216],[234,249],[259,267],[284,289],[308,293],[338,291],[357,299]];
 function interpolate(points,z) {
@@ -25,12 +27,13 @@ export const EXPO = {
  concert:{x:326.5,y:26,z:310.5,name:'梅赛德斯-奔驰文化中心',viewTarget:{x:326,y:31,z:294}},
  river:{x:296.5,y:26,z:315.5,name:'世博滨江 · 三道',viewTarget:{x:286,y:25,z:291}},
  bicycle:{x:302.5,z:316.5},
- bounds:{minX:215,maxX:378,minZ:173,maxZ:357},
+ bounds:{minX:215,maxX:394,minZ:173,maxZ:357},
  signs:[
   [215.5,28.6,174.5,'浦东滨江 · 南行：南浦大桥 / 世博园'],
   [244.5,28.7,218.5,'世博滨江 · 漫步道 / 跑步道 / 骑行道'],
   [298.5,28.6,314.5,'世博园 · 向东：中华艺术宫'],
   [304.5,28.4,271.5,'浦东南段 · 塘桥 / 南码头'],
+  [276.5,29,246.5,'南码头 · 滨江艺术仓'],
   [326.5,29.5,308.5,'梅赛德斯-奔驰文化中心 · 南入口'],
   [332.5,30,319.5,'中华艺术宫 · 2010 上海世博会中国馆'],
   [309.5,29,326.5,'世博轴 · 世博源与阳光谷'],
@@ -220,32 +223,80 @@ function buildPlazaEdge(w) {
  }
 }
 
-function buildSouthPudong(w) {
- // Street blocks inspired by Tangqiao and Nanmatou: loose residential slabs,
- // low public frontage and open yards behind the continuous riverside park.
- for(const x of [313,359]) w.fill(x-2,25,215,x+2,25,277,3);
- w.fill(282,25,212,315,25,216,3);
- for(const z of [222,248,271])w.fill(309,25,z-2,389,25,z+2,3);
- for(const [x,z,rx,rz,h] of [
+const southBlocks=[
   [330,234,6,4,15],[345,234,5,4,18],[377,233,7,4,13],
   [333,259,7,5,12],[350,260,4,4,16],[378,258,7,5,11],
   [352,283,5,4,12],[380,282,8,5,8],
   [327,220,5,3,10],[345,220,5,3,12],[375,217,6,4,10],
   [322,241,4,3,8],[347,244,4,2,7],[370,243,5,3,11],
-  [324,265,4,3,7],[371,265,4,2,8]
- ]){
-  w.fill(x-rx-1,25,z-rz-1,x+rx+1,25,z+rz+1,9);
-  const top=25+h;
-  w.fill(x-rx,26,z-rz,x+rx,top,z+rz,9);
-  w.fill(x-rx+1,top+1,z-rz+1,x+rx-1,top+1,z+rz-1,3);
-  for(let y=28;y<top;y+=3){
-   for(let dx=2-rx;dx<rx;dx+=3)for(const side of [-1,1]){
-    w.set(x+dx,y,z+side*rz,11);
-    w.set(x+dx+1,y,z+side*rz,11);
+  [324,265,4,3,7],[371,265,4,2,8],[289,233,6,4,11],[299,256,5,5,12],
+  [307,286,5,3,8],[380,319,6,3,10],[387,330,5,4,13],[385,348,6,4,9]
+];
+const eastBlocks=[
+ [331,-114,6,4,11],[354,-106,7,5,14],[369,-89,5,4,17],[394,-63,4,5,13],
+ [337,-39,6,4,14],[352,-43,5,5,19],[370,-22,5,4,11],[391,-21,5,5,16],
+ [331,12,5,5,15],[350,16,7,5,14],[373,20,6,4,17],[391,23,5,5,12],
+ [340,34,6,3,10],[369,34,5,4,11],[391,56,4,5,15],[392,87,4,5,12],
+ [391,113,4,5,17],[335,143,6,5,16],[354,142,7,4,12],[377,143,6,4,15],
+ [391,153,4,4,11],[329,166,5,4,16],[345,168,6,5,18],[371,171,7,5,13],
+ [389,182,5,5,14],[329,192,5,4,12],[354,198,5,4,14],[373,198,6,5,12]
+];
+
+function buildQuarterBlock(w,x,z,rx,rz,height,style){
+ const top=25+height,brick=style===1,wall=brick?8:9;
+ // Respect roads and earlier landmarks when filling parcels near city edges.
+ for(let px=x-rx-1;px<=x+rx+1;px++)for(let pz=z-rz-1;pz<=z+rz+1;pz++){
+  if(!w.get(px,25,pz)||w.get(px,26,pz)||w.get(px,28,pz))return;
+  if(Math.abs(px-x)<=rx&&Math.abs(pz-z)<=rz&&w.get(px,25,pz)===3)return;
+ }
+ w.fill(x-rx,25,z-rz,x+rx,25,z+rz,9);
+ w.fill(x-rx,26,z-rz,x+rx,top,z+rz,wall);
+ w.fill(x-rx+1,top+1,z-rz+1,x+rx-1,top+1,z+rz-1,style===2?9:3);
+ for(let y=28;y<top-1;y+=3){
+  for(const side of [-1,1]){
+   // Residential ribbon windows, brick terraces or pale stone bays.
+   for(let dx=1-rx;dx<rx-1;dx+=3){
+    w.fill(x+dx,y,z+side*rz,x+dx+1,y+1,z+side*rz,11);
+    if(style===0&&y>29&&dx%2===0)w.fill(x+dx,y-1,z+side*(rz+1),x+dx+1,y-1,z+side*(rz+1),9);
    }
-   for(let dz=1-rz;dz<rz;dz+=3)for(const side of [-1,1])w.set(x+side*rx,y,z+dz,11);
+   for(let dz=1-rz;dz<rz;dz+=3)w.set(x+side*rx,y,z+dz,11);
+   if(brick)w.fill(x-rx,y-1,z+side*rz,x+rx,y-1,z+side*rz,9);
   }
  }
+ if(style===2){
+  w.fill(x-rx,26,z+rz,x+rx,28,z+rz,11);
+  for(const dx of [-rx,0,rx])w.fill(x+dx,26,z+rz,x+dx,29,z+rz,3);
+  w.fill(x-rx,29,z+rz,x+rx,29,z+rz+1,9);
+ }
+ if(brick){
+  for(let dz=1-rz;dz<rz;dz++){
+   const roofY=top+rz-Math.abs(dz);
+   w.fill(x-rx+1,top+1,z+dz,x+rx-1,roofY,z+dz,8);
+  }
+ }
+}
+
+function buildPudongQuarters(w) {
+ for(const x of [313,359]) w.fill(x-2,25,215,x+2,25,277,3);
+ w.fill(282,25,212,315,25,216,3);
+ for(const z of [226,249,271])w.fill(309,25,z-2,389,25,z+2,3);
+ // Run the streets around the boundary of the future park and keep its floor grassy.
+ w.fill(park.minX,25,park.minZ,park.maxX,25,park.maxZ,1);
+ w.fill(park.minX-3,25,park.minZ-3,park.maxX+3,25,park.minZ-2,3);
+ w.fill(park.minX-3,25,park.maxZ+2,park.maxX+3,25,park.maxZ+3,3);
+ w.fill(park.minX-3,25,park.minZ-2,park.minX-2,25,park.maxZ+2,3);
+ w.fill(park.maxX+2,25,park.minZ-2,park.maxX+3,25,park.maxZ+2,3);
+ for(const [i,block] of [...southBlocks,...eastBlocks].entries())buildQuarterBlock(w,...block,i%3);
+ // Industrial waterfront silhouette inspired by the converted coal bunkers.
+ const x=276,z=239;
+ w.fill(x-5,25,z-6,x+5,25,z+6,9);
+ for(const dz of [-4,0,4]){
+  w.fill(x-3,26,z+dz-1,x+3,34,z+dz+1,3);
+  w.fill(x-4,34,z+dz-1,x+4,35,z+dz+1,9);
+ }
+ w.fill(x-4,30,z-6,x-4,32,z+6,11);
+ w.fill(x-5,33,z-6,x-3,33,z+6,9);
+ w.fill(x+3,36,z-5,x+3,39,z-4,8);
 }
 
 export function buildExpo(w) {
@@ -259,5 +310,5 @@ export function buildExpo(w) {
  buildArena(w);
  buildAxis(w);
  buildPlazaEdge(w);
- buildSouthPudong(w);
+ buildPudongQuarters(w);
 }

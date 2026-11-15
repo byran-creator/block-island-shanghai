@@ -1,5 +1,8 @@
 import {BUND_SHIFT} from './shanghai-map.js';
 
+export const NANPU_PYLONS=[208,267];
+export const NANPU_LEGS=[201,211];
+
 // One continuous height profile for the visible deck, traffic and player vehicles.
 export function nanpuSurfaceAt(x,z){
  if(x>=120-.5&&x<=283&&z>=203&&z<=210){

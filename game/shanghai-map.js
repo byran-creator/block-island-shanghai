@@ -1,4 +1,4 @@
-import {nanpuSurfaceAt} from './bridge-road.js';
+import {nanpuSurfaceAt,NANPU_PYLONS,NANPU_LEGS} from './bridge-road.js';
 import {SOUTH_ISLANDS} from './south-islands.js';
 // Game-scale Shanghai: east is +x, south is +z. Heights and distances are compressed.
 export const MAP_REVISION=12;
@@ -13,6 +13,12 @@ export const riverWestEdge=z=>riverCenter(z)-18-BUND_SHIFT;
 export const riverEastEdge=z=>riverCenter(z)+9;
 export const MAGNOLIA={x:Math.round(riverCenter(-66)-122),z:-66,top:83};
 export const inRiver=(x,z)=>x>=riverWestEdge(z)&&x<=riverEastEdge(z);
+// The developed river banks end beyond the northern road loop.
+export const NORTH_BANK_END=-150;
+export function northShoreHeight(x,z,height){
+ const edge=NORTH_BANK_END+Math.round(2*Math.sin(x*.037));
+ return z>=edge?height:Math.min(height,Math.max(9,25+(z-edge)*2));
+}
 // Revision 8 moves the west city as a unit; east-side landmarks and the islands stay fixed.
 export function migrateWestBankPoint(p){
  if(p&&p.z>=-160&&p.z<=242&&p.x<riverCenter(p.z)-10&&(p.z<202||p.x>=102)){p.x-=BUND_SHIFT;return true;}return false;
@@ -40,7 +46,7 @@ export const BRIDGES=[
 ];
 export function bridgeSamples(b){const samples=[];for(let k=1;k<b.points.length;k++){const [ax,az,ay]=b.points[k-1],[bx,bz,by]=b.points[k],n=Math.max(Math.abs(bx-ax),Math.abs(bz-az))*2;for(let i=k===1?0:1;i<=n;i++){const t=i/n;samples.push({x:Math.round(ax+(bx-ax)*t),z:Math.round(az+(bz-az)*t),y:Math.round(ay+(by-ay)*t)});}}return samples;}
 export function cityProtected(x,y,z){
- if(x>=206&&x<=257&&[208,255].some(px=>Math.abs(x-px)<=1)&&z>=200&&z<=212&&y>=10&&y<=59)return true;
+ if(y>=10&&y<=59&&z>=200&&z<=212&&NANPU_PYLONS.some(px=>Math.abs(x-px)<=1))return true;
  if(y>=25&&Object.values(CITY).some(p=>Math.abs(x+.5-p.x)<=12&&Math.abs(z+.5-p.z)<=13))return true;
  return BRIDGES.some(b=>b.samples.some(p=>Math.abs(x-p.x)<=b.width&&Math.abs(z-p.z)<=b.width&&y>=p.y-1&&y<=p.y+2));
 }
@@ -99,5 +105,12 @@ export function buildBridges(w,isRoad=()=>false){
   for(let i=10;i<samples.length-10;i+=28){const p=samples[i],next=samples[Math.min(i+2,samples.length-1)],alongX=Math.abs(next.x-p.x)>=Math.abs(next.z-p.z);for(const side of [-1,1]){const x=p.x+(alongX?0:side*(b.width+1)),z=p.z+(alongX?side*(b.width+1):0);if(isRoad(x,z)||BRIDGES.some(other=>other.samples.some(t=>Math.abs(x-t.x)<=other.width&&Math.abs(z-t.z)<=other.width)))continue;w.fill(x,Math.min(w.surfaceAt(x,z),p.y-1),z,x,p.y-1,z,9);w.set(x,p.y,z,9);w.set(x,p.y+1,z,12);}}
  }
  // Two H pylons, with clear headroom over the carriageway.
- for(const x of [208,255]){for(const z of [201,211]){w.fill(x-1,10,z-1,x+1,59,z+1,9);w.fill(x,49,z,x,58,z,10);}w.fill(x-1,55,201,x+1,57,211,9);}
+ for(const x of NANPU_PYLONS){
+  for(const z of NANPU_LEGS){
+   const ground=Math.min(25,w.surfaceAt(x,z)-1);
+   w.fill(x-1,ground,z-1,x+1,59,z+1,9);
+   w.fill(x,49,z,x,58,z,10);
+  }
+  w.fill(x-1,55,NANPU_LEGS[0],x+1,57,NANPU_LEGS[1],9);
+ }
 }

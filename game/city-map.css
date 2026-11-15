@@ -34,7 +34,7 @@ body.force-landscape #map-dialog[open] {
 .map-sidebar-body {min-height:0; overflow:auto; overscroll-behavior:contain; touch-action:pan-y; padding-right:4px;}
 .map-sidebar .map-quick-legend {margin:0 0 12px;}
 .map-sidebar .map-destinations {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:8px 0 14px;}
-.map-sidebar .map-destinations button {text-align:left; min-height:34px; padding:5px 8px; overflow-wrap:anywhere;}
+.map-sidebar .map-destinations button {text-align:left; min-height:34px; padding:5px 8px; font-size:clamp(12px,1.4vw,15px); overflow-wrap:anywhere;}
 .map-sidebar .map-guide {font-size:13px; line-height:1.6; padding:12px 0; border-top:1px solid #aac6c63b;}
 .map-sidebar .map-guide summary {cursor:pointer; color:#dcebe6;}
 body.force-landscape .map-layout {grid-template-columns:minmax(0,1fr) clamp(215px,37dvh,390px);}

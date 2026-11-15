@@ -11,7 +11,7 @@ import {buildWaibaidu,waibaiduProtected,WAIBAIDU} from './waibaidu-layout.js';
 import {EXPO,EXPO_SHORE,PUDONG_LAND_START,buildExpo,expoProtected,onExpoPromenade} from './expo-layout.js';
 import {SOUTH_ISLANDS} from './south-islands.js';
 import {ROADS} from './city-layout.js';
-import {riverTerrain,buildRiverfront,buildBridges,cityProtected,CITY,BRIDGES,PERSONAL,PEARL,MAGNOLIA,MAP_BOUNDS} from './shanghai-map.js';
+import {riverTerrain,northShoreHeight,buildRiverfront,buildBridges,cityProtected,CITY,BRIDGES,PERSONAL,PEARL,MAGNOLIA,MAP_BOUNDS} from './shanghai-map.js';
 export {CITY,BRIDGES} from './shanghai-map.js';
 export const WORLD_MIN=MAP_BOUNDS.min,WORLD_MAX=MAP_BOUNDS.max,SIZE=WORLD_MAX-WORLD_MIN, HEIGHT=144, CHUNK=16, WORLD_SHIFT=16, WATER_LEVEL=22.25;
 export const BLOCKS=[null,{name:'草方块',color:'#77ad42'},{name:'泥土',color:'#956a45'},{name:'石头',color:'#939e9c'},{name:'木头',color:'#88603d'},{name:'树叶',color:'#498548'},{name:'沙子',color:'#e5d59b'},{name:'木板',color:'#c29b61'},{name:'砖块',color:'#b76950'},{name:'明珠银白',color:'#deded5'},{name:'霓虹玫红',color:'#db6594'},{name:'蓝色玻璃',color:'#61c9df'},{name:'荧光晶砖',color:'#c4f77c'}];
@@ -49,6 +49,7 @@ export class VoxelWorld {
    if((x>=69&&x<=82&&z>=312&&z<=334)||(x>=82&&x<=139&&z>=315&&z<=358))h=25;
    h=riverTerrain(x,z,h);
    const shore=EXPO_SHORE[z-PUDONG_LAND_START];if(shore!==undefined&&x>=shore&&!(x>=254&&x<=266&&z>=219&&z<=236))h=25;
+   if(z<-147)h=northShoreHeight(x,z,h);
    this.surface[(z-WORLD_MIN)*SIZE+x-WORLD_MIN]=h+1;
    const desert=Math.hypot(x-65,z-230)<28;
    for(let y=0;y<=h;y++)this.set(x,y,z,y===h?(h<WATER_LEVEL||desert?6:1):y<h-3?3:2);

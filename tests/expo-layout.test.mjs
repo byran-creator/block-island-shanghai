@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import * as THREE from '../game/three.module.js';
-import {EXPO,expoBank,addExpoLandmarkChunks} from '../game/expo-layout.js';
-import {VoxelWorld,overlaps,CHUNK} from '../game/world.js';
+import {EXPO,CENTURY_PARK_RESERVE,expoBank,addExpoLandmarkChunks} from '../game/expo-layout.js';
+import {VoxelWorld,overlaps,CHUNK,COURSES,SIZE,WATER_LEVEL,WORLD_MIN} from '../game/world.js';
 import {createBund} from '../game/bund.js';
+import {promenadeX} from '../game/city-layout.js';
 import {TRAVEL_POINTS,safeLanding} from '../game/map-travel.js';
 import {migrateSouthIslandsSave} from '../game/city-migration.js';
+import {layoutCityMapLabels} from '../game/city-map-labels.js';
 
 const ctx=new Proxy({}, {get:(_,key)=>key==='measureText'?text=>({width:text.length*16}):
  key==='createLinearGradient'||key==='createRadialGradient'?()=>({addColorStop(){}}):()=>{}});
@@ -47,6 +49,32 @@ assert(visited.has(EXPO.arena.x+','+EXPO.arena.z),'Walk into the arena from Luji
 assert(world.get(EXPO.arena.x,40,EXPO.arena.z),'Arena has a closed roof');
 assert(world.get(EXPO.arena.x+14,29,EXPO.arena.z+3),'Raised spectator tiers');
 for(let z=15;z<357;z++)for(const x of [350,375,397])assert.equal(world.surfaceAt(x,z),26,'East city is continuous mainland');
+const park=CENTURY_PARK_RESERVE;
+const skyCourse=COURSES.find(course=>course.id==='cliff').bounds;
+assert(park.minX<skyCourse.x1&&park.maxX>skyCourse.x2&&park.minZ<skyCourse.z1&&park.maxZ>skyCourse.z2);
+for(let x=park.minX;x<=park.maxX;x++)for(let z=park.minZ;z<=park.maxZ;z++){
+ assert.equal(world.get(x,25,z),1,'The park reserve remains grass beneath the sky course');
+ assert.equal(world.get(x,26,z),0,'No ground structures in the undeveloped reserve');
+}
+for(const [x,z] of [[369,-89],[331,12],[391,56],[354,142],[333,259]])assert(world.get(x,28,z),'The reserve is surrounded by developed parcels');
+for(const x of [-180,370]){
+ assert(world.surfaceAt(x,-140)>=WATER_LEVEL,'The northern city still has land near the road loop');
+ assert(world.surfaceAt(x,-180)<WATER_LEVEL,'The exposed flat north edge has been replaced by water');
+}
+assert(world.ground(promenadeX(-180),-180)<WATER_LEVEL,'The old promenade does not extend into the trimmed north shoreline');
+for(const z of [201,211]){
+ assert(world.get(208,45,z),'The west pylon is retained');
+ assert(!world.get(255,45,z),'The old east pylon is cleared');
+ assert.equal(world.surfaceAt(267,z),26,'The new legs stand on the east bank');
+ assert(world.get(267,26,z)&&world.get(267,45,z),'The east pylon reaches the ground');
+}
+const labels=layoutCityMapLabels({measureText(name){return {width:name.length*parseInt(this.font.split(' ')[1],10)};}},v=>(v-WORLD_MIN)*800/SIZE,800);
+for(const name of ['南京路步行街','豫园','外滩','陆家嘴','中华艺术宫','梅赛德斯-奔驰文化中心','世纪公园预留地','南浦大桥','外白渡桥','黄浦江']){
+ assert(labels.some(label=>label.name===name&&label.font===25),name+' remains visible alongside other landmarks');
+}
+for(const name of ['东方明珠','上海中心','朵云书院','金茂大厦','环球金融中心']){
+ assert(labels.some(label=>label.name===name&&label.font===20),name+' remains visible around the dense Lujiazui skyline');
+}
 const old={version:6,mapRevision:11,pos:{x:331,y:35,z:240},edits:[['331,35,240',4],['350,30,355',7],['70,26,329',8]],life:{furniture:[{x:330,y:35,z:250,storage:{7:4}}],home:{x:330,y:34,z:75}}};
 const moved=migrateSouthIslandsSave(old);
 assert.deepEqual(moved.pos,{x:224,y:35,z:343});

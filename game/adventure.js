@@ -5,6 +5,7 @@ import {LINE10_WORLD_STATIONS} from './metro-line10-layout.js';
 import {yuyuanWalkRoute} from './yuyuan-access.js';
 import {drawQuestTarget} from './quest-guidance.js';
 import {drawMapPlayer} from './map-heading.js';
+import {layoutCityMapLabels,drawCityMapLabels} from './city-map-labels.js';
 import {mapBackgroundPixels} from './map-background.js';
 import * as THREE from './three.module.js';
 import {SIZE,WORLD_MIN,WORLD_MAX,BLOCKS,LANDMARKS,COURSE,COURSES,courseById,WORLD_SHIFT,WATER_LEVEL,CRYSTALS,CITY,overlaps} from './world.js';
@@ -14,7 +15,7 @@ import {ROADS,roadX} from './city-layout.js';
 import {SHOW_VIEW} from './drone-show.js';
 import {createPearlShow} from './pearl-show.js';
 import {TRAVEL_POINTS,mapPosition,mapHit} from './map-travel.js';
-import {EXPO,expoBank} from './expo-layout.js';
+import {expoBank} from './expo-layout.js';
 const $=id=>document.getElementById(id);
 export function createAdventure({scene,world,notify,beep,teleport,setFlying,getFlying,pause,resume,burst,setNight,lookAt=()=>{},onProgress=()=>{},fastTravel=teleport,getQuestTarget=()=>null,getYaw=()=>0,grantPearlSnack=()=>{}}){
  createPearlObservation(scene);
@@ -31,22 +32,12 @@ export function createAdventure({scene,world,notify,beep,teleport,setFlying,getF
  sign('弹跳广场 · 踩上去！',95,13.2,339,'#d5fd87',3.6);sign('森林观景台',63.5,16,339.5,'#d5fd87',3);
  for(const c of CRYSTALS){const group=new THREE.Group();group.position.set(c.x,c.y,c.z);const gem=new THREE.Mesh(gemGeo,new THREE.MeshBasicMaterial({color:c.id==='deck'?'#ff98cb':'#bdff75'}));group.add(gem);const ring=new THREE.Mesh(new THREE.TorusGeometry(.68,.035,5,24),new THREE.MeshBasicMaterial({color:'#ffffdc',transparent:true,opacity:.7}));ring.rotation.x=Math.PI/2;group.add(ring);scene.add(group);crystals.push({data:c,group,gem});}
  const minimap=$('minimap'),mc=minimap.getContext('2d'),mapBg=document.createElement('canvas');mapBg.width=SIZE;mapBg.height=SIZE;const bg=mapBg.getContext('2d');
- const showColumn=(x,z,y,id)=>{
-  if(y!==26||id!==1&&id!==9)return true;
-  if(z>=210&&z<=338&&x>=-133&&x<=35)return true; // Yuyuan
-  if(x>=215&&z>=174&&z<=357){
-   const edge=z<215?317:z<286?389:381;
-   return x<=edge;
-  }
-  if(z>=215)return true; // Existing islands and dive sites
-  if(x>=100)return x<=317&&z>=-160;
-  return x>=-176&&z>=-156;
- };
+ let cityMapLabels;
  if(bg?.createImageData){
-  const imgData=bg.createImageData(SIZE,SIZE);mapBackgroundPixels(world,imgData.data,showColumn);
+  const imgData=bg.createImageData(SIZE,SIZE);mapBackgroundPixels(world,imgData.data);
   bg.putImageData(imgData,0,0);
  }else{
-  for(let x=WORLD_MIN;x<WORLD_MAX;x++)for(let z=WORLD_MIN;z<WORLD_MAX;z++){const y=world.ground(x,z),id=world.get(x,y-1,z);bg.fillStyle=y<WATER_LEVEL||!showColumn(x,z,y,id)?'#236179':id===5?'#315b40':BLOCKS[id]?.color??'#46874e';bg.fillRect(x-WORLD_MIN,z-WORLD_MIN,1,1)}
+  for(let x=WORLD_MIN;x<WORLD_MAX;x++)for(let z=WORLD_MIN;z<WORLD_MAX;z++){const y=world.ground(x,z),id=world.get(x,y-1,z);bg.fillStyle=y<WATER_LEVEL?'#236179':id===5?'#315b40':BLOCKS[id]?.color??'#46874e';bg.fillRect(x-WORLD_MIN,z-WORLD_MIN,1,1)}
  }
  function drawExpoPath(context,toPixel){
   context.strokeStyle='#97dfab';context.lineWidth=2;context.beginPath();
@@ -56,7 +47,7 @@ export function createAdventure({scene,world,notify,beep,teleport,setFlying,getF
   }
   context.stroke();
  }
- function drawMap(canvas,context,pos){const s=canvas.width/SIZE,m=v=>(v-WORLD_MIN)*s;context.imageSmoothingEnabled=false;context.fillStyle='#236179';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(mapBg,0,0,canvas.width,canvas.height);context.lineWidth=Math.max(.8,s*3);context.strokeStyle='#4b6779';for(const road of ROADS){context.beginPath();road.samples.forEach((p,i)=>i?context.lineTo(m(p.x),m(p.z)):context.moveTo(m(p.x),m(p.z)));context.stroke();}context.strokeStyle='#c5a3cd';context.beginPath();LINE10_WORLD_STATIONS.forEach((p,i)=>i?context.lineTo(m(p.x),m(p.z)):context.moveTo(m(p.x),m(p.z)));context.stroke();context.strokeStyle='#c5ae7b';context.beginPath();yuyuanWalkRoute(world).forEach((p,i)=>i?context.lineTo(m(p[0]),m(p[1])):context.moveTo(m(p[0]),m(p[1])));context.stroke();context.strokeStyle='#e5b85a';context.lineWidth=Math.max(1,s*5);context.beginPath();context.moveTo(m(-188),m(66));context.lineTo(m(roadX(66)-4),m(66));context.stroke();for(const [key,l] of Object.entries(LANDMARKS)){if(['deck','skyGarden','skyDeck','jinmaoDeck','swfcDeck'].includes(key))continue;context.fillStyle=key==='tower'?'#ff76ae':'#ffffff';context.fillRect(m(l.x)-2,m(l.z)-2,4,4)}for(const b of BUND_BUILDINGS){context.fillStyle='#ffdc8d';context.fillRect(m(b.x)-2,m(b.z)-2,4,4);}for(const c of CRYSTALS)if(!state.collected.has(c.id)){context.fillStyle=c.requires&&!state.painted?'#798687':'#d8ff83';context.beginPath();context.arc(m(c.x),m(c.z),2.6,0,Math.PI*2);context.fill();}if(canvas.width>=400){drawExpoPath(context,m);context.font='bold 13px sans-serif';context.textAlign='center';context.lineWidth=3;context.strokeStyle='#15323d';context.fillStyle='#fff';for(const [text,x,z] of [['东方明珠',126,27],['金茂',191,78],['环球',225,86],['上海中心',189,120],['白玉兰',82,-66],['黄浦江',85,87],['外滩街区',-8,86],['南浦风格桥',238,211],['南部山岛',LANDMARKS.mountain.x,LANDMARKS.mountain.z],['翡翠林岛',LANDMARKS.forest.x,LANDMARKS.forest.z+13],['金沙岛',65,244],['远岛',LANDMARKS.outer.x,LANDMARKS.outer.z],['生活岛',75,321],['中心绿地',195,49],['生存营地',131,303],['中华艺术宫',EXPO.palace.x,EXPO.palace.z+12],['文化中心',EXPO.arena.x+10,EXPO.arena.z-8]]){context.strokeText(text,m(x),m(z));context.fillText(text,m(x),m(z));}}if(canvas.width>=400){for(const p of TRAVEL_POINTS){const q=mapPosition(p,canvas.width);context.fillStyle='#72e5e5';context.strokeStyle='#102e3b';context.lineWidth=2.5;context.beginPath();context.arc(q.x,q.y,7,0,Math.PI*2);context.fill();context.stroke();}}drawQuestTarget(context,getQuestTarget(),canvas.width,WORLD_MIN,SIZE,pos);drawMapPlayer(context,pos,getYaw(),canvas.width,WORLD_MIN,SIZE);}
+ function drawMap(canvas,context,pos){const s=canvas.width/SIZE,m=v=>(v-WORLD_MIN)*s;context.imageSmoothingEnabled=false;context.fillStyle='#236179';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(mapBg,0,0,canvas.width,canvas.height);context.lineWidth=Math.max(.8,s*3);context.strokeStyle='#4b6779';for(const road of ROADS){context.beginPath();road.samples.forEach((p,i)=>i?context.lineTo(m(p.x),m(p.z)):context.moveTo(m(p.x),m(p.z)));context.stroke();}context.strokeStyle='#c5a3cd';context.beginPath();LINE10_WORLD_STATIONS.forEach((p,i)=>i?context.lineTo(m(p.x),m(p.z)):context.moveTo(m(p.x),m(p.z)));context.stroke();context.strokeStyle='#c5ae7b';context.beginPath();yuyuanWalkRoute(world).forEach((p,i)=>i?context.lineTo(m(p[0]),m(p[1])):context.moveTo(m(p[0]),m(p[1])));context.stroke();context.strokeStyle='#e5b85a';context.lineWidth=Math.max(1,s*5);context.beginPath();context.moveTo(m(-188),m(66));context.lineTo(m(roadX(66)-4),m(66));context.stroke();for(const [key,l] of Object.entries(LANDMARKS)){if(['deck','skyGarden','skyDeck','jinmaoDeck','swfcDeck'].includes(key))continue;context.fillStyle=key==='tower'?'#ff76ae':'#ffffff';context.fillRect(m(l.x)-2,m(l.z)-2,4,4)}for(const b of BUND_BUILDINGS){context.fillStyle='#ffdc8d';context.fillRect(m(b.x)-2,m(b.z)-2,4,4);}for(const c of CRYSTALS)if(!state.collected.has(c.id)){context.fillStyle=c.requires&&!state.painted?'#798687':'#d8ff83';context.beginPath();context.arc(m(c.x),m(c.z),2.6,0,Math.PI*2);context.fill();}if(canvas.width>=400){drawExpoPath(context,m);cityMapLabels??=layoutCityMapLabels(context,m,canvas.width);drawCityMapLabels(context,cityMapLabels);}if(canvas.width>=400){for(const p of TRAVEL_POINTS){const q=mapPosition(p,canvas.width);context.fillStyle='#72e5e5';context.strokeStyle='#102e3b';context.lineWidth=2.5;context.beginPath();context.arc(q.x,q.y,7,0,Math.PI*2);context.fill();context.stroke();}}drawQuestTarget(context,getQuestTarget(),canvas.width,WORLD_MIN,SIZE,pos,false);drawMapPlayer(context,pos,getYaw(),canvas.width,WORLD_MIN,SIZE);}
  function hud(){
   $('quest-count').textContent=`${state.collected.size} / 5`;$('quest-fill').style.width=`${state.collected.size*20}%`;
   $('quest-title').textContent=state.completed?'明珠已经点亮！':'寻找 5 枚灵感晶体';
