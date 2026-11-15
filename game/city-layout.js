@@ -3,7 +3,7 @@ import {riverCenter,inRiver,CITY,PEARL,MAGNOLIA,MAP_BOUNDS,BUND_SHIFT,BRIDGES} f
 import {buildingStyle,buildArchitecture} from './city-architecture.js';
 import {yuyuanReserved} from './yuyuan-layout.js';
 import {xintiandiReserved} from './xintiandi-layout.js';
-import {WUKANG,wukangReserved} from './wukang-layout.js';
+import {WUKANG,WUKANG_ROAD_WIDTH,wukangReserved} from './wukang-layout.js';
 import {westStreets,westRoadAt,westRoadPlot,buildWestStreets} from './west-streets.js';
 import {roundedRoad} from './road-geometry.js';
 import {WAIBAIDU,inSuzhou} from './waibaidu-layout.js';
@@ -251,7 +251,7 @@ const bridgeTraffic=CAR_ROUTES.find(r=>r.id==='bridge').samples;
 const bridgeNext=routeSamples(roundedRoad(bridgeTraffic.map(p=>({...p,x:Math.abs(p.x-(roadX(p.z)-2))<.8&&p.z>=14?p.x+2+(p.z>112&&p.z<136?4*Math.sin(Math.PI*(p.z-112)/24):0):p.x})).filter((p,i,a)=>i===0||i===a.length-1||Math.abs((p.x-a[i-1].x)*(a[i+1].z-p.z)-(p.z-a[i-1].z)*(a[i+1].x-p.x))>.001).map(p=>[p.x,p.z,p.y]),7));
 bridgeTraffic.splice(0,bridgeTraffic.length,...bridgeNext);bridgeTraffic.lengthMeters=bridgeNext.lengthMeters;
 const establishedRoads=ROADS.slice();
-ROADS.push(...WEST_ROADS,{id:'wukang-road',name:'武康路',width:2.45,samples:routeSamples(WUKANG.road),regionalVoxels:true});
+ROADS.push(...WEST_ROADS,{id:'wukang-road',name:'武康路',width:WUKANG_ROAD_WIDTH,samples:routeSamples(WUKANG.road),regionalVoxels:true});
 const islandLinks=BRIDGES.filter(b=>b.id==='sand'||b.id==='home');
 for(const list of [BACK_BUILDINGS,WING_BUILDINGS,DENSE_BUILDINGS,plots])for(let i=list.length-1;i>=0;i--){const b=list[i];
  if(!/^bund-(?:back|infill)/.test(b.id))continue;

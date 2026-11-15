@@ -186,13 +186,11 @@ for(let tile=0;tile<14;tile++){
 const atlas=new THREE.CanvasTexture(atlasCanvas);atlas.magFilter=THREE.NearestFilter;atlas.minFilter=THREE.NearestFilter;atlas.colorSpace=THREE.SRGBColorSpace;
 const terrainMaterial=new THREE.MeshLambertMaterial({map:atlas,vertexColors:true});
 const chunks=new Map();
-const xintiandiTerrainShade=(x,y,z,id)=>xintiandiShade(x,y,z,id)??westStreetShade(x,y,z,id);
-const wukangTerrainShade=(x,y,z,id)=>wukangShade(x,y,z,id)??westStreetShade(x,y,z,id);
+const puxiTerrainShade=(x,y,z,id)=>xintiandiShade(x,y,z,id)??wukangShade(x,y,z,id)??westStreetShade(x,y,z,id);
 function chunkShade(cx,cz){
- if(wukangChunk(cx,cz,CHUNK))return wukangTerrainShade;
+ if(wukangChunk(cx,cz,CHUNK)||xintiandiChunk(cx,cz,CHUNK))return puxiTerrainShade;
  if(centuryParkChunk(cx,cz,CHUNK))return centuryParkShade;
  if(expoChunk(cx,cz,CHUNK))return expoShade;
- if(xintiandiChunk(cx,cz,CHUNK))return xintiandiTerrainShade;
  if(westStreetChunk(cx,cz,CHUNK))return westStreetShade;
 }
 function chunkTask(key){const [cx,cz]=key.split(',').map(Number);return createChunkMesher({world,cx,cz,chunk:CHUNK,height:HEIGHT,shade:chunkShade(cx,cz),skip:(x,y,z,id)=>id===9&&nanpuDeckCell(x,y,z)});}

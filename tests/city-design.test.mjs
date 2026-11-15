@@ -63,17 +63,17 @@ for(const r of WEST_ROADS)for(let i=0;i<r.samples.length;i+=4){
   assert(!overlaps(world,x,26,z,.34),r.id+' has no building across the roadway');
  }
 }
-for(let x=-267;x<=-237;x++)for(let z=154;z<=172;z++){
- assert(world.get(x,25,z)&&!overlaps(world,x+.5,26,z+.5)&&!roadContains(x,z),'Wukang Mansion has a dry, unobstructed reserve');
+for(let x=-246;x<=-243;x++)for(let z=184;z<=189;z++){
+ assert(world.get(x,25,z)&&!overlaps(world,x+.5,26,z+.5)&&!roadContains(x,z),'Shanghai Library station retains an unobstructed approach');
 }
 const wukang=TRAVEL_POINTS.find(p=>p.id==='wukang'),wukangPin=mapPosition(wukang,800);
 assert.deepEqual(safeLanding(world,wukang),wukang,'The plaza is a clear Wukang arrival point');
 assert.equal(mapHit(wukangPin.x,wukangPin.y,800).id,'wukang');
 assert(mapLabels.some(label=>label.name==='武康大楼'));
-assert.equal(world.get(-325,48,171),0,'The ship bow tapers to the north and south street edges');
-assert.equal(world.get(-326,48,165),8,'The narrow red-brick bow is present above its arcade');
-assert(world.get(-322,61,164),'The stone cornice encloses the top floor');
-assert(!overlaps(world,-314.5,26,168.5),'The public arcade below the mansion is walkable');
+assert.equal(world.get(-294,48,171),0,'The ship bow tapers to the north and south street edges');
+assert.equal(world.get(-293,48,165),8,'The east-facing red-brick bow is present above the arcade');
+assert(world.get(-297,61,164),'The stone cornice encloses the top floor');
+assert(!overlaps(world,-304.5,26,168.5),'The public arcade below the mansion is walkable');
 assert(world.surfaceAt(-330,-35)<22,'West of the old mainland, undeveloped water stays water');
 for(const house of WUKANG_HOUSES.filter(h=>h.shop)){
  const front=house.x+house.rx*house.face;
@@ -84,9 +84,11 @@ for(const house of WUKANG_HOUSES.filter(h=>h.shop)){
  assert(shop.keeper&&shop.intro&&shop.answer);
 }
 const promenadeRoad=ROADS.find(r=>r.id==='wukang-road');
+assert.equal(promenadeRoad.width,3.5);
+assert(promenadeRoad.samples.at(-1).z<=48);
 for(let i=0;i<promenadeRoad.samples.length;i+=2){
  const p=promenadeRoad.samples[i],q=promenadeRoad.samples[i+1]??promenadeRoad.samples[i-1],dx=q.x-p.x,dz=q.z-p.z,len=Math.hypot(dx,dz);
- for(const off of [-1.3,0,1.3]){
+ for(const off of [-2.15,0,2.15]){
   const x=p.x+.5+off*dz/len,z=p.z+.5-off*dx/len;
   assert.equal(world.get(Math.floor(x),25,Math.floor(z)),3,'The tree-lined street has continuous asphalt');
   assert(!overlaps(world,x,26,z,.38),'Keep the plane-tree trunks out of the driving lane');
@@ -95,7 +97,10 @@ for(let i=0;i<promenadeRoad.samples.length;i+=2){
 const crossStreet=WEST_ROADS.find(r=>r.id==='west-huaihai'),madang=WEST_ROADS.find(r=>r.id==='west-madang');
 assert.equal(crossStreet.bx,madang.ax);
 assert(crossStreet.bz>=madang.az&&crossStreet.bz<=madang.bz);
-assert(Math.hypot(crossStreet.ax-WUKANG.road[0][0],crossStreet.az-WUKANG.road[0][1])<1);
+const [junctionX,junctionZ]=WUKANG.road[0];
+assert(junctionX>=crossStreet.ax&&junctionX<=crossStreet.bx&&junctionZ===crossStreet.az);
+assert.equal(world.get(-242,26,173),4,'Plane trees line the connector north of its road');
+assert.equal(world.get(-248,26,186),4,'Plane trees also line the south pavement');
 // Check the entire excavated strip, not just the old channel's center.
 for(let z=-140;z<=234;z++){
  if(z>=187&&z<=213)continue; // Raised bridge approaches and pylons.

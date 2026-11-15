@@ -1,12 +1,25 @@
 export const WUKANG={
- bounds:{minX:-336,maxX:-273,minZ:77,maxZ:193},
+ bounds:{minX:-336,maxX:-273,minZ:43,maxZ:193},
  mansion:{x:-311,z:162,top:61},
- arrival:{x:-333.5,y:26,z:191.5,name:'武康大楼 · 街角广场',mapX:-321,mapZ:166,viewTarget:{x:-316,y:41,z:163}},
- road:[[-328,179],[-330,166],[-323,156],[-308,145],[-301,134],[-302,115],[-306,102],[-308,84]],
- signs:[[-333,29,172,'武康大楼 · 淮海中路'],[-297,29,137,'武康路 · 梧桐街区']]
+ arrival:{x:-272.5,y:26,z:184.5,name:'武康大楼 · 街角广场',mapX:-293,mapZ:166,viewTarget:{x:-305,y:43.5,z:163}},
+ road:[[-284,179],[-284,168],[-289,158],[-298,151],[-304,143],[-301,134],[-302,115],[-306,102],[-308,84],[-310,69],[-306,54],[-308,48]],
+ signs:[[-280,29,172,'武康大楼 · 淮海中路'],[-297,29,137,'武康路 · 梧桐街区']]
 };
+export const WUKANG_ROAD_WIDTH=3.5;
 export const WUKANG_HUAIHAI=[-328,179,-211,179];
+const huaihaiHouses=[
+ {x:-269,z:165,rx:5,rz:4,face:1,style:'brick',height:12},
+ {x:-254,z:164,rx:5,rz:5,face:1,style:'garden',height:10},
+ {x:-241,z:165,rx:4,rz:4,face:1,style:'spanish',height:13},
+ {x:-282,z:194,rx:5,rz:4,face:-1,style:'spanish',height:11},
+ {x:-261,z:194,rx:5,rz:4,face:-1,style:'brick',height:12},
+ {x:-228,z:194,rx:5,rz:4,face:-1,style:'garden',height:11}
+];
 export const WUKANG_HOUSES=[
+ {x:-323,z:57,rx:6,rz:5,face:1,style:'spanish',height:12},
+ {x:-290,z:59,rx:6,rz:5,face:-1,style:'brick',height:11},
+ {x:-326,z:74,rx:6,rz:5,face:1,style:'brick',height:10},
+ {x:-288,z:75,rx:6,rz:5,face:-1,style:'garden',height:12},
  {x:-324,z:91,rx:6,rz:5,face:1,style:'garden',height:11},
  {x:-289,z:94,rx:7,rz:6,face:-1,style:'spanish',height:13},
  {x:-322,z:107,rx:6,rz:5,face:1,style:'brick',height:11,shop:'coffee'},
@@ -25,16 +38,19 @@ export const WUKANG_SHOPS={
 };
 
 export function wukangLand(x,z){
- return x>=-336&&x<-288&&z>=70+Math.max(0,Math.floor((-x-319)/2))&&z<=201-Math.max(0,Math.floor((-x-322)/2));
+ return x>=-336&&x<-288&&z>=40+Math.max(0,Math.floor((-x-319)/2))&&z<=201-Math.max(0,Math.floor((-x-322)/2));
 }
 
 export function wukangReserved(x,z){
  const b=WUKANG.bounds;
- return x>=b.minX&&x<=b.maxX&&z>=b.minZ&&z<=b.maxZ;
+ if(x>=b.minX&&x<=b.maxX&&z>=b.minZ&&z<=b.maxZ)return true;
+ return x>=-287&&x<=-220&&z>=157&&z<=200&&huaihaiHouses.some(h=>Math.abs(x-h.x)<=h.rx+1&&Math.abs(z-h.z)<=h.rz+2);
 }
 export function wukangChunk(cx,cz,size){
  const b=WUKANG.bounds;
- return (cx+1)*size>b.minX&&cx*size<=b.maxX&&(cz+1)*size>b.minZ&&cz*size<=b.maxZ;
+ const x=cx*size,z=cz*size;
+ return x+size>b.minX&&x<=b.maxX&&z+size>b.minZ&&z<=b.maxZ||
+  x+size>-287&&x<=-220&&z+size>157&&z<=200;
 }
 
 function roadDistance(x,z){
@@ -54,17 +70,17 @@ function roadX(z){
  return WUKANG.road.at(-1)[0];
 }
 
-const prowX=-326,sternX=-293;
+const prowX=-293,sternX=-326;
 function hull(x,z){
- const u=x-prowX;
- if(u<0||x>sternX)return false;
+ const u=prowX-x;
+ if(u<0||x<sternX)return false;
  const north=162-Math.floor(u*.5)+(u===0?2:u===1?1:0),south=168+Math.floor(u/12)-(u===0?2:0);
  return z>=north&&z<=south;
 }
 function edge(x,z){return !hull(x-1,z)||!hull(x+1,z)||!hull(x,z-1)||!hull(x,z+1);}
 function mansion(w){
- for(let x=prowX-1;x<=sternX+1;x++)for(let z=144;z<=172;z++){
-  const inside=hull(x,z),facade=inside&&edge(x,z),u=x-prowX;
+ for(let x=sternX-1;x<=prowX+1;x++)for(let z=144;z<=172;z++){
+  const inside=hull(x,z),facade=inside&&edge(x,z),u=prowX-x;
   if(!inside){
    if(hull(x-1,z)||hull(x+1,z)||hull(x,z-1)||hull(x,z+1)){
     for(const y of [35,55,60])w.set(x,y,z,9);
@@ -132,16 +148,16 @@ function villa(w,house){
  }
 }
 
-function planeTree(w,x,z,h,lean){
+function planeTree(w,x,z,h,leanX,leanZ=0){
  w.fill(x,26,z,x,25+h,z,4);
  for(let step=1;step<=3;step++){
-  const branchY=25+h+Math.floor(step/2);
-  w.fill(x+lean*step,branchY,z,x+lean*step,branchY+1,z,4);
+  const branchY=25+h+Math.floor(step/2),xx=x+leanX*step,zz=z+leanZ*step;
+  w.fill(xx,branchY,zz,xx,branchY+1,zz,4);
  }
- w.disc(x+lean*2,27+h,z,4,5);
- w.disc(x+lean,28+h,z,5,5);
- w.disc(x-lean,29+h,z+1,4,5);
- w.disc(x+lean*2,30+h,z-1,2,5);
+ w.disc(x+leanX*2,27+h,z+leanZ*2,4,5);
+ w.disc(x+leanX,28+h,z+leanZ,5,5);
+ w.disc(x-leanX,29+h,z-leanZ+1,4,5);
+ w.disc(x+leanX*2,30+h,z+leanZ*2-1,2,5);
 }
 
 export function buildWukang(w){
@@ -149,24 +165,45 @@ export function buildWukang(w){
  for(let x=b.minX;x<=b.maxX;x++)for(let z=b.minZ;z<=b.maxZ;z++){
   if(w.surfaceAt(x,z)<26)continue;
   const distance=roadDistance(x,z);
-  if(distance<=2.45)w.set(x,25,z,3);
+  if(distance<=WUKANG_ROAD_WIDTH)w.set(x,25,z,3);
   else if(w.get(x,25,z)===3&&z>=176&&z<=182)continue; // Existing Huaihai carriageway.
-  else if(distance<=6||x<=-327&&(z>=169&&z<=175||z>=184&&z<=191))w.set(x,25,z,9);
+  else if(distance<=7)w.set(x,25,z,9);
   else if(x<-288&&Math.abs(z-179)>5)w.set(x,25,z,1);
  }
  for(const house of WUKANG_HOUSES){
   const {x,z,rx,rz,face}=house,front=x+face*rx;
-  if(!house.gate)w.fill(Math.min(front,roadX(z)),25,z-2,Math.max(front,roadX(z)),25,z+2,9);
+  if(house.gate)continue;
+  const center=roadX(z);
+  for(let xx=Math.min(front,center);xx<=Math.max(front,center);xx++){
+   for(let zz=z-2;zz<=z+2;zz++)if(w.get(xx,25,zz)!==3)w.set(xx,25,zz,9);
+  }
  }
- // Keep asphalt intact at driveway mouths and through the main junction.
- for(let z=82;z<=181;z++)for(let x=-333;x<=-297;x++)if(roadDistance(x,z)<=2.45)w.set(x,25,z,3);
  mansion(w);
  for(const house of WUKANG_HOUSES)villa(w,house);
- for(let i=0;i<8;i++)for(const side of [-1,1]){
-  const z=87+i*8+(side>0?3:0),x=roadX(z)+side*5;
-  planeTree(w,x,z,5+i%3,side===1?-1:1);
+ for(let i=0;i<12;i++)for(const side of [-1,1]){
+  const z=54+i*8+(side>0?3:0),x=roadX(z)+side*6;
+  planeTree(w,x,z,5+i%3,-side);
  }
- for(const [x,z] of [[-334,168],[-320,173],[-305,174],[-290,173],[-278,186]])planeTree(w,x,z,5,1);
+ for(const [x,z] of [[-330,171],[-316,174],[-302,174],[-291,173]])planeTree(w,x,z,5,1);
+ w.fill(-277,25,187,-270,25,192,9);
+ buildHuaihaiFrontage(w);
+}
+
+function buildHuaihaiFrontage(w){
+ // Transpose the same villa model so the houses address Huaihai rather than Wukang Road.
+ const rotated={
+  set:(x,y,z,id)=>w.set(z,y,x,id),
+  fill:(x,y,z,xx,yy,zz,id)=>w.fill(z,y,x,zz,yy,xx,id)
+ };
+ for(const house of huaihaiHouses){
+  const {x,z,rx,rz,face}=house,front=z+face*rz,sidewalk=179-face*5;
+  w.fill(x-2,25,Math.min(front,sidewalk),x+2,25,Math.max(front,sidewalk),9);
+  villa(rotated,{...house,x:z,z:x,rx:rz,rz:rx});
+ }
+ for(let x=-272;x<=-221;x+=10){
+  planeTree(w,x,173,6,0,1);
+  planeTree(w,x+4,186,5,0,-1);
+ }
 }
 
 const asphalt=[.37,.42,.43],ochre=[.88,.75,.58],brick=[.84,.58,.46],stone=[1.10,1.02,.86],glass=[1.13,.73,.32],leaves=[.78,1.04,.71];
