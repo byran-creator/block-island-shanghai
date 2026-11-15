@@ -33,6 +33,10 @@ body.force-landscape #map-dialog[open] {
 #map-dialog .map-zoom button:disabled {cursor:default; opacity:.45;}
 
 .minimap-card #minimap {height:auto;}
+@media (min-width:701px) {
+ body:not(.touch):not(.force-landscape) .minimap-card #minimap {width:clamp(160px,18vw,192px);}
+ body:not(.touch):not(.force-landscape) .minimap-card > span {font-size:12px;}
+}
 .map-sidebar {
  display:flex; flex-direction:column; min-width:0; min-height:0;
  background:#112c39; border-left:1px solid #8cbcc04c;
