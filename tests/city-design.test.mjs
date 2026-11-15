@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {VoxelWorld,overlaps,LANDMARKS,WORLD_MIN,SIZE} from '../game/world.js';
-import {ALL_BUILDINGS,DENSE_BUILDINGS,promenadeX,buildShell,roadContains} from '../game/city-layout.js';
+import {ALL_BUILDINGS,DENSE_BUILDINGS,WEST_ROADS,promenadeX,buildShell,roadContains} from '../game/city-layout.js';
 import {XINTIANDI} from '../game/xintiandi-layout.js';
-import {TRAVEL_POINTS,safeLanding,mapPosition,mapHit} from '../game/map-travel.js';
+import {TRAVEL_POINTS,safeLanding,mapPosition,mapHit,MAP_VIEW_DEPTH,MAP_VIEW_MIN_Z} from '../game/map-travel.js';
 import {layoutCityMapLabels} from '../game/city-map-labels.js';
 import {shopSignAnchor,shopPlaqueHalfWidth} from '../game/shop-sign-layout.js';
 import {riverCenter,riverWestEdge,riverEastEdge,BRIDGES,migrateWestBankPoint} from '../game/shanghai-map.js';
@@ -17,7 +17,7 @@ const destination=TRAVEL_POINTS.find(p=>p.id==='xintiandi');
 assert(destination&&safeLanding(world,destination),'Xingye Road has a safe landing');
 const pin=mapPosition(destination,800);
 assert.equal(mapHit(pin.x,pin.y,800).id,'xintiandi');
-const mapLabels=layoutCityMapLabels({measureText(text){return {width:text.length*parseInt(this.font.split(' ')[1],10)};}},v=>(v-WORLD_MIN)*800/SIZE,800);
+const mapLabels=layoutCityMapLabels({measureText(text){return {width:text.length*parseInt(this.font.split(' ')[1],10)};}},v=>(v-WORLD_MIN)*800/SIZE,800,v=>(v-MAP_VIEW_MIN_Z)*800/SIZE,MAP_VIEW_DEPTH*800/SIZE);
 assert(mapLabels.some(label=>label.name==='中共一大会址'&&label.font===25));
 const b=XINTIANDI.bounds,f=XINTIANDI.facade;
 for(let x=b.minX;x<=b.maxX;x++)for(let z=b.minZ;z<=b.maxZ;z++)assert(!roadContains(x,z),'The district does not touch an existing traffic route');
@@ -35,6 +35,17 @@ for(const [x,z] of accessible){
 }
 for(const [x,z] of [[-158,169],[-158,195],[-176,190],[-105,66],toCell(LANDMARKS.yuyuan)]){
  assert(cells.has(x+','+z),'The hall, lane, reserved station approach, Nanjing Road and Yuyuan are connected on foot');
+}
+for(const r of WEST_ROADS)for(let i=0;i<r.samples.length;i+=4){
+ const p=r.samples[i];
+ for(const lane of [-2,0,2]){
+  const x=p.x+.5+(r.ax===r.bx?lane:0),z=p.z+.5+(r.az===r.bz?lane:0);
+  assert.equal(world.get(Math.floor(x),25,Math.floor(z)),3,r.id+' has continuous pavement in both lanes');
+  assert(!overlaps(world,x,26,z,.34),r.id+' has no building across the roadway');
+ }
+}
+for(let x=-267;x<=-237;x++)for(let z=154;z<=172;z++){
+ assert(world.get(x,25,z)&&!overlaps(world,x+.5,26,z+.5)&&!roadContains(x,z),'Wukang Mansion has a dry, unobstructed reserve');
 }
 // Check the entire excavated strip, not just the old channel's center.
 for(let z=-140;z<=234;z++){

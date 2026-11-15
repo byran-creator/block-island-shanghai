@@ -47,9 +47,9 @@
       "cz": -14,
       "chunk": 16,
       "height": 144,
-      "vertices": 3328,
-      "indices": 4992,
-      "sha256": "75be8239e7970d54b3909ab14b8ace18d4e7fd993a75993cb59c065d7873e195"
+      "vertices": 2688,
+      "indices": 4032,
+      "sha256": "fe34310a680d6bbcea6f94a0c6fbf12f9cd6e472f378effc91fd457b09a1cf7a"
     },
     {
       "kind": "city",

@@ -15,7 +15,7 @@ import {SOUTH_ISLANDS} from './south-islands.js';
 import {ROADS} from './city-layout.js';
 import {riverTerrain,northShoreHeight,buildRiverfront,buildBridges,cityProtected,CITY,BRIDGES,PERSONAL,PEARL,MAGNOLIA,MAP_BOUNDS} from './shanghai-map.js';
 export {CITY,BRIDGES} from './shanghai-map.js';
-export const WORLD_MIN=MAP_BOUNDS.min,WORLD_MAX=MAP_BOUNDS.max,SIZE=WORLD_MAX-WORLD_MIN, HEIGHT=144, CHUNK=16, WORLD_SHIFT=16, WATER_LEVEL=22.25;
+export const WORLD_MIN=MAP_BOUNDS.min,WORLD_MAX=MAP_BOUNDS.max,WORLD_MIN_Z=MAP_BOUNDS.minZ,SIZE=WORLD_MAX-WORLD_MIN,DEPTH=WORLD_MAX-WORLD_MIN_Z, HEIGHT=144, CHUNK=16, WORLD_SHIFT=16, WATER_LEVEL=22.25;
 export const BLOCKS=[null,{name:'草方块',color:'#77ad42'},{name:'泥土',color:'#956a45'},{name:'石头',color:'#939e9c'},{name:'木头',color:'#88603d'},{name:'树叶',color:'#498548'},{name:'沙子',color:'#e5d59b'},{name:'木板',color:'#c29b61'},{name:'砖块',color:'#b76950'},{name:'明珠银白',color:'#deded5'},{name:'霓虹玫红',color:'#db6594'},{name:'蓝色玻璃',color:'#61c9df'},{name:'荧光晶砖',color:'#c4f77c'}];
 function track(id,name,description,points,base,sprint=false){if(id==='harbor')points=points.map(([x,z,...rest])=>[x+PERSONAL.dx,z+PERSONAL.dz,...rest]);if(id==='cliff')points=points.map(([x,z,...rest])=>[x+157,z,...rest]);if(id==='forest')points=points.map(([x,z,...rest])=>[x+157+SOUTH_ISLANDS.forest.dx,z+91+SOUTH_ISLANDS.forest.dz,...rest]);const platforms=points.map(([x,z,dy=0,r=1],i)=>({x:x+.5,y:base+dy,z:z+.5,radius:r,stage:Math.floor(i/5)+1}));return {id,name,description,platforms,start:platforms[0],fallY:base-1.5,sprint,bounds:{x1:Math.min(...points.map(p=>p[0]))-2,x2:Math.max(...points.map(p=>p[0]))+2,z1:Math.min(...points.map(p=>p[1]))-2,z2:Math.max(...points.map(p=>p[1]))+2}};}
 export const COURSES=[
@@ -35,19 +35,19 @@ export function towerProfile(y,a){const t=Math.max(0,Math.min(1,(y-26)/110)),rad
 export const CRYSTALS=[{id:'village',name:'出发之光',x:78.5,y:27.5,z:327.5},{id:'gallery',name:'涂鸦之光',x:93,y:27.5,z:329,requires:'paint'},{id:'forest',name:'森林之光',x:63.5,y:30.5,z:339.5},{id:'deck',name:'云端之光',...PEARL_DECK.crystal},{id:'race',name:'跃动之光',x:COURSE.at(-1).x,y:COURSE.at(-1).y+1.5,z:COURSE.at(-1).z}];
 const ISLAND_TERRAIN=[[65,230,27,28,0],...Object.values(SOUTH_ISLANDS).map(p=>[p.x,p.z,p.radius,p.peak,p.noiseOffset])];
 export class VoxelWorld {
- constructor({data,surface,generate=true}={}){this.data=data??new Uint8Array(SIZE*SIZE*HEIGHT);this.surface=surface??new Uint16Array(SIZE*SIZE);if(generate)this.generate()}
- index(x,y,z){return (y*SIZE+z-WORLD_MIN)*SIZE+x-WORLD_MIN}
- valid(x,y,z){return x>=WORLD_MIN&&z>=WORLD_MIN&&y>=0&&x<WORLD_MAX&&z<WORLD_MAX&&y<HEIGHT}
+ constructor({data,surface,generate=true}={}){this.data=data??new Uint8Array(SIZE*DEPTH*HEIGHT);this.surface=surface??new Uint16Array(SIZE*DEPTH);if(generate)this.generate()}
+ index(x,y,z){return (y*DEPTH+z-WORLD_MIN_Z)*SIZE+x-WORLD_MIN}
+ valid(x,y,z){return x>=WORLD_MIN&&z>=WORLD_MIN_Z&&y>=0&&x<WORLD_MAX&&z<WORLD_MAX&&y<HEIGHT}
  get(x,y,z){return this.valid(x,y,z)?this.data[this.index(x,y,z)]:0}
  set(x,y,z,id){if(!this.valid(x,y,z))return false;this.data[this.index(x,y,z)]=id;return true}
  ground(x,z){for(let y=HEIGHT-1;y>=0;y--)if(this.get(x,y,z))return y+1;return 0}
  protected(x,y,z){return y===0||expoProtected(x,y,z)||y>=25&&yuyuanReserved(x,z)||waibaiduProtected(x,y,z)||suiteProtected(x,y,z)||metroProtected(x,y,z)||bundProtected(x,y,z)||cityProtected(x,y,z)||(x>=113&&x<=139&&z>=29&&z<=56&&y>=25)||(x>=86&&x<=98&&z>=323&&z<=328&&y>=25)||COURSES.some(c=>x>=c.bounds.x1&&x<=c.bounds.x2&&z>=c.bounds.z1&&z<=c.bounds.z2&&y>=c.fallY-2)||(x>=61&&x<=66&&z>=337&&z<=342&&y>=25)||(x>=94&&x<=97&&z>=338&&z<=341&&y>=25)||(x>=257&&x<=263&&z>=214&&z<=230&&y>=21)||(x>=262&&x<=278&&z>=292&&z<=308&&y>=6);}
- surfaceAt(x,z){return this.valid(Math.floor(x),0,Math.floor(z))?this.surface[(Math.floor(z)-WORLD_MIN)*SIZE+Math.floor(x)-WORLD_MIN]||1:1;}
+ surfaceAt(x,z){return this.valid(Math.floor(x),0,Math.floor(z))?this.surface[(Math.floor(z)-WORLD_MIN_Z)*SIZE+Math.floor(x)-WORLD_MIN]||1:1;}
  fill(x1,y1,z1,x2,y2,z2,id){for(let x=x1;x<=x2;x++)for(let y=y1;y<=y2;y++)for(let z=z1;z<=z2;z++)this.set(x,y,z,id)}
  disc(cx,y,cz,r,id){for(let x=Math.ceil(cx-r);x<=cx+r;x++)for(let z=Math.ceil(cz-r);z<=cz+r;z++)if(Math.hypot(x-cx,z-cz)<=r)this.set(x,y,z,id)}
  orb(cx,cy,cz,r){for(let x=Math.floor(cx-r);x<=Math.ceil(cx+r);x++)for(let y=Math.floor(cy-r);y<=Math.ceil(cy+r);y++)for(let z=Math.floor(cz-r);z<=Math.ceil(cz+r);z++){const d=Math.hypot(x-cx,y-cy,z-cz);if(d<=r&&d>r-1.3)this.set(x,y,z,Math.abs(y-cy)<=1?11:10)}}
  generate(){
-  for(let x=WORLD_MIN;x<WORLD_MAX;x++)for(let z=WORLD_MIN;z<WORLD_MAX;z++){
+  for(let x=WORLD_MIN;x<WORLD_MAX;x++)for(let z=WORLD_MIN_Z;z<WORLD_MAX;z++){
    let h=6+Math.floor(Math.sin(x*.14)+Math.cos(z*.17));
    for(const [cx,cz,r,peak,noise] of ISLAND_TERRAIN){const d=Math.hypot(x-cx,z-cz);if(d<r)h=Math.max(h,Math.floor(peak-Math.max(0,d-r*.53)*.8+Math.sin((x-noise)*.2)*1.4));}
    if((x>=69&&x<=82&&z>=312&&z<=334)||(x>=82&&x<=139&&z>=315&&z<=358))h=25;
@@ -55,7 +55,7 @@ export class VoxelWorld {
    const shore=EXPO_SHORE[z-PUDONG_LAND_START];if(shore!==undefined&&x>=shore&&!(x>=254&&x<=266&&z>=219&&z<=236))h=25;
    if(x>=CENTURY_PARK.bounds.minX&&x<=CENTURY_PARK.bounds.maxX&&z>=CENTURY_PARK.bounds.minZ&&z<=CENTURY_PARK.bounds.maxZ)h=centuryParkGround(x,z,h);
    if(z<-147)h=northShoreHeight(x,z,h);
-   this.surface[(z-WORLD_MIN)*SIZE+x-WORLD_MIN]=h+1;
+   this.surface[(z-WORLD_MIN_Z)*SIZE+x-WORLD_MIN]=h+1;
    const desert=Math.hypot(x-65,z-230)<28;
    for(let y=0;y<=h;y++)this.set(x,y,z,y===h?(h<WATER_LEVEL||desert?6:1):y<h-3?3:2);
   }
@@ -118,13 +118,13 @@ export class VoxelWorld {
   for(let i=0;i<55;i++){const x=115+i*13%60,z=103+i*19%55,y=sea.surfaceAt(x,z);if(y<WATER_LEVEL-7)for(let h=0;h<2+i%4;h++)sea.set(x,y+h,z,5);}
   // A clear arrival pocket inside the coral garden keeps equipment teleport safe.
   this.fill(283,8,286,285,8,288,6);this.fill(283,9,286,285,12,288,0);
-  buildRiverfront(this);buildBund(this);buildExpo(this);buildCenturyPark(this);buildXintiandi(this);buildBridges(this,(x,z)=>roadContains(x,z)||onExpoPromenade(x,z));buildWaibaidu(this,ROADS);buildPeaceDining(this);buildYuyuan(this);buildMetro(this);buildLine10(this,buildMetro,METRO_STATIONS);buildPrivateSuites(this);buildTowerInteriors(this,towerProfile);
+  buildRiverfront(this);buildBund(this);buildExpo(this);buildCenturyPark(this);buildXintiandi(this);buildBridges(this,(x,z)=>roadContains(x,z)||onExpoPromenade(x,z));buildWaibaidu(this,ROADS,WORLD_MIN);buildPeaceDining(this);buildYuyuan(this);buildMetro(this);buildLine10(this,buildMetro,METRO_STATIONS);buildPrivateSuites(this);buildTowerInteriors(this,towerProfile);
 
  }
 }
 export function overlaps(world,x,y,z,radius=.29){
  if(y>68.09&&y<73&&pearlObservationCollides(x,y,z))return true;
- if(x<WORLD_MIN+.3||z<WORLD_MIN+.3||x>WORLD_MAX-.3||z>WORLD_MAX-.3||y<1)return true;
+ if(x<WORLD_MIN+.3||z<WORLD_MIN_Z+.3||x>WORLD_MAX-.3||z>WORLD_MAX-.3||y<1)return true;
  for(let ix=Math.floor(x-radius);ix<=Math.floor(x+radius);ix++)for(let iy=Math.floor(y+.001);iy<=Math.floor(y+1.75);iy++)for(let iz=Math.floor(z-radius);iz<=Math.floor(z+radius);iz++)if(world.get(ix,iy,iz))return true;return false;
 }
 export function trace(world,origin,dir,reach=7){let last=null;for(let t=0;t<=reach;t+=.025){const x=Math.floor(origin.x+dir.x*t),y=Math.floor(origin.y+dir.y*t),z=Math.floor(origin.z+dir.z*t);if(world.get(x,y,z))return {x,y,z,id:world.get(x,y,z),place:last};last={x,y,z}}return null;}

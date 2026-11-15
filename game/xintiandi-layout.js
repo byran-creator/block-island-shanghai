@@ -1,5 +1,5 @@
 export const XINTIANDI={
- bounds:{minX:-187,maxX:-136,minZ:160,maxZ:199},
+ bounds:{minX:-201,maxX:-136,minZ:155,maxZ:199},
  facade:{minX:-179,maxX:-149,minZ:165,frontZ:174,entryX:-158,doors:[-176,-170,-164,-158,-152]},
  arrival:{x:-158.5,y:26,z:188.5,name:'中共一大会址 · 兴业路',viewTarget:{x:-158,y:30.4,z:175}},
  signs:[[-139.5,29,179.5,'兴业路 · 中共一大会址'],[-176.5,28.8,193.5,'新天地 · 石库门里弄']]
@@ -79,10 +79,11 @@ export function buildXintiandi(w){
  w.fill(-163,25,182,-154,25,199,6);
  w.fill(-185,25,189,-138,25,191,6);
  congressHouse(w);
- for(const [x,z,north] of [[-180,185,false],[-171,185,false],[-146,185,false],[-180,195,true],[-171,195,true],[-146,195,true]]){
+ for(const [x,z,north] of [[-195,164,false],[-187,161,false],[-195,185,false],[-180,185,false],[-171,185,false],[-146,185,false],[-195,195,true],[-180,195,true],[-171,195,true],[-146,195,true]]){
   laneHouse(w,x,z,north);
  }
- for(const [x,z,h] of [[-185,174,6],[-142,175,5],[-151,182,5],[-139,193,6],[-184,197,5]])planeTree(w,x,z,h);
+ w.fill(-192,25,171,-184,25,176,6);
+ for(const [x,z,h] of [[-198,171,5],[-189,172,5],[-185,174,6],[-142,175,5],[-151,182,5],[-139,193,6],[-184,197,5]])planeTree(w,x,z,h);
  for(const x of [-182,-142])w.fill(x,26,184,x,26,185,7);
 }
 

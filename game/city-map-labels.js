@@ -32,18 +32,18 @@ const offsets=[
  [-53,-42],[53,-42],[-53,42],[53,42],[-84,-28],[84,-28],[-84,28],[84,28],[-62,58],[62,58]
 ];
 
-export function layoutCityMapLabels(ctx,toPixel,size){
+export function layoutCityMapLabels(ctx,toPixel,size,toZ=toPixel,heightLimit=size){
  const labels=[];
- const boxes=TRAVEL_POINTS.map(p=>({x:toPixel(p.x)-9,y:toPixel(p.z)-9,w:18,h:18}));
+ const boxes=TRAVEL_POINTS.map(p=>({x:toPixel(p.x)-9,y:toZ(p.z)-9,w:18,h:18}));
  for(const [group,font] of [[primary,25],[secondary,20]]){
   ctx.font=`700 ${font}px sans-serif`;
   for(const [name,x,z] of group){
    const width=(ctx.measureText?.(name)?.width??name.length*font)+6,height=font+4;
-   const px=toPixel(x),pz=toPixel(z);
+   const px=toPixel(x),pz=toZ(z);
    let position;
    for(const [dx,dz] of offsets){
     const sx=Math.max(width/2+2,Math.min(size-width/2-2,px+dx));
-    const sy=Math.max(height/2+2,Math.min(size-height/2-2,pz+dz));
+    const sy=Math.max(height/2+2,Math.min(heightLimit-height/2-2,pz+dz));
     const box={x:sx-width/2,y:sy-height/2,w:width,h:height};
     if(boxes.some(b=>b.x<box.x+box.w&&b.x+b.w>box.x&&b.y<box.y+box.h&&b.y+b.h>box.y))continue;
     position={sx,sy};boxes.push(box);break;

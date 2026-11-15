@@ -8,13 +8,13 @@ import {drawMapPlayer} from './map-heading.js';
 import {layoutCityMapLabels,drawCityMapLabels} from './city-map-labels.js';
 import {MAP_WATER_COLOR,mapBackgroundPixels} from './map-background.js';
 import * as THREE from './three.module.js';
-import {SIZE,WORLD_MIN,WORLD_MAX,BLOCKS,LANDMARKS,COURSE,COURSES,courseById,WORLD_SHIFT,WATER_LEVEL,CRYSTALS,CITY,overlaps} from './world.js';
+import {SIZE,DEPTH,WORLD_MIN,WORLD_MIN_Z,WORLD_MAX,BLOCKS,LANDMARKS,COURSE,COURSES,courseById,WORLD_SHIFT,WATER_LEVEL,CRYSTALS,CITY,overlaps} from './world.js';
 import {AdventureState} from './adventure-state.js';
 import {BUND_BUILDINGS} from './bund.js';
 import {ROADS,roadX} from './city-layout.js';
 import {SHOW_VIEW} from './drone-show.js';
 import {createPearlShow} from './pearl-show.js';
-import {TRAVEL_POINTS,mapPosition,mapHit} from './map-travel.js';
+import {TRAVEL_POINTS,mapPosition,mapHit,MAP_VIEW_MIN_Z,MAP_VIEW_DEPTH} from './map-travel.js';
 import {expoBank} from './expo-layout.js';
 const $=id=>document.getElementById(id);
 export function createAdventure({scene,world,notify,beep,teleport,setFlying,getFlying,pause,resume,burst,setNight,lookAt=()=>{},onProgress=()=>{},fastTravel=teleport,getQuestTarget=()=>null,getYaw=()=>0,grantPearlSnack=()=>{}}){
@@ -31,23 +31,24 @@ export function createAdventure({scene,world,notify,beep,teleport,setFlying,getF
  sign('东方明珠 · V 乘观光电梯',126,13.3,53,'#ffb9db',5);sign('观景层 · 电梯与沪上小食',126,57.3,41.3,'#ffb9db',2.5);sign('涂鸦街 · B 开始创作',92,17,325,'#c4f77c',4.6);for(const c of COURSES)sign(c.name+' · V 选赛道',c.start.x,c.start.y+3-WORLD_SHIFT,c.start.z,'#a1e8ff',4.8);
  sign('弹跳广场 · 踩上去！',95,13.2,339,'#d5fd87',3.6);sign('森林观景台',63.5,16,339.5,'#d5fd87',3);
  for(const c of CRYSTALS){const group=new THREE.Group();group.position.set(c.x,c.y,c.z);const gem=new THREE.Mesh(gemGeo,new THREE.MeshBasicMaterial({color:c.id==='deck'?'#ff98cb':'#bdff75'}));group.add(gem);const ring=new THREE.Mesh(new THREE.TorusGeometry(.68,.035,5,24),new THREE.MeshBasicMaterial({color:'#ffffdc',transparent:true,opacity:.7}));ring.rotation.x=Math.PI/2;group.add(ring);scene.add(group);crystals.push({data:c,group,gem});}
- const minimap=$('minimap'),mc=minimap.getContext('2d'),mapBg=document.createElement('canvas');mapBg.width=SIZE;mapBg.height=SIZE;const bg=mapBg.getContext('2d');
+ const minimap=$('minimap'),mc=minimap.getContext('2d'),mapBg=document.createElement('canvas');mapBg.width=SIZE;mapBg.height=DEPTH;const bg=mapBg.getContext('2d');
+ for(const canvas of [minimap,$('large-map')]){canvas.height=Math.round(canvas.width*MAP_VIEW_DEPTH/SIZE);canvas.style?.setProperty('--city-map-ratio',String(SIZE/MAP_VIEW_DEPTH));}
  let cityMapLabels;
  if(bg?.createImageData){
-  const imgData=bg.createImageData(SIZE,SIZE);mapBackgroundPixels(world,imgData.data);
+  const imgData=bg.createImageData(SIZE,DEPTH);mapBackgroundPixels(world,imgData.data);
   bg.putImageData(imgData,0,0);
  }else{
-  for(let x=WORLD_MIN;x<WORLD_MAX;x++)for(let z=WORLD_MIN;z<WORLD_MAX;z++){const y=world.ground(x,z),id=world.get(x,y-1,z);bg.fillStyle=y<WATER_LEVEL?MAP_WATER_COLOR:id===5?'#315b40':BLOCKS[id]?.color??'#46874e';bg.fillRect(x-WORLD_MIN,z-WORLD_MIN,1,1)}
+  for(let x=WORLD_MIN;x<WORLD_MAX;x++)for(let z=WORLD_MIN_Z;z<WORLD_MAX;z++){const y=world.ground(x,z),id=world.get(x,y-1,z);bg.fillStyle=y<WATER_LEVEL?MAP_WATER_COLOR:id===5?'#315b40':BLOCKS[id]?.color??'#46874e';bg.fillRect(x-WORLD_MIN,z-WORLD_MIN_Z,1,1)}
  }
- function drawExpoPath(context,toPixel){
+ function drawExpoPath(context,toPixel,toZ){
   context.strokeStyle='#97dfab';context.lineWidth=2;context.beginPath();
   for(let z=174;z<=357;z++){
-   const x=toPixel(expoBank(z)+2),y=toPixel(z);
+   const x=toPixel(expoBank(z)+2),y=toZ(z);
    if(z===174)context.moveTo(x,y);else context.lineTo(x,y);
   }
   context.stroke();
  }
- function drawMap(canvas,context,pos){const s=canvas.width/SIZE,m=v=>(v-WORLD_MIN)*s;context.imageSmoothingEnabled=false;context.fillStyle=MAP_WATER_COLOR;context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(mapBg,0,0,canvas.width,canvas.height);context.lineWidth=Math.max(.8,s*3);context.strokeStyle='#4b6779';for(const road of ROADS){context.beginPath();road.samples.forEach((p,i)=>i?context.lineTo(m(p.x),m(p.z)):context.moveTo(m(p.x),m(p.z)));context.stroke();}context.strokeStyle='#c5a3cd';context.beginPath();LINE10_WORLD_STATIONS.forEach((p,i)=>i?context.lineTo(m(p.x),m(p.z)):context.moveTo(m(p.x),m(p.z)));context.stroke();context.strokeStyle='#c5ae7b';context.beginPath();yuyuanWalkRoute(world).forEach((p,i)=>i?context.lineTo(m(p[0]),m(p[1])):context.moveTo(m(p[0]),m(p[1])));context.stroke();context.strokeStyle='#e5b85a';context.lineWidth=Math.max(1,s*5);context.beginPath();context.moveTo(m(-188),m(66));context.lineTo(m(roadX(66)-4),m(66));context.stroke();for(const [key,l] of Object.entries(LANDMARKS)){if(['deck','skyGarden','skyDeck','jinmaoDeck','swfcDeck'].includes(key))continue;context.fillStyle=key==='tower'?'#ff76ae':'#ffffff';context.fillRect(m(l.x)-2,m(l.z)-2,4,4)}for(const b of BUND_BUILDINGS){context.fillStyle='#ffdc8d';context.fillRect(m(b.x)-2,m(b.z)-2,4,4);}for(const c of CRYSTALS)if(!state.collected.has(c.id)){context.fillStyle=c.requires&&!state.painted?'#798687':'#d8ff83';context.beginPath();context.arc(m(c.x),m(c.z),2.6,0,Math.PI*2);context.fill();}if(canvas.width>=400){drawExpoPath(context,m);cityMapLabels??=layoutCityMapLabels(context,m,canvas.width);drawCityMapLabels(context,cityMapLabels);}if(canvas.width>=400){for(const p of TRAVEL_POINTS){const q=mapPosition(p,canvas.width);context.fillStyle='#72e5e5';context.strokeStyle='#102e3b';context.lineWidth=2.5;context.beginPath();context.arc(q.x,q.y,7,0,Math.PI*2);context.fill();context.stroke();}}drawQuestTarget(context,getQuestTarget(),canvas.width,WORLD_MIN,SIZE,pos,false);drawMapPlayer(context,pos,getYaw(),canvas.width,WORLD_MIN,SIZE);}
+ function drawMap(canvas,context,pos){const s=canvas.width/SIZE,m=v=>(v-WORLD_MIN)*s,mz=v=>(v-MAP_VIEW_MIN_Z)*s;context.imageSmoothingEnabled=false;context.fillStyle=MAP_WATER_COLOR;context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(mapBg,0,MAP_VIEW_MIN_Z-WORLD_MIN_Z,SIZE,MAP_VIEW_DEPTH,0,0,canvas.width,canvas.height);context.lineWidth=Math.max(.8,s*3);context.strokeStyle='#4b6779';for(const road of ROADS){context.beginPath();if(road.westGrid){context.moveTo(m(road.ax),mz(road.az));context.lineTo(m(road.bx),mz(road.bz));context.stroke();continue;}road.samples.forEach((p,i)=>i?context.lineTo(m(p.x),mz(p.z)):context.moveTo(m(p.x),mz(p.z)));context.stroke();}context.strokeStyle='#c5a3cd';context.beginPath();LINE10_WORLD_STATIONS.forEach((p,i)=>i?context.lineTo(m(p.x),mz(p.z)):context.moveTo(m(p.x),mz(p.z)));context.stroke();context.strokeStyle='#c5ae7b';context.beginPath();yuyuanWalkRoute(world).forEach((p,i)=>i?context.lineTo(m(p[0]),mz(p[1])):context.moveTo(m(p[0]),mz(p[1])));context.stroke();context.strokeStyle='#e5b85a';context.lineWidth=Math.max(1,s*5);context.beginPath();context.moveTo(m(-188),mz(66));context.lineTo(m(roadX(66)-4),mz(66));context.stroke();for(const [key,l] of Object.entries(LANDMARKS)){if(['deck','skyGarden','skyDeck','jinmaoDeck','swfcDeck'].includes(key))continue;context.fillStyle=key==='tower'?'#ff76ae':'#ffffff';context.fillRect(m(l.x)-2,mz(l.z)-2,4,4)}for(const b of BUND_BUILDINGS){context.fillStyle='#ffdc8d';context.fillRect(m(b.x)-2,mz(b.z)-2,4,4);}for(const c of CRYSTALS)if(!state.collected.has(c.id)){context.fillStyle=c.requires&&!state.painted?'#798687':'#d8ff83';context.beginPath();context.arc(m(c.x),mz(c.z),2.6,0,Math.PI*2);context.fill();}if(canvas.width>=400){drawExpoPath(context,m,mz);cityMapLabels??=layoutCityMapLabels(context,m,canvas.width,mz,canvas.height);drawCityMapLabels(context,cityMapLabels);}if(canvas.width>=400){for(const p of TRAVEL_POINTS){const q=mapPosition(p,canvas.width);context.fillStyle='#72e5e5';context.strokeStyle='#102e3b';context.lineWidth=2.5;context.beginPath();context.arc(q.x,q.y,7,0,Math.PI*2);context.fill();context.stroke();}}drawQuestTarget(context,getQuestTarget(),canvas.width,WORLD_MIN,SIZE,pos,false,MAP_VIEW_MIN_Z,canvas.height);drawMapPlayer(context,pos,getYaw(),canvas.width,WORLD_MIN,SIZE,MAP_VIEW_MIN_Z,canvas.height);}
  function hud(){
   $('quest-count').textContent=`${state.collected.size} / 5`;$('quest-fill').style.width=`${state.collected.size*20}%`;
   $('quest-title').textContent=state.completed?'明珠已经点亮！':'寻找 5 枚灵感晶体';
@@ -68,7 +69,7 @@ export function createAdventure({scene,world,notify,beep,teleport,setFlying,getF
  function map(){open('map-dialog');$('map-dialog').querySelector('.map-sidebar-body')?.scrollTo(0,0);}
  function travel(p){if(state.race){notify('跑酷中不能传送；按 V 退出挑战后再使用。');return;}if(fastTravel(p)!==false){close();hud();notify('已传送到'+p.name);}}
  for(const p of TRAVEL_POINTS){const button=document.createElement('button');button.textContent=p.name;button.dataset.destination=p.id;button.onclick=()=>travel(p);$('map-destinations').appendChild(button);}
- $('large-map').addEventListener('click',e=>{const canvas=$('large-map'),rect=canvas.getBoundingClientRect(),isForced=document.body.classList.contains('force-landscape');const mx=isForced?((e.clientY-rect.top)/rect.height*canvas.width):((e.clientX-rect.left)/rect.width*canvas.width);const mz=isForced?((rect.right-e.clientX)/rect.width*canvas.height):((e.clientY-rect.top)/rect.height*canvas.height);const goal=getQuestTarget();if(goal&&Math.hypot(mx-(goal.x-WORLD_MIN)/SIZE*canvas.width,mz-(goal.z-WORLD_MIN)/SIZE*canvas.height)<28){notify(goal.label+'：'+goal.instruction);return;}const p=mapHit(mx,mz,canvas.width,28);if(p)travel(p);});
+ $('large-map').addEventListener('click',e=>{const canvas=$('large-map'),rect=canvas.getBoundingClientRect(),isForced=document.body.classList.contains('force-landscape');const mx=isForced?((e.clientY-rect.top)/rect.height*canvas.width):((e.clientX-rect.left)/rect.width*canvas.width);const mz=isForced?((rect.right-e.clientX)/rect.width*canvas.height):((e.clientY-rect.top)/rect.height*canvas.height);const goal=getQuestTarget();if(goal&&Math.hypot(mx-(goal.x-WORLD_MIN)/SIZE*canvas.width,mz-mapPosition(goal,canvas.width).y)<28){notify(goal.label+'：'+goal.instruction);return;}const p=mapHit(mx,mz,canvas.width,28);if(p)travel(p);});
  for(const c of COURSES){const b=document.createElement('button');b.className='recipe-card';b.textContent=c.name+' · '+c.platforms.length+' 关 · '+c.description;b.onclick=()=>{close();state.startRace(getFlying(),c.id);setFlying(false);teleport(c.start);hud();notify(c.name+'开始！'+(c.sprint?'Shift 冲刺，':'')+'空格跳跃；落下回检查点。')};$('race-options').appendChild(b);}
  const paintCanvas=$('paint-canvas'),dc=paintCanvas.getContext('2d');let drawing=false,ink='#c4ff78',prev=null;dc.lineCap='round';dc.lineJoin='round';
  function paintPoint(e){const r=paintCanvas.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*1024,y:(e.clientY-r.top)/r.height*448}}

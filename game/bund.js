@@ -27,7 +27,8 @@ import {showCue} from './show-cues.js';
 import {bundShowLevel} from './bund-show-lighting.js';
 import {createWaibaidu} from './waibaidu.js';
 import {inSuzhou} from './waibaidu-layout.js';
-import {promenadeX,roadX,westSpine,roadContains,BUND_BUILDINGS,BUND_STREETS,ALL_BUILDINGS,CITY_BUILDINGS,buildingEntrance,AVENUE,AVENUE_POINTS,CENTURY,ROADS,CAR_ROUTES,routeSamples,layoutProtected,buildCity} from './city-layout.js';
+import {westRoadAt} from './west-streets.js';
+import {promenadeX,roadX,westSpine,roadContains,BUND_BUILDINGS,BUND_STREETS,ALL_BUILDINGS,CITY_BUILDINGS,buildingEntrance,AVENUE,AVENUE_POINTS,CENTURY,ROADS,WEST_ROADS,CAR_ROUTES,routeSamples,layoutProtected,buildCity} from './city-layout.js';
 export {promenadeX,roadX,BUND_BUILDINGS,BUND_STREETS,ALL_BUILDINGS,CITY_BUILDINGS,buildingEntrance,AVENUE,AVENUE_POINTS,CENTURY,CAR_ROUTES};
 export const bundProtected=layoutProtected;
 const promenadeStart=NORTH_BANK_END+2;
@@ -62,7 +63,26 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
  // With the plane tipped onto XZ, positive Z rotation follows the sampled
  // road tangent. Negating it mirrors bends and leaves cars outside the asphalt.
  function roadSegment(ax,az,bx,bz,y,width=7.1){const a=new THREE.Vector3(ax,y,az),b=new THREE.Vector3(bx,y,bz),v=b.clone().sub(a),m=new THREE.Mesh(new THREE.PlaneGeometry(width,v.length()+.2),roadMat);m.rotation.set(-Math.PI/2,0,Math.atan2(v.x,v.z));m.position.copy(a.add(b).multiplyScalar(.5));m.userData.range=170;scene.add(m);}
- for(const r of ROADS)for(let i=4;i<r.samples.length;i+=4){const a=r.samples[i-4],b=r.samples[i];roadSegment(a.x+.5,a.z+.5,b.x+.5,b.z+.5,26.015,r.width*2+.5);if(i%16===0&&!BUND_CROSSWALKS.some(c=>crosswalkContains(c,b.x+.5,b.z+.5))){const stripe=new THREE.Mesh(new THREE.PlaneGeometry(.12,1.2),mat('#f8df8c',true));stripe.rotation.set(-Math.PI/2,0,Math.atan2(b.x-a.x,b.z-a.z));stripe.position.set(b.x+.5,26.04,b.z+.5);stripe.userData.range=285;scene.add(stripe);}}
+ for(const r of ROADS)if(!r.westGrid)for(let i=4;i<r.samples.length;i+=4){const a=r.samples[i-4],b=r.samples[i];roadSegment(a.x+.5,a.z+.5,b.x+.5,b.z+.5,26.015,r.width*2+.5);if(i%16===0&&!BUND_CROSSWALKS.some(c=>crosswalkContains(c,b.x+.5,b.z+.5))){const stripe=new THREE.Mesh(new THREE.PlaneGeometry(.12,1.2),mat('#f8df8c',true));stripe.rotation.set(-Math.PI/2,0,Math.atan2(b.x-a.x,b.z-a.z));stripe.position.set(b.x+.5,26.04,b.z+.5);stripe.userData.range=285;scene.add(stripe);}}
+ // Small, spatially bounded batches for painted markings on the voxel roads.
+ const westPaint=new Map();
+ for(const r of WEST_ROADS)for(let d=8;d<r.samples.lengthMeters-6;d+=8){
+  const p=r.samples[d*2];
+  if(WEST_ROADS.some(other=>other!==r&&westRoadAt(other,p.x,p.z,2)))continue;
+  if(r.ax===r.bx&&p.z>=59&&p.z<=73&&p.x>-193)continue;
+  const key=Math.floor(p.x/64)+','+Math.floor(p.z/64);
+  if(!westPaint.has(key))westPaint.set(key,[]);
+  const vertices=westPaint.get(key),x=p.x+.5,z=p.z+.5,y=26.035;
+  const w=r.ax===r.bx?.09:.74,l=r.az===r.bz?.09:.74;
+  vertices.push(x-w,y,z-l,x+w,y,z+l,x+w,y,z-l,x-w,y,z-l,x-w,y,z+l,x+w,y,z+l);
+ }
+ for(const vertices of westPaint.values()){
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  const mesh=new THREE.Mesh(geometry,mat('#f3e6c2',true));
+  mesh.name='west-street-markings';mesh.userData.range=170;scene.add(mesh);
+  existingObjects.add(mesh);
+ }
  for(const s of BUND_STREETS)label(s.name+' · '+(s.kind==='pedestrian'?'步行':'车行'),roadX(s.z)-6,29,s.z);
  // One crossing surface per road: bars follow the roadway, repeated across it.
  for(const c of BUND_CROSSWALKS)for(const x of c.stripes){const m=new THREE.Mesh(new THREE.PlaneGeometry(.65,c.depth),mat('#faf4df',true));m.rotation.x=-Math.PI/2;m.position.set(x,26.06,c.z);m.userData.range=285;scene.add(m);}

@@ -2,7 +2,7 @@ import {nanpuSurfaceAt,NANPU_PYLONS,NANPU_LEGS} from './bridge-road.js';
 import {SOUTH_ISLANDS} from './south-islands.js';
 // Game-scale Shanghai: east is +x, south is +z. Heights and distances are compressed.
 export const MAP_REVISION=12;
-export const MAP_BOUNDS={min:-224,max:400};
+export const MAP_BOUNDS={min:-288,minZ:-224,max:400};
 export const BUND_SHIFT=56;
 export const CITY={jinmao:{x:191.5,z:78.5,top:99},swfc:{x:217.5,z:90.5,top:112},shanghai:{x:189.5,z:106.5,top:136}};
 export const PEARL={x:126,z:42,top:108};
@@ -27,7 +27,7 @@ export function riverTerrain(x,z,h){
  // Two city shores share the river bend; the personal island sits offshore.
  if(Math.hypot(x-88,z-332)<65)h=Math.max(h,25-Math.floor(Math.max(0,Math.hypot(x-88,z-332)-59)*2));
  if(x>=254&&x<=266&&z>=219&&z<=236)return h; // Diving pier retains its descending water access.
- if(z>=MAP_BOUNDS.min&&z<=244){const d=x-riverCenter(z);
+ if(z>=MAP_BOUNDS.minZ&&z<=244){const d=x-riverCenter(z);
   if(inRiver(x,z))return 7+Math.floor(Math.abs((d+BUND_SHIFT/2+4.5)/(13.5+BUND_SHIFT/2))*5);
   if(x>=MAP_BOUNDS.min&&x<riverWestEdge(z)-1&&z<=242&&(z<202||x>=102-BUND_SHIFT))return 25;
   if(d>10&&x<(z<0?MAP_BOUNDS.max:317)&&z<=234)return 25;
@@ -58,7 +58,7 @@ function plaza(w,x,z,r=10){for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){co
 export function buildRiverfront(w){
  w.fill(110,23,116,124,28,121,0);w.fill(107,24,117,109,28,119,0);w.fill(104,25,117,106,28,119,0);
  // Clear the old path crossing the channel. The raised footbridge is built later.
- for(let z=MAP_BOUNDS.min;z<=236;z++)for(let x=Math.ceil(riverWestEdge(z));x<=riverEastEdge(z);x++){
+ for(let z=MAP_BOUNDS.minZ;z<=236;z++)for(let x=Math.ceil(riverWestEdge(z));x<=riverEastEdge(z);x++){
   // Clear the entire navigation channel before constructing the raised bridge.
   w.fill(x,18,z,x,25,z,0);
  }
