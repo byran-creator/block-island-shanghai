@@ -2,22 +2,16 @@
 // for paving, map lines, plot clearance, and lane paint.
 export function westStreets(westSpine,routeSamples){
  const east=z=>Math.round(westSpine(z));
+ // Keep the historic short streets near the river. Beijing and Jiujiang carry
+ // east-west traffic on opposite sides of Nanjing's pedestrian corridor.
  return [
-  ['west-north-1','北部横街',-274,-116,east(-116),-116,3],
-  ['west-north-2','北部联络路',-274,-64,east(-64),-64,3],
-  ['west-north-edge','北部西侧纵路',-274,-116,-274,-64,3],
-  ['west-north-inner','北部街坊纵路',-124,-116,-124,-64,3],
-  ['west-beijing','北京东路西向',-274,14,east(14),14,3],
-  ['west-dianchi','滇池路西向',-274,45,east(45),45,3],
-  ['west-jiujiang','九江路西向',-274,99,east(99),99,3],
-  ['west-edge','浦西西侧纵路',-274,14,-274,191,3],
-  ['west-inner','浦西街坊纵路',-209,14,-209,191,3],
-  ['west-fuzhou-link','福州路西侧联络',-274,146,-126,146,3],
-  ['west-fuzhou','福州路西向',-126,162,east(162),162,3],
-  ['west-site-east','新天地东侧纵路',-126,99,-126,192,3],
-  ['west-site-south','新天地西侧联络',-274,191,-209,191,3],
-  ['west-huaihai','淮海路联络段',-126,192,-38,192,3],
-  ['west-yuyuan-link','豫园西北联络路',-38,162,-38,192,3]
+  ['west-beijing','北京东路西向',-206,14,east(14),14,2],
+  ['west-xizang-middle','西藏中路联络段',-206,14,-206,99,3],
+  ['west-jiujiang','九江路西向',-206,99,east(99),99,2],
+  ['west-hankou','汉口路西向',-121,116,east(116),116,2],
+  ['west-xizang-south','西藏南路联络段',-121,116,-121,195,3],
+  ['west-taicang','太仓路',-211,145,-121,145,2],
+  ['west-madang','马当路',-211,145,-211,197,2]
  ].map(([id,name,ax,az,bx,bz,width])=>({
   id,name,ax,az,bx,bz,width,westGrid:true,samples:routeSamples([[ax,az],[bx,bz]])
  }));

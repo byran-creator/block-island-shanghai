@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {VoxelWorld,overlaps,LANDMARKS,WORLD_MIN,SIZE} from '../game/world.js';
-import {ALL_BUILDINGS,DENSE_BUILDINGS,WEST_ROADS,promenadeX,buildShell,roadContains} from '../game/city-layout.js';
+import {ALL_BUILDINGS,DENSE_BUILDINGS,BUND_STREETS,NANJING_WEST,WEST_ROADS,promenadeX,roadX,buildShell,roadContains} from '../game/city-layout.js';
 import {XINTIANDI} from '../game/xintiandi-layout.js';
 import {TRAVEL_POINTS,safeLanding,mapPosition,mapHit,MAP_VIEW_DEPTH,MAP_VIEW_MIN_Z} from '../game/map-travel.js';
 import {layoutCityMapLabels} from '../game/city-map-labels.js';
@@ -13,6 +14,19 @@ import {migrateWestBankSave} from '../game/city-migration.js';
 import * as THREE from '../game/three.module.js';
 import {createBund} from '../game/bund.js';
 const world=new VoxelWorld();
+const nanjing=BUND_STREETS.find(s=>s.id==='nanjing');
+const nanjingBlocks=[];
+for(let z=nanjing.z-14;z<=nanjing.z+14;z++)for(let x=NANJING_WEST;x<=Math.floor(roadX(nanjing.z)-4);x++){
+ for(let y=25;y<=48;y++)nanjingBlocks.push(world.get(x,y,z));
+}
+// Captured on 7e01127, before the western roads cut the north shopfronts.
+assert.equal(createHash('sha256').update(Uint8Array.from(nanjingBlocks)).digest('hex'),'18690f16af0fc6e6e28caccf19a2fc965b94e735279545b43b43235f0d319448','Pedestrian paving and both rows of Nanjing Road shopfronts match the original layout');
+const nanjingShops=DENSE_BUILDINGS.filter(b=>b.id.startsWith('nanjing-'));
+assert.equal(nanjingShops.filter(b=>b.z<nanjing.z).length,11);
+assert.equal(nanjingShops.filter(b=>b.z>nanjing.z).length,11);
+assert.equal(nanjingShops.find(b=>b.name.startsWith('永安百货')).z,nanjing.z-11);
+assert(WEST_ROADS.every(r=>r.samples.every(p=>p.z>=0&&!inSuzhou(p.x,p.z))),'Keep western additions on the south bank of Suzhou Creek');
+
 const destination=TRAVEL_POINTS.find(p=>p.id==='xintiandi');
 assert(destination&&safeLanding(world,destination),'Xingye Road has a safe landing');
 const pin=mapPosition(destination,800);

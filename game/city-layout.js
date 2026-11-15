@@ -45,7 +45,10 @@ export const BUND_BUILDINGS=[
 
 export function routeSamples(points){const out=[];let distance=0;for(let k=1;k<points.length;k++){const [x,z,y=26]=points[k-1],[xx,zz,yy=26]=points[k],length=Math.hypot(xx-x,zz-z),n=Math.max(1,Math.ceil(length*2));for(let j=k===1?0:1;j<=n;j++){const t=j/n;out.push({x:x+(xx-x)*t,z:z+(zz-z)*t,y:y+(yy-y)*t,d:distance+length*t});}distance+=length;}out.lengthMeters=distance;return out;}
 export const WEST_ROADS=westStreets(westSpine,routeSamples);
-export const westStreetChunk=(cx,cz,chunk)=>(cx+1)*chunk>-280&&cx*chunk<95&&(cz+1)*chunk>-122&&cz*chunk<198;
+export function westStreetChunk(cx,cz,chunk){
+ const half=chunk/2;
+ return westRoadPlot(WEST_ROADS,{x:cx*chunk+half,z:cz*chunk+half,rx:half,rz:half});
+}
 const asphaltTone=[.36,.40,.46];
 export function westStreetShade(x,y,z,id){
  if(id===3&&y===25&&WEST_ROADS.some(r=>westRoadAt(r,x,z)))return asphaltTone;

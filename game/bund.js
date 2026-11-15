@@ -69,7 +69,6 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
  for(const r of WEST_ROADS)for(let d=8;d<r.samples.lengthMeters-6;d+=8){
   const p=r.samples[d*2];
   if(WEST_ROADS.some(other=>other!==r&&westRoadAt(other,p.x,p.z,2)))continue;
-  if(r.ax===r.bx&&p.z>=59&&p.z<=73&&p.x>-193)continue;
   const key=Math.floor(p.x/64)+','+Math.floor(p.z/64);
   if(!westPaint.has(key))westPaint.set(key,[]);
   const vertices=westPaint.get(key),x=p.x+.5,z=p.z+.5,y=26.035;
