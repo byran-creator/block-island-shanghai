@@ -1,8 +1,10 @@
 import {nanpuSurfaceAt,NANPU_PYLONS,NANPU_LEGS} from './bridge-road.js';
 import {SOUTH_ISLANDS} from './south-islands.js';
+import {wukangLand} from './wukang-layout.js';
 // Game-scale Shanghai: east is +x, south is +z. Heights and distances are compressed.
 export const MAP_REVISION=12;
-export const MAP_BOUNDS={min:-288,minZ:-224,max:400};
+export const PUXI_MAINLAND_WEST=-288;
+export const MAP_BOUNDS={min:-336,minZ:-224,max:400};
 export const BUND_SHIFT=56;
 export const CITY={jinmao:{x:191.5,z:78.5,top:99},swfc:{x:217.5,z:90.5,top:112},shanghai:{x:189.5,z:106.5,top:136}};
 export const PEARL={x:126,z:42,top:108};
@@ -29,7 +31,7 @@ export function riverTerrain(x,z,h){
  if(x>=254&&x<=266&&z>=219&&z<=236)return h; // Diving pier retains its descending water access.
  if(z>=MAP_BOUNDS.minZ&&z<=244){const d=x-riverCenter(z);
   if(inRiver(x,z))return 7+Math.floor(Math.abs((d+BUND_SHIFT/2+4.5)/(13.5+BUND_SHIFT/2))*5);
-  if(x>=MAP_BOUNDS.min&&x<riverWestEdge(z)-1&&z<=242&&(z<202||x>=102-BUND_SHIFT))return 25;
+  if(wukangLand(x,z)||x>=PUXI_MAINLAND_WEST&&x<riverWestEdge(z)-1&&z<=242&&(z<202||x>=102-BUND_SHIFT))return 25;
   if(d>10&&x<(z<0?MAP_BOUNDS.max:317)&&z<=234)return 25;
  }
  return h;

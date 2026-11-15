@@ -3,8 +3,8 @@ import {VoxelWorld,SIZE,DEPTH,WORLD_MIN,WORLD_MIN_Z,WORLD_MAX,HEIGHT,BLOCKS,LAND
 import {AdventureState} from '../game/adventure-state.js';
 import {SurvivalState,swimVelocity,furnitureCollides} from '../game/survival-state.js';
 const world=new VoxelWorld();
-assert.equal(SIZE,688);assert.equal(DEPTH,624);assert.equal(WORLD_MIN,-288);assert.equal(WORLD_MIN_Z,-224);assert.equal(WORLD_MAX,400);assert.equal(HEIGHT,144);assert(world.data.every(v=>v<BLOCKS.length));assert.equal(WORLD_SHIFT,16);
-assert(world.valid(-280,26,0)&&!world.valid(0,26,-280),'Only the west edge extends');
+assert.equal(SIZE,736);assert.equal(DEPTH,624);assert.equal(WORLD_MIN,-336);assert.equal(WORLD_MIN_Z,-224);assert.equal(WORLD_MAX,400);assert.equal(HEIGHT,144);assert(world.data.every(v=>v<BLOCKS.length));assert.equal(WORLD_SHIFT,16);
+assert(world.valid(-330,26,165)&&!world.valid(0,26,-280),'Only the west edge extends');
 assert.equal(world.index(WORLD_MIN,1,WORLD_MIN_Z),SIZE*DEPTH);
 for(const [id,p] of Object.entries(LANDMARKS)){assert(!overlaps(world,p.x,p.y,p.z),`Unsafe landmark: ${id}`);assert(overlaps(world,p.x,p.y-.1,p.z),`No floor at ${id}`)}
 for(const c of COURSES)for(const [i,p] of c.platforms.entries()){assert(!overlaps(world,p.x,p.y,p.z),`Course ${c.id} ${i} obstructed`);assert(overlaps(world,p.x,p.y-.1,p.z));if(i){const prev=c.platforms[i-1];assert(p.y-prev.y<=1);const widths=p.radius+prev.radius+1+.58;const gap=Math.hypot(Math.max(0,Math.abs(p.x-prev.x)-widths),Math.max(0,Math.abs(p.z-prev.z)-widths));const time=(8+Math.sqrt(64-2*23*(p.y-prev.y)))/23;assert(gap<time*(c.sprint?7:4.5),`Gap ${c.id} ${i} cannot be jumped (${gap})`)}}

@@ -3,6 +3,7 @@ import {riverCenter,inRiver,CITY,PEARL,MAGNOLIA,MAP_BOUNDS,BUND_SHIFT,BRIDGES} f
 import {buildingStyle,buildArchitecture} from './city-architecture.js';
 import {yuyuanReserved} from './yuyuan-layout.js';
 import {xintiandiReserved} from './xintiandi-layout.js';
+import {WUKANG,wukangReserved} from './wukang-layout.js';
 import {westStreets,westRoadAt,westRoadPlot,buildWestStreets} from './west-streets.js';
 import {roundedRoad} from './road-geometry.js';
 import {WAIBAIDU,inSuzhou} from './waibaidu-layout.js';
@@ -246,7 +247,7 @@ const bridgeTraffic=CAR_ROUTES.find(r=>r.id==='bridge').samples;
 const bridgeNext=routeSamples(roundedRoad(bridgeTraffic.map(p=>({...p,x:Math.abs(p.x-(roadX(p.z)-2))<.8&&p.z>=14?p.x+2+(p.z>112&&p.z<136?4*Math.sin(Math.PI*(p.z-112)/24):0):p.x})).filter((p,i,a)=>i===0||i===a.length-1||Math.abs((p.x-a[i-1].x)*(a[i+1].z-p.z)-(p.z-a[i-1].z)*(a[i+1].x-p.x))>.001).map(p=>[p.x,p.z,p.y]),7));
 bridgeTraffic.splice(0,bridgeTraffic.length,...bridgeNext);bridgeTraffic.lengthMeters=bridgeNext.lengthMeters;
 const establishedRoads=ROADS.slice();
-ROADS.push(...WEST_ROADS);
+ROADS.push(...WEST_ROADS,{id:'wukang-road',name:'武康路',width:2.45,samples:routeSamples(WUKANG.road),regionalVoxels:true});
 const islandLinks=BRIDGES.filter(b=>b.id==='sand'||b.id==='home');
 for(const list of [BACK_BUILDINGS,WING_BUILDINGS,DENSE_BUILDINGS,plots])for(let i=list.length-1;i>=0;i--){const b=list[i];
  if(!/^bund-(?:back|infill)/.test(b.id))continue;
@@ -261,7 +262,7 @@ for(const list of [BUND_BUILDINGS,PUDONG_BUILDINGS,BACK_BUILDINGS,WING_BUILDINGS
 // Only replace generated filler plots needed for the new garden and walking entrances.
 // Keep surviving shop brands and vendor slots stable when one parcel makes way.
 for(const [index,b]of DENSE_BUILDINGS.filter(b=>b.id.startsWith('nanjing-')).entries())b.streetIndex=index;
-for(const list of [BACK_BUILDINGS,WING_BUILDINGS,DENSE_BUILDINGS,plots])for(let i=list.length-1;i>=0;i--){const b=list[i];if(!/back|infill|density/.test(b.id))continue;let hit=false;for(let x=b.x-b.rx-1;x<=b.x+b.rx+1&&!hit;x++)for(let z=b.z-b.rz-1;z<=b.z+b.rz+1;z++)if(yuyuanReserved(x,z)||xintiandiReserved(x,z)){hit=true;break;}if(hit){REPLACED_BUILDING_IDS.add(b.id);list.splice(i,1);}}
+for(const list of [BACK_BUILDINGS,WING_BUILDINGS,DENSE_BUILDINGS,plots])for(let i=list.length-1;i>=0;i--){const b=list[i];if(!/back|infill|density/.test(b.id))continue;let hit=false;for(let x=b.x-b.rx-1;x<=b.x+b.rx+1&&!hit;x++)for(let z=b.z-b.rz-1;z<=b.z+b.rz+1;z++)if(yuyuanReserved(x,z)||xintiandiReserved(x,z)||wukangReserved(x,z)){hit=true;break;}if(hit){REPLACED_BUILDING_IDS.add(b.id);list.splice(i,1);}}
 export const CITY_BUILDINGS=[...PUDONG_BUILDINGS,...BACK_BUILDINGS,...WING_BUILDINGS,...DENSE_BUILDINGS];
 export const ALL_BUILDINGS=[...BUND_BUILDINGS,...CITY_BUILDINGS];
 export function buildingEntrance(b,distance=2.5){const side=b.entranceSide??1;return b.entranceAxis==='z'?{x:b.x+.5,z:b.z+side*(b.rz+distance)}:{x:b.x+side*(b.rx+distance),z:b.z+.5};}
