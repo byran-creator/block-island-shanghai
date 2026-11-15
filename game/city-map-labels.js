@@ -20,7 +20,7 @@ const primary=[
 const hiddenTravelIds=new Set(['expo','expoArena','bund','nanjing','waibaidu','yuyuan','centuryPark','xintiandi','wukang']);
 const shorter={
  shanghai:'上海中心',duoyun:'朵云书院',tower:'东方明珠',southPark:'陆家嘴绿地',
- helipad:'白玉兰停机坪',expoRiver:'世博滨江'
+ helipad:'白玉兰停机坪',expoRiver:'世博滨江',puxiResidences:'衡复里'
 };
 const secondary=TRAVEL_POINTS.filter(p=>!hiddenTravelIds.has(p.id)&&!p.id.startsWith('metro-')&&!/(套房|私邸)/.test(p.name))
  .map(p=>[shorter[p.id]??p.name,p.x,p.z]);

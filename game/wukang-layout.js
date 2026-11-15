@@ -1,9 +1,17 @@
+import {PLANE_TREE_LEAVES_TILE,PLANE_TREE_BARK_TILE} from './plane-tree-tiles.js';
+
+const MANSION_SOUTH_SHIFT=4;
 export const WUKANG={
  bounds:{minX:-336,maxX:-273,minZ:43,maxZ:193},
- mansion:{x:-311,z:162,top:61},
- arrival:{x:-272.5,y:26,z:184.5,name:'武康大楼 · 街角广场',mapX:-293,mapZ:166,viewTarget:{x:-305,y:43.5,z:163}},
+ mansion:{x:-311,z:162+MANSION_SOUTH_SHIFT,top:61},
+ arrival:{x:-272.5,y:26,z:184.5,name:'武康大楼 · 街角广场',mapX:-293,mapZ:166+MANSION_SOUTH_SHIFT,viewTarget:{x:-305,y:43.5,z:163+MANSION_SOUTH_SHIFT}},
  road:[[-284,179],[-284,168],[-289,158],[-298,151],[-304,143],[-301,134],[-302,115],[-306,102],[-308,84],[-310,69],[-306,54],[-308,48]],
  signs:[[-280,29,172,'武康大楼 · 淮海中路'],[-297,29,137,'武康路 · 梧桐街区']]
+};
+export const PUXI_RESIDENCES={
+ bounds:{minX:-266,maxX:-221,minZ:123,maxZ:152},
+ arrival:{x:-244.5,y:26,z:151.5,name:'衡复里 · 住宅小院',viewTarget:{x:-244,y:28.4,z:137}},
+ signs:[[-244.5,29.3,152,'衡复里 · 住宅小院']]
 };
 export const WUKANG_ROAD_WIDTH=3.5;
 export const WUKANG_HUAIHAI=[-328,179,-211,179];
@@ -41,15 +49,16 @@ export function wukangLand(x,z){
  return x>=-336&&x<-288&&z>=40+Math.max(0,Math.floor((-x-319)/2))&&z<=201-Math.max(0,Math.floor((-x-322)/2));
 }
 
+function inside(rect,x,z){
+ return x>=rect.minX&&x<=rect.maxX&&z>=rect.minZ&&z<=rect.maxZ;
+}
 export function wukangReserved(x,z){
- const b=WUKANG.bounds;
- if(x>=b.minX&&x<=b.maxX&&z>=b.minZ&&z<=b.maxZ)return true;
+ if(inside(WUKANG.bounds,x,z)||inside(PUXI_RESIDENCES.bounds,x,z))return true;
  return x>=-287&&x<=-220&&z>=157&&z<=200&&huaihaiHouses.some(h=>Math.abs(x-h.x)<=h.rx+1&&Math.abs(z-h.z)<=h.rz+2);
 }
 export function wukangChunk(cx,cz,size){
- const b=WUKANG.bounds;
  const x=cx*size,z=cz*size;
- return x+size>b.minX&&x<=b.maxX&&z+size>b.minZ&&z<=b.maxZ||
+ return [WUKANG.bounds,PUXI_RESIDENCES.bounds].some(b=>x+size>b.minX&&x<=b.maxX&&z+size>b.minZ&&z<=b.maxZ)||
   x+size>-287&&x<=-220&&z+size>157&&z<=200;
 }
 
@@ -79,16 +88,17 @@ function hull(x,z){
 }
 function edge(x,z){return !hull(x-1,z)||!hull(x+1,z)||!hull(x,z-1)||!hull(x,z+1);}
 function mansion(w){
+ const place=(x,y,z,id)=>w.set(x,y,z+MANSION_SOUTH_SHIFT,id);
  for(let x=sternX-1;x<=prowX+1;x++)for(let z=144;z<=172;z++){
   const inside=hull(x,z),facade=inside&&edge(x,z),u=prowX-x;
   if(!inside){
    if(hull(x-1,z)||hull(x+1,z)||hull(x,z-1)||hull(x,z+1)){
-    for(const y of [35,55,60])w.set(x,y,z,9);
-    for(const y of [36,56])if((x+z)%2===0)w.set(x,y,z,3);
+    for(const y of [35,55,60])place(x,y,z,9);
+    for(const y of [36,56])if((x+z)%2===0)place(x,y,z,3);
    }
    continue;
   }
-  w.set(x,25,z,9);
+  place(x,25,z,9);
   const arcadeBay=(u+8)%7,widePier=arcadeBay===0||arcadeBay===6,nextToStreet=u<=3||z<=151||z>=165;
   for(let y=26;y<=61;y++){
    if(y<=31){
@@ -96,16 +106,16 @@ function mansion(w){
     const archPier=facade&&(widePier||y>=30&&(arcadeBay===1||arcadeBay===5)||y===31&&(arcadeBay===2||arcadeBay===4));
     if(innerWall){
      const recessedWindow=y>=27&&y<=29&&arcadeBay>=2&&arcadeBay<=4;
-     w.set(x,y,z,recessedWindow?11:y<=29?7:9);
-    }else if(archPier||!nextToStreet&&facade)w.set(x,y,z,9);
+     place(x,y,z,recessedWindow?11:y<=29?7:9);
+    }else if(archPier||!nextToStreet&&facade)place(x,y,z,9);
    }else{
     const cornice=[35,55,60,61].includes(y),slab=cornice||[32,39,43,47,51].includes(y);
     const windowBay=u<=3?z%2===0:[1,2,4].includes(u%6),floor=(y-36)%4;
     const window=facade&&windowBay&&!slab&&(y<36||floor>0);
-    if(slab||facade)w.set(x,y,z,window?11:cornice||y<36||y>55?9:8);
+    if(slab||facade)place(x,y,z,window?11:cornice||y<36||y>55?9:8);
     if(facade&&windowBay&&floor===0&&y>=36&&y<=52){
-     if(!hull(x,z-1))w.set(x,y,z-1,9);
-     if(!hull(x,z+1))w.set(x,y,z+1,9);
+     if(!hull(x,z-1))place(x,y,z-1,9);
+     if(!hull(x,z+1))place(x,y,z+1,9);
     }
    }
   }
@@ -180,11 +190,7 @@ export function buildWukang(w){
  }
  mansion(w);
  for(const house of WUKANG_HOUSES)villa(w,house);
- for(let i=0;i<12;i++)for(const side of [-1,1]){
-  const z=54+i*8+(side>0?3:0),x=roadX(z)+side*6;
-  planeTree(w,x,z,5+i%3,-side);
- }
- for(const [x,z] of [[-330,171],[-316,174],[-302,174],[-291,173]])planeTree(w,x,z,5,1);
+ for(const tree of wukangTrees)planeTree(w,...tree);
  w.fill(-277,25,187,-270,25,192,9);
  buildHuaihaiFrontage(w);
 }
@@ -200,9 +206,50 @@ function buildHuaihaiFrontage(w){
   w.fill(x-2,25,Math.min(front,sidewalk),x+2,25,Math.max(front,sidewalk),9);
   villa(rotated,{...house,x:z,z:x,rx:rz,rz:rx});
  }
- for(let x=-272;x<=-221;x+=10){
-  planeTree(w,x,173,6,0,1);
-  planeTree(w,x+4,186,5,0,-1);
+ buildResidences(w);
+}
+
+function buildResidences(w){
+ const {minX,maxX,minZ,maxZ}=PUXI_RESIDENCES.bounds;
+ w.fill(minX,25,minZ,maxX,25,maxZ,9);
+ w.fill(-248,25,126,-240,25,154,6);
+ w.fill(-245,25,136,-215,25,140,6);
+ for(const [x,z,face,style,height] of [
+  [-257,131,1,'brick',13],[-231,131,-1,'spanish',11],
+  [-257,145,1,'garden',11],[-231,145,-1,'brick',15]
+ ])villa(w,{x,z,rx:6,rz:4,face,style,height});
+ // A low frontage wall leaves the courtyard open from both walking approaches.
+ for(const [from,to] of [[minX,-249],[-239,maxX]])w.fill(from,26,maxZ,to,26,maxZ,8);
+ for(const x of [-249,-239])w.fill(x,26,maxZ,x,29,maxZ,9);
+ w.fill(-249,29,maxZ,-239,29,maxZ,8);
+ for(const [x,z] of [[-250,137],[-239,144]])planeTree(w,x,z,4,0,1);
+ for(const x of [-250,-238]){
+  w.fill(x,25,140,x+1,25,143,1);
+  w.fill(x,26,142,x+1,26,142,7);
+ }
+ w.fill(-218,25,137,-215,25,148,9);
+}
+
+const wukangTrees=[[-330,171,5,1],[-319,185,5,1],[-302,185,5,1],[-291,173,5,1]];
+for(let i=0;i<12;i++)for(const side of [-1,1]){
+ const z=54+i*8+(side>0?3:0);
+ wukangTrees.push([roadX(z)+side*6,z,5+i%3,-side]);
+}
+for(let x=-272;x<=-221;x+=10)wukangTrees.push([x,173,6,0,1],[x+4,186,5,0,-1]);
+
+const treeCell=(x,y,z)=>(y*256+z)*512+x;
+const planeBark=new Set();
+for(const [x,z,h,dx,dz=0] of wukangTrees){
+ for(let y=26;y<=25+h;y++)planeBark.add(treeCell(x,y,z));
+ for(let step=1;step<=3;step++){
+  const yy=25+h+Math.floor(step/2);
+  for(let y=yy;y<=yy+1;y++)planeBark.add(treeCell(x+dx*step,y,z+dz*step));
+ }
+}
+export function wukangTreeTile(x,y,z,id){
+ if(id===4&&planeBark.has(treeCell(x,y,z)))return PLANE_TREE_BARK_TILE;
+ if(id===5&&y>=31&&(inside(WUKANG.bounds,x,z)||x>=-278&&x<=-211&&(z>=168&&z<=178||z>=182&&z<=191))){
+  return PLANE_TREE_LEAVES_TILE;
  }
 }
 

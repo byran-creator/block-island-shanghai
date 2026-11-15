@@ -26,7 +26,8 @@ import {CENTURY_PARK,centuryParkChunk,centuryParkShade} from './century-park.js'
 import {addCenturyParkDetails} from './century-park-details.js';
 import {XINTIANDI,xintiandiChunk,xintiandiShade} from './xintiandi-layout.js';
 import {addXintiandiPlaques} from './xintiandi-signs.js';
-import {WUKANG,wukangChunk,wukangShade} from './wukang-layout.js';
+import {WUKANG,PUXI_RESIDENCES,wukangChunk,wukangShade,wukangTreeTile} from './wukang-layout.js';
+import {drawPlaneTreeTiles} from './plane-tree-tiles.js';
 import {createWukangShopkeepers} from './wukang-street-life.js';
 import {westStreetChunk,westStreetShade} from './city-layout.js';
 import {createParkLife} from './park-life.js';
@@ -167,7 +168,7 @@ const camera=new THREE.PerspectiveCamera(72,initialForced?innerHeight/innerWidth
 const ambient=new THREE.HemisphereLight('#fff9dd','#6d9277',1.6);scene.add(ambient);
 const sun=new THREE.DirectionalLight('#fff0c7',1.5);sun.position.set(-20,65,30);scene.add(sun);
 const world=await loadWorld(message=>{$('play').textContent=message;}),initialWorld=createWorldBaseline(world.data,world.baseline),savedEdits=new Map();let adventure,saves,life,skyline,civil,weather,restaurant,activity,commute,npcGuides,metro,quests,handbook,yuyuan,story;let runLocked=false,isScrubbingTime=false;
-const atlasCanvas=document.createElement('canvas');atlasCanvas.width=16*14;atlasCanvas.height=16;const ctx=atlasCanvas.getContext('2d');
+const atlasCanvas=document.createElement('canvas');atlasCanvas.width=16*14;atlasCanvas.height=32;const ctx=atlasCanvas.getContext('2d');
 const tiles=['#77ad42','#956a45','#939e9c','#88603d','#498548','#e5d59b','#c29b61','#b76950','#956a45','#bb9259','#deded5','#db6594','#61c9df','#c4f77c'];
 for(let tile=0;tile<14;tile++){
  ctx.fillStyle=tiles[tile];ctx.fillRect(tile*16,0,16,16);
@@ -183,6 +184,7 @@ for(let tile=0;tile<14;tile++){
  if(tile===13){ctx.fillStyle='#eaffd6';ctx.fillRect(tile*16+5,5,6,6);}
  if(tile===9){ctx.strokeStyle='#69492d';for(let n=2;n<8;n+=2)ctx.strokeRect(tile*16+n,n,16-n*2,16-n*2);}
 }
+drawPlaneTreeTiles(ctx);
 const atlas=new THREE.CanvasTexture(atlasCanvas);atlas.magFilter=THREE.NearestFilter;atlas.minFilter=THREE.NearestFilter;atlas.colorSpace=THREE.SRGBColorSpace;
 const terrainMaterial=new THREE.MeshLambertMaterial({map:atlas,vertexColors:true});
 const chunks=new Map();
@@ -193,7 +195,7 @@ function chunkShade(cx,cz){
  if(expoChunk(cx,cz,CHUNK))return expoShade;
  if(westStreetChunk(cx,cz,CHUNK))return westStreetShade;
 }
-function chunkTask(key){const [cx,cz]=key.split(',').map(Number);return createChunkMesher({world,cx,cz,chunk:CHUNK,height:HEIGHT,shade:chunkShade(cx,cz),skip:(x,y,z,id)=>id===9&&nanpuDeckCell(x,y,z)});}
+function chunkTask(key){const [cx,cz]=key.split(',').map(Number);return createChunkMesher({world,cx,cz,chunk:CHUNK,height:HEIGHT,shade:chunkShade(cx,cz),atlasRows:2,tileOverride:wukangChunk(cx,cz,CHUNK)?wukangTreeTile:undefined,skip:(x,y,z,id)=>id===9&&nanpuDeckCell(x,y,z)});}
 const chunkWork=createChunkQueue({has:key=>chunks.has(key),create:chunkTask,commit:(key,data)=>installChunk(key,data)});
 function rebuild(cx,cz){
  if(cx<WORLD_MIN/CHUNK||cz<WORLD_MIN_Z/CHUNK||cx>=WORLD_MAX/CHUNK||cz>=WORLD_MAX/CHUNK)return;
@@ -207,7 +209,7 @@ function installChunk(key,{p,norm,uv,col,indices}){
 function retainChunk(key,point,cx,cz,nearbyBuildings){const [x,z]=key.split(',').map(Number);const maxRetain=isMobile?4:6;if(Math.abs(x-cx)<=maxRetain&&Math.abs(z-cz)<=maxRetain)return true;if(isMobile)return false;if(!isMobile&&x>=7&&x<=18&&z>=1&&z<=14)return true;const chunkX=(x+.5)*CHUNK,chunkZ=(z+.5)*CHUNK;const buildings=nearbyBuildings||ALL_BUILDINGS;if(buildings.some(b=>Math.abs(chunkX-b.x)<24&&Math.abs(chunkZ-b.z)<24&&(!nearbyBuildings||Math.hypot(point.x-b.x,point.z-b.z)<(isMobile?220:315))))return true;if(Object.values(CITY).some(p=>Math.abs(chunkX-p.x)<28&&Math.abs(chunkZ-p.z)<28&&Math.hypot(point.x-p.x,point.z-p.z)<(isMobile?260:380)))return true;return false;}
 let lastChunkPlan=null;
 const wukangShops=createWukangShopkeepers();
-const regionalSigns=[[EXPO,28,4.6],[CENTURY_PARK,20,5,addCenturyParkDetails],[XINTIANDI,32,4.7,addXintiandiPlaques],[WUKANG,13,4.2,wukangShops.decorate,wukangShops.setNear]]
+const regionalSigns=[[EXPO,28,4.6],[CENTURY_PARK,20,5,addCenturyParkDetails],[XINTIANDI,32,4.7,addXintiandiPlaques],[WUKANG,13,4.2,wukangShops.decorate,wukangShops.setNear],[PUXI_RESIDENCES,10,3.5]]
  .map(([region,margin,width,decorate,setNear])=>({region,margin,width,decorate,setNear,group:null}));
 function updateRegionalSigns(point){
  for(const entry of regionalSigns){

@@ -6,7 +6,8 @@ export const XINTIANDI={
 };
 const northBlock={minX:-204,maxX:-136,minZ:132,maxZ:140};
 const westCourt={minX:-232,maxX:-218,minZ:151,maxZ:173};
-const blocks=[XINTIANDI.bounds,northBlock,westCourt];
+const taicangSouth={minX:-201,maxX:-136,minZ:149,maxZ:158};
+const blocks=[XINTIANDI.bounds,northBlock,westCourt,taicangSouth];
 
 function inDistrict(x,z,margin=0){
  return blocks.some(b=>x>=b.minX-margin&&x<=b.maxX+margin&&z>=b.minZ-margin&&z<=b.maxZ+margin);
@@ -87,6 +88,19 @@ export function buildXintiandi(w){
  for(const [x,z,h] of [[-198,171,5],[-189,172,5],[-185,174,6],[-142,175,5],[-151,182,5],[-139,193,6],[-184,197,5]])planeTree(w,x,z,h);
  for(const x of [-182,-142])w.fill(x,26,184,x,26,185,7);
  buildNeighborBlocks(w);
+ buildTaicangSouth(w);
+}
+function buildTaicangSouth(w){
+ const {minX,maxX,minZ,maxZ}=taicangSouth;
+ w.fill(minX,25,minZ,maxX,25,maxZ,9);
+ w.fill(minX+1,25,149,maxX-1,25,150,6);
+ for(const x of [-196,-181,-172,-154,-144])laneHouse(w,x,154,true);
+ for(const x of [-165,-137]){
+  w.fill(x-1,25,150,x+1,25,158,6);
+  stoneGate(w,x,152,true);
+ }
+ planeTree(w,-189,152,4);
+ planeTree(w,-160,152,5);
 }
 function buildNeighborBlocks(w){
  // Short frontage lanes and two entries from Taicang Road.

@@ -10,7 +10,7 @@ export const TRAVEL_POINTS=[
 export const MAP_VIEW_MIN_Z=-160,MAP_VIEW_DEPTH=WORLD_MAX-MAP_VIEW_MIN_Z;
 export const mapPosition=(p,width=512)=>({x:((p.mapX??p.x)-WORLD_MIN)*width/SIZE,y:((p.mapZ??p.z)-MAP_VIEW_MIN_Z)*width/SIZE});
 TRAVEL_POINTS.push(...PRIVATE_SUITES.map(suiteArrival),...LINE10_WORLD_STATIONS.filter(s=>s.exits.length).map(s=>({id:'metro-10-'+s.id,name:'10号线 · '+s.name,x:s.exits[0].x,y:26,z:s.exits[0].z-s.exits[0].dir*3})));
-TRAVEL_POINTS.push({...LANDMARKS.expo,id:'expo'},{...EXPO.concert,id:'expoArena'},{...LANDMARKS.expoRiver,id:'expoRiver'},{...LANDMARKS.centuryPark,id:'centuryPark'},{...LANDMARKS.xintiandi,id:'xintiandi'},{...LANDMARKS.wukang,id:'wukang'});
+TRAVEL_POINTS.push({...LANDMARKS.expo,id:'expo'},{...EXPO.concert,id:'expoArena'},{...LANDMARKS.expoRiver,id:'expoRiver'},{...LANDMARKS.centuryPark,id:'centuryPark'},{...LANDMARKS.xintiandi,id:'xintiandi'},{...LANDMARKS.wukang,id:'wukang'},{...LANDMARKS.puxiResidences,id:'puxiResidences'});
 export function mapHit(x,y,width=512,maxDist=28){return TRAVEL_POINTS.map(p=>({p,d:Math.hypot(mapPosition(p,width).x-x,mapPosition(p,width).y-y)})).filter(a=>a.d<=maxDist).sort((a,b)=>a.d-b.d)[0]?.p;}
 export function safeLanding(world,p,blocked=(x,y,z)=>overlaps(world,x,y,z)){
  for(let r=0;r<=8;r+=.5)for(let i=0;i<(r?16:1);i++){const a=i*Math.PI/8,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;if(!blocked(x,p.y,z)&&overlaps(world,x,p.y-.1,z))return {...p,x,z};}

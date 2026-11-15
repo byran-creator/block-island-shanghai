@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {VoxelWorld,overlaps,LANDMARKS,WORLD_MIN,SIZE} from '../game/world.js';
 import {ALL_BUILDINGS,DENSE_BUILDINGS,BUND_STREETS,NANJING_WEST,ROADS,WEST_ROADS,promenadeX,roadX,buildShell,roadContains} from '../game/city-layout.js';
 import {XINTIANDI} from '../game/xintiandi-layout.js';
-import {WUKANG,WUKANG_HOUSES,WUKANG_SHOPS} from '../game/wukang-layout.js';
+import {WUKANG,PUXI_RESIDENCES,WUKANG_HOUSES,WUKANG_SHOPS,wukangTreeTile} from '../game/wukang-layout.js';
 import {TRAVEL_POINTS,safeLanding,mapPosition,mapHit,MAP_VIEW_DEPTH,MAP_VIEW_MIN_Z} from '../game/map-travel.js';
 import {layoutCityMapLabels} from '../game/city-map-labels.js';
 import {shopSignAnchor,shopPlaqueHalfWidth} from '../game/shop-sign-layout.js';
@@ -44,11 +44,11 @@ const accessible=[toCell(destination)],cells=new Set([accessible[0].join(',')]);
 for(const [x,z] of accessible){
  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
   const nx=x+dx,nz=z+dz,key=nx+','+nz;
-  if(nx<-235||nx>-35||nz<64||nz>223||cells.has(key)||!world.get(nx,25,nz)||overlaps(world,nx+.5,26,nz+.5))continue;
+  if(nx<-268||nx>-35||nz<64||nz>223||cells.has(key)||!world.get(nx,25,nz)||overlaps(world,nx+.5,26,nz+.5))continue;
   cells.add(key);accessible.push([nx,nz]);
  }
 }
-for(const [x,z] of [[-158,169],[-158,195],[-176,190],[-166,137],[-137,137],[-225,162],[-105,66],toCell(LANDMARKS.yuyuan)]){
+for(const [x,z] of [[-158,169],[-158,195],[-176,190],[-166,137],[-137,137],[-165,152],[-137,152],[-225,162],[-245,150],[-244,134],[-221,138],[-105,66],toCell(LANDMARKS.yuyuan)]){
  assert(cells.has(x+','+z),'The old site, additional Xintiandi lanes, station approach, Nanjing Road and Yuyuan are connected on foot');
 }
 const jiujiangWest=WEST_ROADS.find(r=>r.id==='west-jiujiang'),hankouWest=WEST_ROADS.find(r=>r.id==='west-hankou');
@@ -70,10 +70,17 @@ const wukang=TRAVEL_POINTS.find(p=>p.id==='wukang'),wukangPin=mapPosition(wukang
 assert.deepEqual(safeLanding(world,wukang),wukang,'The plaza is a clear Wukang arrival point');
 assert.equal(mapHit(wukangPin.x,wukangPin.y,800).id,'wukang');
 assert(mapLabels.some(label=>label.name==='武康大楼'));
-assert.equal(world.get(-294,48,171),0,'The ship bow tapers to the north and south street edges');
-assert.equal(world.get(-293,48,165),8,'The east-facing red-brick bow is present above the arcade');
-assert(world.get(-297,61,164),'The stone cornice encloses the top floor');
-assert(!overlaps(world,-304.5,26,168.5),'The public arcade below the mansion is walkable');
+const court=TRAVEL_POINTS.find(p=>p.id==='puxiResidences'),courtPin=mapPosition(court,800);
+assert.deepEqual(safeLanding(world,court),{...PUXI_RESIDENCES.arrival,id:'puxiResidences'});
+assert.equal(mapHit(courtPin.x,courtPin.y,800).id,'puxiResidences');
+assert(mapLabels.some(label=>label.name==='衡复里'));
+assert.equal(world.get(-263,26,131),8,'The residential yard has a brick building on its west side');
+assert.equal(wukangTreeTile(-242,26,173,4),15,'Plane bark maps only to tree wood');
+assert.equal(wukangTreeTile(-322,26,107,4),undefined,'The cafe wood keeps its original texture');
+assert.equal(world.get(-294,48,175),0,'The ship bow tapers to the north and south street edges');
+assert.equal(world.get(-293,48,169),8,'The east-facing red-brick bow is present above the arcade');
+assert(world.get(-297,61,168),'The stone cornice encloses the top floor');
+assert(!overlaps(world,-304.5,26,172.5),'The public arcade below the mansion is walkable');
 assert(world.surfaceAt(-330,-35)<22,'West of the old mainland, undeveloped water stays water');
 for(const house of WUKANG_HOUSES.filter(h=>h.shop)){
  const front=house.x+house.rx*house.face;
