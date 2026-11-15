@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import * as THREE from '../game/three.module.js';
-import {EXPO,CENTURY_PARK_RESERVE,expoBank,addExpoLandmarkChunks} from '../game/expo-layout.js';
+import {EXPO,expoBank,addExpoLandmarkChunks} from '../game/expo-layout.js';
+import {CENTURY_PARK} from '../game/century-park.js';
+import {NANPU_PYLONS,NANPU_LEGS} from '../game/bridge-road.js';
 import {VoxelWorld,overlaps,CHUNK,COURSES,SIZE,WATER_LEVEL,WORLD_MIN} from '../game/world.js';
-import {createBund} from '../game/bund.js';
+import {createBund,routePose} from '../game/bund.js';
 import {promenadeX} from '../game/city-layout.js';
+import {createParkLife} from '../game/park-life.js';
 import {TRAVEL_POINTS,safeLanding} from '../game/map-travel.js';
 import {migrateSouthIslandsSave} from '../game/city-migration.js';
 import {layoutCityMapLabels} from '../game/city-map-labels.js';
@@ -48,28 +51,74 @@ for(let z=EXPO.arena.z;z<=Math.floor(EXPO.concert.z);z++)assert(clear(EXPO.arena
 assert(visited.has(EXPO.arena.x+','+EXPO.arena.z),'Walk into the arena from Lujiazui');
 assert(world.get(EXPO.arena.x,40,EXPO.arena.z),'Arena has a closed roof');
 assert(world.get(EXPO.arena.x+14,29,EXPO.arena.z+3),'Raised spectator tiers');
-for(let z=15;z<357;z++)for(const x of [350,375,397])assert.equal(world.surfaceAt(x,z),26,'East city is continuous mainland');
-const park=CENTURY_PARK_RESERVE;
-const skyCourse=COURSES.find(course=>course.id==='cliff').bounds;
-assert(park.minX<skyCourse.x1&&park.maxX>skyCourse.x2&&park.minZ<skyCourse.z1&&park.maxZ>skyCourse.z2);
-for(let x=park.minX;x<=park.maxX;x++)for(let z=park.minZ;z<=park.maxZ;z++){
- assert.equal(world.get(x,25,z),1,'The park reserve remains grass beneath the sky course');
- assert.equal(world.get(x,26,z),0,'No ground structures in the undeveloped reserve');
+const park=CENTURY_PARK.bounds;
+for(let z=15;z<357;z++)for(const x of [350,375,397]){
+ if(x<=park.maxX&&z>=park.minZ&&z<=park.maxZ)continue;
+ assert.equal(world.surfaceAt(x,z),26,'East city outside the park is continuous mainland');
 }
-for(const [x,z] of [[369,-89],[331,12],[391,56],[354,142],[333,259]])assert(world.get(x,28,z),'The reserve is surrounded by developed parcels');
+const skyRace=COURSES.find(course=>course.id==='cliff'),skyCourse=skyRace.bounds;
+assert(park.minX<skyCourse.x1&&park.maxX>skyCourse.x2&&park.minZ<skyCourse.z1&&park.maxZ>skyCourse.z2);
+for(const {x,y,z} of skyRace.platforms)assert.equal(world.get(Math.floor(x),y-1,Math.floor(z)),12,'Park terrain preserves every airborne race platform');
+const parkArrival=TRAVEL_POINTS.find(point=>point.id==='centuryPark');
+assert(parkArrival&&safeLanding(world,parkArrival,blocked));
+assert(world.surfaceAt(342,85)<WATER_LEVEL&&world.surfaceAt(364,88)<WATER_LEVEL,'Main lake and wetland have actual water basins');
+assert.equal(world.get(370,25,88),1,'Bird island has a dry planted core');
+assert.equal(world.get(356,26,88),9,'The side of Yunfan Bridge is solid');
+const parkRoute=[[308,58]],parkVisits=new Set(['308,58']);
+for(const [x,z] of parkRoute){
+ for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+  const nx=x+dx,nz=z+dz,key=nx+','+nz;
+  if(nx<305||nx>386||nz<43||nz>127||parkVisits.has(key)||!clear(nx,nz))continue;
+  parkVisits.add(key);parkRoute.push([nx,nz]);
+ }
+}
+for(const [x,z] of [[321,58],[341,70],[358,88],[370,58],[353,115],[352,127]]){
+ assert(parkVisits.has(x+','+z),'Park entrance, dock, bridge, fields and south path are walkable');
+}
+assert(!parkVisits.has('370,88'),'Bird island remains separated from walking paths');
+assert(parkVisits.has('306,58'),'The park path connects to the Pudong street');
+let visitor={x:306,y:26,z:58};
+const parkLife=createParkLife({scene:new THREE.Scene(),world,getPos:()=>visitor});
+const bikers=parkLife.people.filter(actor=>actor.pedaling);
+assert.equal(bikers.length,2);
+assert.equal(parkLife.people.filter(actor=>actor.kind==='park-run').length,2);
+for(const actor of parkLife.people){
+ assert(actor.npcRole&&actor.guide.choices.length,'Every park and waterfront actor can be greeted');
+ if(!actor.route)continue;
+ for(let t=0;t<actor.route.lengthMeters;t+=.15){
+  const at=routePose(actor.route,t);
+  for(const offset of actor.pedaling?[-.76,0,.76]:[0]){
+   const x=at.x+Math.sin(at.yaw)*offset,z=at.z+Math.cos(at.yaw)*offset;
+   assert(!blocked(x,26,z,.29)&&world.get(Math.floor(x),25,Math.floor(z)),'Authored routes have solid footing and clear scenery, including bike wheel positions');
+  }
+ }
+}
+const first=bikers[0],angle=first.pedaling.phase,distance=first.distance;
+parkLife.tick(.05);
+assert(first.root.visible&&first.pedaling.phase!==angle&&first.distance>distance);
+visitor={x:33,y:26,z:66};
+const offscreen=first.distance;
+parkLife.tick(1);
+assert(!first.root.visible&&first.distance===offscreen,'Park movement and rendering stop outside the region');
+const walker=parkLife.people.find(actor=>actor.district==='expo'),walkDistance=walker.distance;
+visitor={x:EXPO.river.x,y:26,z:EXPO.river.z};
+parkLife.tick(.05);
+assert(walker.root.visible&&walker.distance>walkDistance,'Expo waterfront walkers move in their own region');
+for(const [x,z] of [[369,-89],[331,12],[391,56],[354,142],[333,259]])assert(world.get(x,28,z),'The park is surrounded by developed parcels');
 for(const x of [-180,370]){
  assert(world.surfaceAt(x,-140)>=WATER_LEVEL,'The northern city still has land near the road loop');
  assert(world.surfaceAt(x,-180)<WATER_LEVEL,'The exposed flat north edge has been replaced by water');
 }
 assert(world.ground(promenadeX(-180),-180)<WATER_LEVEL,'The old promenade does not extend into the trimmed north shoreline');
-for(const z of [201,211]){
- assert(world.get(208,45,z),'The west pylon is retained');
- assert(!world.get(255,45,z),'The old east pylon is cleared');
- assert.equal(world.surfaceAt(267,z),26,'The new legs stand on the east bank');
- assert(world.get(267,26,z)&&world.get(267,45,z),'The east pylon reaches the ground');
+for(const z of NANPU_LEGS){
+ for(const x of [208,255,267])assert(!world.get(x,45,z),'Old pylon positions are clear');
+ for(const x of NANPU_PYLONS){
+  for(let dx=-2;dx<=2;dx++)assert(world.surfaceAt(x+dx,z)<WATER_LEVEL,'Every leg has water around it');
+  assert(world.get(x,22,z)&&world.get(x,45,z),'Each pylon reaches below the water line');
+ }
 }
 const labels=layoutCityMapLabels({measureText(name){return {width:name.length*parseInt(this.font.split(' ')[1],10)};}},v=>(v-WORLD_MIN)*800/SIZE,800);
-for(const name of ['南京路步行街','豫园','外滩','陆家嘴','中华艺术宫','梅赛德斯-奔驰文化中心','世纪公园预留地','南浦大桥','外白渡桥','黄浦江']){
+for(const name of ['南京路步行街','豫园','外滩','陆家嘴','中华艺术宫','梅赛德斯-奔驰文化中心','世纪公园','南浦大桥','外白渡桥','黄浦江']){
  assert(labels.some(label=>label.name===name&&label.font===25),name+' remains visible alongside other landmarks');
 }
 for(const name of ['东方明珠','上海中心','朵云书院','金茂大厦','环球金融中心']){
@@ -88,4 +137,4 @@ addExpoLandmarkChunks(chunks,{x:33,z:66},CHUNK);
 assert.equal(chunks.size,0,'Expo adds no startup terrain requests at the Bund');
 addExpoLandmarkChunks(chunks,EXPO.arrival,CHUNK);
 assert(chunks.has('21,20')&&chunks.has('20,18'));
-console.log('PASS: ground navigation from Lujiazui, three waterfront lanes, safe arrival, collision and bounded terrain prefetch.');
+console.log('PASS: Pudong waterfront and park walking routes, safe map destinations, park lakes and sky race, bridge tower placement and bounded terrain prefetch.');

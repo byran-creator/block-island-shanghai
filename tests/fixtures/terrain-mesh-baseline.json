@@ -77,9 +77,9 @@
       "cz": 13,
       "chunk": 16,
       "height": 144,
-      "vertices": 5304,
-      "indices": 7956,
-      "sha256": "0734f8f590f6de8c91d20f50e7c3caab384a5a956327a6c184cc4404ec45e197"
+      "vertices": 3624,
+      "indices": 5436,
+      "sha256": "cec8e53ad3da2581f83dc37fa4ec4b1866eb942787ee64491dec79d59ce55e1d"
     },
     {
       "kind": "checkerboard",

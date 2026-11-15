@@ -20,7 +20,6 @@ export function createSkyline({scene,getPos,notify,pause,resume,teleport,grantGl
  const cableMat=new THREE.MeshLambertMaterial({color:'#e3eadf'}),warm=new THREE.MeshBasicMaterial({color:'#ffc778',fog:true}),cool=new THREE.MeshBasicMaterial({color:'#85e9ff',fog:true});
  for(const x of NANPU_PYLONS)for(const z of NANPU_LEGS)for(const side of [-1,1])for(let reach=7;reach<=28;reach+=7){
   const end=x+side*reach;
-  if(end<193||end>275)continue;
   const edge=z<206?203.1:209.9;
   rod([x+.5,55,z+.5],[end+.5,nanpuSurfaceAt(end+.5,206.5)+.25,edge],.085,cableMat);
  }

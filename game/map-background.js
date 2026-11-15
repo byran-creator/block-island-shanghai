@@ -1,9 +1,10 @@
 import {VoxelWorld,SIZE,HEIGHT,WORLD_MIN,WORLD_MAX,BLOCKS,WATER_LEVEL} from './world.js';
+export const MAP_WATER_COLOR='#4e8ca3';
 
 // Build the same topmost-voxel map once. Do not substitute terrain.surface:
 // roofs, trees and player-built columns may extend above the terrain height.
 export function mapBackgroundPixels(world,pixels=new Uint8ClampedArray(SIZE*SIZE*4)){
- const palette=BLOCKS.map(b=>rgb(b?.color??'#46874e')),water=rgb('#236179');palette[5]=rgb('#315b40');
+ const palette=BLOCKS.map(b=>rgb(b?.color??'#46874e')),water=rgb(MAP_WATER_COLOR);palette[5]=rgb('#315b40');
  const dense=world instanceof VoxelWorld&&world.get===VoxelWorld.prototype.get&&world.ground===VoxelWorld.prototype.ground&&world.valid===VoxelWorld.prototype.valid&&world.index===VoxelWorld.prototype.index&&world.data instanceof Uint8Array&&world.data.length===SIZE*SIZE*HEIGHT;
  const plane=SIZE*SIZE;let p=0;
  for(let z=WORLD_MIN;z<WORLD_MAX;z++)for(let x=WORLD_MIN;x<WORLD_MAX;x++){

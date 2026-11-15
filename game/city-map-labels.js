@@ -1,4 +1,5 @@
-import {CENTURY_PARK_RESERVE,EXPO} from './expo-layout.js';
+import {EXPO} from './expo-layout.js';
+import {CENTURY_PARK} from './century-park.js';
 import {LANDMARKS} from './world.js';
 import {TRAVEL_POINTS} from './map-travel.js';
 
@@ -9,12 +10,12 @@ const primary=[
  ['陆家嘴',181,59],
  ['中华艺术宫',EXPO.palace.x,EXPO.palace.z],
  ['梅赛德斯-奔驰文化中心',EXPO.arena.x,EXPO.arena.z],
- ['世纪公园预留地',(CENTURY_PARK_RESERVE.minX+CENTURY_PARK_RESERVE.maxX)/2,89],
+ ['世纪公园',CENTURY_PARK.lake.x+8,CENTURY_PARK.lake.z],
  ['南浦大桥',239,206.5],
  ['外白渡桥',LANDMARKS.waibaidu.x,LANDMARKS.waibaidu.z],
  ['黄浦江',85,117]
 ];
-const hiddenTravelIds=new Set(['expo','expoArena','bund','nanjing','waibaidu','yuyuan']);
+const hiddenTravelIds=new Set(['expo','expoArena','bund','nanjing','waibaidu','yuyuan','centuryPark']);
 const shorter={
  shanghai:'上海中心',duoyun:'朵云书院',tower:'东方明珠',southPark:'陆家嘴绿地',
  helipad:'白玉兰停机坪',expoRiver:'世博滨江'

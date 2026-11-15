@@ -9,6 +9,7 @@ import {buildMetro,metroProtected,METRO_STATIONS} from './metro-layout.js';
 import {buildPrivateSuites,suiteProtected} from './private-suite-layout.js';
 import {buildWaibaidu,waibaiduProtected,WAIBAIDU} from './waibaidu-layout.js';
 import {EXPO,EXPO_SHORE,PUDONG_LAND_START,buildExpo,expoProtected,onExpoPromenade} from './expo-layout.js';
+import {CENTURY_PARK,buildCenturyPark,centuryParkGround} from './century-park.js';
 import {SOUTH_ISLANDS} from './south-islands.js';
 import {ROADS} from './city-layout.js';
 import {riverTerrain,northShoreHeight,buildRiverfront,buildBridges,cityProtected,CITY,BRIDGES,PERSONAL,PEARL,MAGNOLIA,MAP_BOUNDS} from './shanghai-map.js';
@@ -27,6 +28,7 @@ export const LANDMARKS={yuyuan:YUYUAN.arrival,waibaidu:{x:WAIBAIDU.x+5.2,y:26,z:
 export const SHANGHAI={...CITY.shanghai,base:26};
 LANDMARKS.expo=EXPO.arrival;
 LANDMARKS.expoRiver=EXPO.river;
+LANDMARKS.centuryPark=CENTURY_PARK.arrival;
 export function towerProfile(y,a){const t=Math.max(0,Math.min(1,(y-26)/110)),radius=9*(1-.43*t),rotation=t*Math.PI*2/3;return radius*(.87+.13*Math.cos((a-rotation)*3));}
 export const CRYSTALS=[{id:'village',name:'出发之光',x:78.5,y:27.5,z:327.5},{id:'gallery',name:'涂鸦之光',x:93,y:27.5,z:329,requires:'paint'},{id:'forest',name:'森林之光',x:63.5,y:30.5,z:339.5},{id:'deck',name:'云端之光',...PEARL_DECK.crystal},{id:'race',name:'跃动之光',x:COURSE.at(-1).x,y:COURSE.at(-1).y+1.5,z:COURSE.at(-1).z}];
 const ISLAND_TERRAIN=[[65,230,27,28,0],...Object.values(SOUTH_ISLANDS).map(p=>[p.x,p.z,p.radius,p.peak,p.noiseOffset])];
@@ -49,6 +51,7 @@ export class VoxelWorld {
    if((x>=69&&x<=82&&z>=312&&z<=334)||(x>=82&&x<=139&&z>=315&&z<=358))h=25;
    h=riverTerrain(x,z,h);
    const shore=EXPO_SHORE[z-PUDONG_LAND_START];if(shore!==undefined&&x>=shore&&!(x>=254&&x<=266&&z>=219&&z<=236))h=25;
+   if(x>=CENTURY_PARK.bounds.minX&&x<=CENTURY_PARK.bounds.maxX&&z>=CENTURY_PARK.bounds.minZ&&z<=CENTURY_PARK.bounds.maxZ)h=centuryParkGround(x,z,h);
    if(z<-147)h=northShoreHeight(x,z,h);
    this.surface[(z-WORLD_MIN)*SIZE+x-WORLD_MIN]=h+1;
    const desert=Math.hypot(x-65,z-230)<28;
@@ -113,7 +116,7 @@ export class VoxelWorld {
   for(let i=0;i<55;i++){const x=115+i*13%60,z=103+i*19%55,y=sea.surfaceAt(x,z);if(y<WATER_LEVEL-7)for(let h=0;h<2+i%4;h++)sea.set(x,y+h,z,5);}
   // A clear arrival pocket inside the coral garden keeps equipment teleport safe.
   this.fill(283,8,286,285,8,288,6);this.fill(283,9,286,285,12,288,0);
-  buildRiverfront(this);buildBund(this);buildExpo(this);buildBridges(this,(x,z)=>roadContains(x,z)||onExpoPromenade(x,z));buildWaibaidu(this,ROADS);buildPeaceDining(this);buildYuyuan(this);buildMetro(this);buildLine10(this,buildMetro,METRO_STATIONS);buildPrivateSuites(this);buildTowerInteriors(this,towerProfile);
+  buildRiverfront(this);buildBund(this);buildExpo(this);buildCenturyPark(this);buildBridges(this,(x,z)=>roadContains(x,z)||onExpoPromenade(x,z));buildWaibaidu(this,ROADS);buildPeaceDining(this);buildYuyuan(this);buildMetro(this);buildLine10(this,buildMetro,METRO_STATIONS);buildPrivateSuites(this);buildTowerInteriors(this,towerProfile);
 
  }
 }

@@ -1,7 +1,7 @@
 #map-dialog[open] {
  position:fixed; inset:0; margin:0; padding:0; border:0; border-radius:0;
  width:100vw; max-width:none; height:100dvh; max-height:none;
- background:#236179; overflow:hidden;
+ background:#4e8ca3; overflow:hidden;
 }
 body.force-landscape #map-dialog[open] {
  width:100dvh!important; max-width:none!important;

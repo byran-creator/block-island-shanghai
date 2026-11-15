@@ -1,7 +1,5 @@
 import {riverEastEdge} from './shanghai-map.js';
-
-export const CENTURY_PARK_RESERVE={minX:327,maxX:383,minZ:45,maxZ:124};
-const park=CENTURY_PARK_RESERVE;
+import {CENTURY_PARK} from './century-park.js';
 // Game coordinates, east +x / south +z.
 const shore = [[173,216],[234,249],[259,267],[284,289],[308,293],[338,291],[357,299]];
 function interpolate(points,z) {
@@ -277,11 +275,11 @@ function buildQuarterBlock(w,x,z,rx,rz,height,style){
 }
 
 function buildPudongQuarters(w) {
+ const park=CENTURY_PARK.bounds;
  for(const x of [313,359]) w.fill(x-2,25,215,x+2,25,277,3);
  w.fill(282,25,212,315,25,216,3);
  for(const z of [226,249,271])w.fill(309,25,z-2,389,25,z+2,3);
- // Run the streets around the boundary of the future park and keep its floor grassy.
- w.fill(park.minX,25,park.minZ,park.maxX,25,park.maxZ,1);
+ // Frame the park with the adjacent street grid.
  w.fill(park.minX-3,25,park.minZ-3,park.maxX+3,25,park.minZ-2,3);
  w.fill(park.minX-3,25,park.maxZ+2,park.maxX+3,25,park.maxZ+3,3);
  w.fill(park.minX-3,25,park.minZ-2,park.minX-2,25,park.maxZ+2,3);

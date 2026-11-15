@@ -25,6 +25,6 @@ for(const [x,z]of [[0,0],[-300,-120],[202,61]])assert.equal(roadContains(x,z),or
 const world=new VoxelWorld(),hash=b=>createHash('sha256').update(b).digest('hex');
 // Release92 map oracle: changing the layout requires an explicit new baseline.
 // Revision 12 fills in Pudong, rebuilds Expo and moves the east-edge islands south.
-assert.equal(hash(world.data),'f885d9f27ef8a9f12cab42df993aa483eba1036d0658f4c5f0333d56a56c052f');
-assert.equal(hash(new Uint8Array(world.surface.buffer)),'3089e2eab238f2521cff360fa01450a75acf189ab4f7c0a41426cd5fe1fd1fa7');
+assert.equal(hash(world.data),'e2e7c68328b811b0b8a7dbaf82527c0933b155e3dd64850512548004a3d3be76');
+assert.equal(hash(new Uint8Array(world.surface.buffer)),'76d61d38e0f7a626423d414a5510de8bccfbe6a2c902ca36a3b0d4ad3189cdc4');
 console.log(JSON.stringify({passed:true,checks,bundOriginMapHashVerified:true}));
