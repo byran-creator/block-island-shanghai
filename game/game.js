@@ -186,12 +186,13 @@ for(let tile=0;tile<14;tile++){
 const atlas=new THREE.CanvasTexture(atlasCanvas);atlas.magFilter=THREE.NearestFilter;atlas.minFilter=THREE.NearestFilter;atlas.colorSpace=THREE.SRGBColorSpace;
 const terrainMaterial=new THREE.MeshLambertMaterial({map:atlas,vertexColors:true});
 const chunks=new Map();
+const xintiandiTerrainShade=(x,y,z,id)=>xintiandiShade(x,y,z,id)??westStreetShade(x,y,z,id);
 const wukangTerrainShade=(x,y,z,id)=>wukangShade(x,y,z,id)??westStreetShade(x,y,z,id);
 function chunkShade(cx,cz){
  if(wukangChunk(cx,cz,CHUNK))return wukangTerrainShade;
  if(centuryParkChunk(cx,cz,CHUNK))return centuryParkShade;
  if(expoChunk(cx,cz,CHUNK))return expoShade;
- if(xintiandiChunk(cx,cz,CHUNK))return xintiandiShade;
+ if(xintiandiChunk(cx,cz,CHUNK))return xintiandiTerrainShade;
  if(westStreetChunk(cx,cz,CHUNK))return westStreetShade;
 }
 function chunkTask(key){const [cx,cz]=key.split(',').map(Number);return createChunkMesher({world,cx,cz,chunk:CHUNK,height:HEIGHT,shade:chunkShade(cx,cz),skip:(x,y,z,id)=>id===9&&nanpuDeckCell(x,y,z)});}
@@ -208,7 +209,7 @@ function installChunk(key,{p,norm,uv,col,indices}){
 function retainChunk(key,point,cx,cz,nearbyBuildings){const [x,z]=key.split(',').map(Number);const maxRetain=isMobile?4:6;if(Math.abs(x-cx)<=maxRetain&&Math.abs(z-cz)<=maxRetain)return true;if(isMobile)return false;if(!isMobile&&x>=7&&x<=18&&z>=1&&z<=14)return true;const chunkX=(x+.5)*CHUNK,chunkZ=(z+.5)*CHUNK;const buildings=nearbyBuildings||ALL_BUILDINGS;if(buildings.some(b=>Math.abs(chunkX-b.x)<24&&Math.abs(chunkZ-b.z)<24&&(!nearbyBuildings||Math.hypot(point.x-b.x,point.z-b.z)<(isMobile?220:315))))return true;if(Object.values(CITY).some(p=>Math.abs(chunkX-p.x)<28&&Math.abs(chunkZ-p.z)<28&&Math.hypot(point.x-p.x,point.z-p.z)<(isMobile?260:380)))return true;return false;}
 let lastChunkPlan=null;
 const wukangShops=createWukangShopkeepers();
-const regionalSigns=[[EXPO,28,4.6],[CENTURY_PARK,20,5,addCenturyParkDetails],[XINTIANDI,18,4.7,addXintiandiPlaques],[WUKANG,13,4.2,wukangShops.decorate,wukangShops.setNear]]
+const regionalSigns=[[EXPO,28,4.6],[CENTURY_PARK,20,5,addCenturyParkDetails],[XINTIANDI,32,4.7,addXintiandiPlaques],[WUKANG,13,4.2,wukangShops.decorate,wukangShops.setNear]]
  .map(([region,margin,width,decorate,setNear])=>({region,margin,width,decorate,setNear,group:null}));
 function updateRegionalSigns(point){
  for(const entry of regionalSigns){

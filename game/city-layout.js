@@ -210,6 +210,10 @@ for(const side of [-1,1])for(let x=NANJING_WEST+10;x<=4;x+=13){
  const z=66+side*11,b={id:`nanjing-infill-${side}-${x}`,name:'南京东路沿街商厦',x,z,rx:5,rz:5,h:11+(Math.abs(x)+z)%9,kind:'baroque',form:Math.abs(x)%3?'terrace':'deco',district:'historic-block',bank:'west',entranceAxis:'z',entranceSide:-side,shop:true};
  addParcel(b);
 }
+// Place a full-depth row in the enlarged block between Jiujiang and Hankou.
+for(const [index,x] of [-108,-92,-75,-58,-42,-27].entries()){
+ addParcel({id:'hankou-infill-'+x,name:'汉口路沿街商住楼',x,z:109,rx:5,rz:3,h:10+index%3*2,kind:index%2?'brick':'baroque',form:index%3?'terrace':'deco',district:'historic-block',bank:'west',entranceAxis:'z',entranceSide:1});
+}
 // Fill former freestanding gaps with joined-size blocks: stone commercial fronts and red-roof lanes.
 for(let z=-137;z<=233;z+=9)for(let x=-207;x<=127;x+=9){
  const h=8+(Math.abs(x)*7+Math.abs(z)*3)%12;

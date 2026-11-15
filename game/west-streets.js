@@ -10,8 +10,10 @@ export function westStreets(westSpine,routeSamples){
   ['west-beijing','北京东路西向',-206,14,east(14),14,2],
   ['west-xizang-middle','西藏中路联络段',-206,14,-206,99,3],
   ['west-jiujiang','九江路西向',-206,99,east(99),99,2],
-  ['west-hankou','汉口路西向',-121,116,east(116),116,2],
-  ['west-xizang-south','西藏南路联络段',-121,116,-121,195,3],
+  ['west-hankou','汉口路西向',-121,126,-13,126,2],
+  ['west-hankou-turn','汉口路接线',-13,126,-13,116,2],
+  ['west-hankou-east','汉口路东侧接线',-13,116,east(116),116,2],
+  ['west-xizang-south','西藏南路联络段',-121,126,-121,195,3],
   ['west-taicang','太仓路',-211,145,-121,145,2],
   ['west-madang','马当路',-211,145,-211,197,2],
   ['west-huaihai','淮海中路',...WUKANG_HUAIHAI,3]

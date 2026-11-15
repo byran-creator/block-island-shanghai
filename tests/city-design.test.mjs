@@ -44,13 +44,17 @@ const accessible=[toCell(destination)],cells=new Set([accessible[0].join(',')]);
 for(const [x,z] of accessible){
  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
   const nx=x+dx,nz=z+dz,key=nx+','+nz;
-  if(nx<-212||nx>-35||nz<64||nz>223||cells.has(key)||!world.get(nx,25,nz)||overlaps(world,nx+.5,26,nz+.5))continue;
+  if(nx<-235||nx>-35||nz<64||nz>223||cells.has(key)||!world.get(nx,25,nz)||overlaps(world,nx+.5,26,nz+.5))continue;
   cells.add(key);accessible.push([nx,nz]);
  }
 }
-for(const [x,z] of [[-158,169],[-158,195],[-176,190],[-105,66],toCell(LANDMARKS.yuyuan)]){
- assert(cells.has(x+','+z),'The hall, lane, reserved station approach, Nanjing Road and Yuyuan are connected on foot');
+for(const [x,z] of [[-158,169],[-158,195],[-176,190],[-166,137],[-137,137],[-225,162],[-105,66],toCell(LANDMARKS.yuyuan)]){
+ assert(cells.has(x+','+z),'The old site, additional Xintiandi lanes, station approach, Nanjing Road and Yuyuan are connected on foot');
 }
+const jiujiangWest=WEST_ROADS.find(r=>r.id==='west-jiujiang'),hankouWest=WEST_ROADS.find(r=>r.id==='west-hankou');
+assert.equal(hankouWest.az-jiujiangWest.az,27);
+const betweenRoads=ALL_BUILDINGS.filter(b=>b.id.startsWith('hankou-infill-'));
+assert(betweenRoads.length>=3&&betweenRoads.every(b=>b.z-b.rz>jiujiangWest.az+5&&b.z+b.rz<hankouWest.az-5),'The block has a real row of buildings between its road setbacks');
 for(const r of WEST_ROADS)for(let i=0;i<r.samples.length;i+=4){
  const p=r.samples[i];
  for(const lane of [-2,0,2]){

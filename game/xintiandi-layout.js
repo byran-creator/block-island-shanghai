@@ -2,17 +2,18 @@ export const XINTIANDI={
  bounds:{minX:-201,maxX:-136,minZ:155,maxZ:199},
  facade:{minX:-179,maxX:-149,minZ:165,frontZ:174,entryX:-158,doors:[-176,-170,-164,-158,-152]},
  arrival:{x:-158.5,y:26,z:188.5,name:'中共一大会址 · 兴业路',viewTarget:{x:-158,y:30.4,z:175}},
- signs:[[-139.5,29,179.5,'兴业路 · 中共一大会址'],[-176.5,28.8,193.5,'新天地 · 石库门里弄']]
+ signs:[[-139.5,29,179.5,'兴业路 · 中共一大会址'],[-176.5,28.8,193.5,'新天地 · 石库门里弄'],[-165.5,29,140,'新天地 · 太仓路街坊'],[-219,29,163,'新天地 · 马当路小院']]
 };
+const northBlock={minX:-204,maxX:-136,minZ:132,maxZ:140};
+const westCourt={minX:-232,maxX:-218,minZ:151,maxZ:173};
+const blocks=[XINTIANDI.bounds,northBlock,westCourt];
 
 function inDistrict(x,z,margin=0){
- const b=XINTIANDI.bounds;
- return x>=b.minX-margin&&x<=b.maxX+margin&&z>=b.minZ-margin&&z<=b.maxZ+margin;
+ return blocks.some(b=>x>=b.minX-margin&&x<=b.maxX+margin&&z>=b.minZ-margin&&z<=b.maxZ+margin);
 }
 export function xintiandiReserved(x,z){return inDistrict(x,z);}
 export function xintiandiChunk(cx,cz,size){
- const b=XINTIANDI.bounds;
- return (cx+1)*size>b.minX&&cx*size<=b.maxX&&(cz+1)*size>b.minZ&&cz*size<=b.maxZ;
+ return blocks.some(b=>(cx+1)*size>b.minX&&cx*size<=b.maxX&&(cz+1)*size>b.minZ&&cz*size<=b.maxZ);
 }
 function roof(w,x1,x2,z1,z2,eave){
  for(let tier=0;tier<=Math.floor((z2-z1)/2);tier++){
@@ -85,6 +86,30 @@ export function buildXintiandi(w){
  w.fill(-192,25,171,-184,25,176,6);
  for(const [x,z,h] of [[-198,171,5],[-189,172,5],[-185,174,6],[-142,175,5],[-151,182,5],[-139,193,6],[-184,197,5]])planeTree(w,x,z,h);
  for(const x of [-182,-142])w.fill(x,26,184,x,26,185,7);
+ buildNeighborBlocks(w);
+}
+function buildNeighborBlocks(w){
+ // Short frontage lanes and two entries from Taicang Road.
+ const n=northBlock;
+ w.fill(n.minX,25,n.minZ,n.maxX,25,n.maxZ,9);
+ w.fill(n.minX+1,25,139,n.maxX-1,25,140,6);
+ for(const x of [-198,-188,-176,-157,-147])laneHouse(w,x,135,false);
+ for(const x of [-166,-137]){
+  w.fill(x-1,25,135,x+1,25,142,6);
+  stoneGate(w,x,138,true);
+ }
+ planeTree(w,-169,136,5);
+ planeTree(w,-141,136,4);
+ // A smaller residential court across Madang Road with paired stone gates.
+ const m=westCourt;
+ w.fill(m.minX,25,m.minZ,m.maxX,25,m.maxZ,9);
+ w.fill(-225,25,154,-220,25,171,6);
+ w.fill(-222,25,161,-214,25,164,6);
+ laneHouse(w,-228,155,false);
+ laneHouse(w,-228,169,true);
+ laneHouse(w,-220,168,true);
+ planeTree(w,-230,162,5);
+ planeTree(w,-219,154,4);
 }
 
 const blueBrick=[.38,1.00,1.60],redBands=[.98,.58,.54],slate=[.46,.57,.69],blackLacquer=[.35,.46,.55];
