@@ -222,7 +222,14 @@
 <dialog id="paint-dialog" class="game-dialog paint-dialog" aria-labelledby="paint-title"><header><div><small>GRAFFITI STUDIO</small><h2 id="paint-title">把灵感留在墙上</h2></div><button data-close-panel aria-label="关闭涂鸦面板">关闭</button></header><p>用鼠标或手指绘画，完成后点击「喷到墙上」。也可以选一张海报打底。</p><div class="paint-presets"><button data-preset="chatgpt">ChatGPT 创意广告</button><button data-preset="nailong">奶龙应援</button><button data-preset="shanghai">你好，上海</button><button id="paint-clear">清空画布</button></div><canvas id="paint-canvas" width="1024" height="448" aria-label="自由涂鸦画布"></canvas><div class="paint-tools"><div class="inks"><button data-ink="#c4ff78" class="chosen" style="--ink:#c4ff78" aria-label="荧光绿"></button><button data-ink="#ff6bba" style="--ink:#ff6bba" aria-label="粉色"></button><button data-ink="#78dfff" style="--ink:#78dfff" aria-label="蓝色"></button><button data-ink="#ffe16f" style="--ink:#ffe16f" aria-label="黄色"></button><button data-ink="#ffffff" style="--ink:#ffffff" aria-label="白色"></button><button data-ink="#102f2c" style="--ink:#102f2c" aria-label="底色橡皮"></button></div><label>笔刷 <input id="brush-size" type="range" min="3" max="48" value="12"></label><button id="paint-apply" class="accent">喷到墙上</button></div></dialog>
 <dialog id="map-dialog" class="game-dialog map-dialog" aria-labelledby="map-title">
  <div class="map-layout">
-  <div class="map-view"><canvas id="large-map" width="800" height="800" aria-label="黄色菱形为任务目标，青色景点可传送，蓝色箭头为玩家与朝向，亮绿点为晶体"></canvas></div>
+  <div class="map-view">
+   <canvas id="large-map" width="800" height="800" aria-label="黄色菱形为任务目标，青色景点可传送，蓝色箭头为玩家与朝向，亮绿点为晶体"></canvas>
+   <div class="map-zoom" role="group" aria-label="地图缩放">
+    <button type="button" data-map-zoom-out aria-label="缩小地图" title="缩小地图">−</button>
+    <button type="button" data-map-zoom-reset aria-label="查看全图" title="查看全图">全图</button>
+    <button type="button" data-map-zoom-in aria-label="放大地图" title="放大地图">+</button>
+   </div>
+  </div>
   <aside class="map-sidebar">
    <header><h2 id="map-title">上海地图</h2><button data-close-panel aria-label="关闭小岛地图">关闭</button></header>
    <div class="map-sidebar-body">

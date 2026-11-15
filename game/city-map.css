@@ -14,12 +14,24 @@ body.force-landscape #map-dialog[open] {
 }
 .map-view {
  display:grid; place-items:center; min-width:0; min-height:0;
- container-type:size; overflow:hidden;
+ position:relative; container-type:size; overflow:hidden;
 }
 #large-map {
  display:block; width:min(100cqw,calc(100cqh * var(--city-map-ratio,1))); height:auto;
- margin:0; border:0; border-radius:0; cursor:pointer;
+ max-width:none; margin:0; border:0; border-radius:0; cursor:pointer; touch-action:none;
 }
+#large-map.is-zoomed {cursor:grab;}
+.map-view.is-dragging #large-map {cursor:grabbing;}
+.map-zoom {
+ position:absolute; bottom:12px; left:12px; display:flex; gap:4px;
+ padding:4px; background:#112c39ee; border:1px solid #8cbcc075; border-radius:8px;
+}
+.map-zoom button {
+ min-inline-size:36px; min-block-size:36px; padding:0 8px; border:0;
+ border-radius:4px; background:#285060; color:#f1fbf7; font-size:15px; font-weight:700;
+}
+#map-dialog .map-zoom button:disabled {cursor:default; opacity:.45;}
+
 .minimap-card #minimap {height:auto;}
 .map-sidebar {
  display:flex; flex-direction:column; min-width:0; min-height:0;
