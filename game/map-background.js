@@ -1,5 +1,5 @@
 import {VoxelWorld,SIZE,HEIGHT,WORLD_MIN,WORLD_MAX,BLOCKS,WATER_LEVEL} from './world.js';
-export const MAP_WATER_COLOR='#4e8ca3';
+export const MAP_WATER_COLOR='#83bed0';
 
 // Build the same topmost-voxel map once. Do not substitute terrain.surface:
 // roofs, trees and player-built columns may extend above the terrain height.

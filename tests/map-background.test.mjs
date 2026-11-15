@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {VoxelWorld,SIZE,HEIGHT,WORLD_MIN,WORLD_MAX,BLOCKS,WATER_LEVEL} from '../game/world.js';
 import {mapBackgroundPixels} from '../game/map-background.js';
 
-function reference(world){const pixels=new Uint8ClampedArray(SIZE*SIZE*4);let p=0;for(let z=WORLD_MIN;z<WORLD_MAX;z++)for(let x=WORLD_MIN;x<WORLD_MAX;x++){const y=world.ground(x,z),id=world.get(x,y-1,z),hex=y<WATER_LEVEL?'#4e8ca3':id===5?'#315b40':BLOCKS[id]?.color??'#46874e';pixels[p++]=parseInt(hex.slice(1,3),16);pixels[p++]=parseInt(hex.slice(3,5),16);pixels[p++]=parseInt(hex.slice(5,7),16);pixels[p++]=255;}return pixels;}
+function reference(world){const pixels=new Uint8ClampedArray(SIZE*SIZE*4);let p=0;for(let z=WORLD_MIN;z<WORLD_MAX;z++)for(let x=WORLD_MIN;x<WORLD_MAX;x++){const y=world.ground(x,z),id=world.get(x,y-1,z),hex=y<WATER_LEVEL?'#83bed0':id===5?'#315b40':BLOCKS[id]?.color??'#46874e';pixels[p++]=parseInt(hex.slice(1,3),16);pixels[p++]=parseInt(hex.slice(3,5),16);pixels[p++]=parseInt(hex.slice(5,7),16);pixels[p++]=255;}return pixels;}
 const world=new VoxelWorld(),before=world.data.slice(),expected=reference(world),target=new Uint8ClampedArray(SIZE*SIZE*4);
 assert.equal(mapBackgroundPixels(world,target),target,'Write the existing ImageData buffer without allocating a second map');assert.deepEqual(target,expected,'The optimized map exactly matches the reference palette');assert.deepEqual(world.data,before);
 // Topmost objects and edits, not terrain.surface, determine the map color.

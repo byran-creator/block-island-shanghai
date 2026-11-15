@@ -6,6 +6,7 @@ import {TRAVEL_POINTS} from './map-travel.js';
 const primary=[
  ['南京路步行街',-105,66.5],
  ['豫园',-46,238],
+ ['中共一大会址',LANDMARKS.xintiandi.x,LANDMARKS.xintiandi.z],
  ['外滩',LANDMARKS.bund.x,LANDMARKS.bund.z],
  ['陆家嘴',181,59],
  ['中华艺术宫',EXPO.palace.x,EXPO.palace.z],
@@ -15,7 +16,7 @@ const primary=[
  ['外白渡桥',LANDMARKS.waibaidu.x,LANDMARKS.waibaidu.z],
  ['黄浦江',85,117]
 ];
-const hiddenTravelIds=new Set(['expo','expoArena','bund','nanjing','waibaidu','yuyuan','centuryPark']);
+const hiddenTravelIds=new Set(['expo','expoArena','bund','nanjing','waibaidu','yuyuan','centuryPark','xintiandi']);
 const shorter={
  shanghai:'上海中心',duoyun:'朵云书院',tower:'东方明珠',southPark:'陆家嘴绿地',
  helipad:'白玉兰停机坪',expoRiver:'世博滨江'

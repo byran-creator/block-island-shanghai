@@ -1,0 +1,99 @@
+export const XINTIANDI={
+ bounds:{minX:-187,maxX:-136,minZ:160,maxZ:199},
+ facade:{minX:-179,maxX:-149,minZ:165,frontZ:174,entryX:-158,doors:[-176,-170,-164,-158,-152]},
+ arrival:{x:-158.5,y:26,z:188.5,name:'中共一大会址 · 兴业路',viewTarget:{x:-158,y:30.4,z:175}},
+ signs:[[-139.5,29,179.5,'兴业路 · 中共一大会址'],[-176.5,28.8,193.5,'新天地 · 石库门里弄']]
+};
+
+function inDistrict(x,z,margin=0){
+ const b=XINTIANDI.bounds;
+ return x>=b.minX-margin&&x<=b.maxX+margin&&z>=b.minZ-margin&&z<=b.maxZ+margin;
+}
+export function xintiandiReserved(x,z){return inDistrict(x,z);}
+export function xintiandiChunk(cx,cz,size){
+ const b=XINTIANDI.bounds;
+ return (cx+1)*size>b.minX&&cx*size<=b.maxX&&(cz+1)*size>b.minZ&&cz*size<=b.maxZ;
+}
+function roof(w,x1,x2,z1,z2,eave){
+ for(let tier=0;tier<=Math.floor((z2-z1)/2);tier++){
+  w.fill(x1,eave+tier,z1+tier,x2,eave+tier,z2-tier,3);
+ }
+}
+function masonry(w,x1,x2,z1,z2,top){
+ for(const x of [x1,x2])w.fill(x,26,z1,x,top,z2,8);
+ for(const z of [z1,z2]){
+  w.fill(x1,26,z,x2,top,z,8);
+  w.fill(x1,28,z,x2,28,z,7);
+  w.fill(x1,top-1,z,x2,top-1,z,7);
+ }
+}
+function stoneGate(w,x,z,open){
+ for(const xx of [x-2,x+2])w.fill(xx,26,z,xx,30,z,9);
+ w.fill(x-2,30,z,x+2,30,z,9);
+ w.fill(x-1,31,z,x+1,31,z,7);
+ w.set(x,32,z,7);
+ w.fill(x-1,26,z-1,x+1,29,z-1,open?0:4);
+}
+function congressHouse(w){
+ const {minX,maxX,minZ,frontZ,entryX,doors}=XINTIANDI.facade;
+ masonry(w,minX,maxX,minZ,frontZ,35);
+ roof(w,minX-1,maxX+1,minZ-1,frontZ+1,35);
+ for(const x of doors){
+  stoneGate(w,x,frontZ+1,x===entryX);
+  w.fill(x-1,32,frontZ,x+1,33,frontZ,11);
+  w.fill(x,32,frontZ,x,33,frontZ,4);
+  w.fill(x-2,34,frontZ+1,x+2,34,frontZ+1,9);
+ }
+ // A small interpretation room reached through the east-central doorway.
+ w.fill(-166,25,166,-150,25,173,7);
+ w.fill(-166,26,166,-166,32,173,8);
+ w.fill(-178,26,167,-167,32,173,8);
+ w.fill(-165,31,166,-150,31,173,4);
+ w.fill(-163,26,167,-155,26,168,4);
+ for(const x of [-163,-160,-157])w.set(x,26,170,7);
+}
+function laneHouse(w,x,z,north){
+ const z1=z-3,z2=z+3,face=north?z1:z2,side=north?-1:1;
+ masonry(w,x-3,x+3,z1,z2,32);
+ roof(w,x-4,x+4,z1-1,z2+1,32);
+ w.fill(x-2,25,z1,x+2,25,z2,7);
+ for(const wallX of [x-1,x+1])w.fill(wallX,26,face+side,wallX,29,face+side,9);
+ w.fill(x-1,29,face+side,x+1,29,face+side,7);
+ w.fill(x,26,face,x,28,face,4);
+ w.fill(x-1,30,face,x+1,31,face,11);
+ w.fill(x,30,face,x,31,face,4);
+}
+function planeTree(w,x,z,height){
+ w.fill(x,26,z,x,25+height,z,4);
+ w.disc(x,24+height,z,2,5);
+ w.disc(x,25+height,z,3,5);
+ w.disc(x,26+height,z,2,5);
+}
+
+export function buildXintiandi(w){
+ const {minX,maxX,minZ,maxZ}=XINTIANDI.bounds;
+ w.fill(minX,25,minZ,maxX,25,maxZ,9);
+ // Xingye Road, rear alley and south pedestrian approaches use different paving.
+ w.fill(minX,25,177,maxX,25,181,3);
+ w.fill(minX+2,25,161,maxX-3,25,163,6);
+ w.fill(-163,25,182,-154,25,199,6);
+ w.fill(-185,25,189,-138,25,191,6);
+ congressHouse(w);
+ for(const [x,z,north] of [[-180,185,false],[-171,185,false],[-146,185,false],[-180,195,true],[-171,195,true],[-146,195,true]]){
+  laneHouse(w,x,z,north);
+ }
+ for(const [x,z,h] of [[-185,174,6],[-142,175,5],[-151,182,5],[-139,193,6],[-184,197,5]])planeTree(w,x,z,h);
+ for(const x of [-182,-142])w.fill(x,26,184,x,26,185,7);
+}
+
+const blueBrick=[.38,1.00,1.60],redBands=[.98,.58,.54],slate=[.46,.57,.69],blackLacquer=[.35,.46,.55];
+const oldStone=[.83,.85,.85],limestone=[1.02,.95,.83],warmGlass=[.61,.43,.40];
+export function xintiandiShade(x,y,z,id){
+ if(!inDistrict(x,z))return;
+ if(id===8)return blueBrick;
+ if(id===7&&y>=27)return redBands;
+ if(id===3)return y>=32?slate:oldStone;
+ if(id===4&&y<=34)return blackLacquer;
+ if(id===9&&y>=26)return limestone;
+ if(id===11)return warmGlass;
+}

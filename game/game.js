@@ -24,6 +24,8 @@ import {createChunkMesher,createChunkQueue} from './chunk-work.js';
 import {EXPO,expoChunk,expoShade,addExpoLandmarkChunks} from './expo-layout.js';
 import {CENTURY_PARK,centuryParkChunk,centuryParkShade} from './century-park.js';
 import {addCenturyParkDetails} from './century-park-details.js';
+import {XINTIANDI,xintiandiChunk,xintiandiShade} from './xintiandi-layout.js';
+import {addXintiandiPlaques} from './xintiandi-signs.js';
 import {createParkLife} from './park-life.js';
 import {createWorldCaption} from './world-caption.js';
 import {menuVisibleChunks} from './menu-background.js';
@@ -181,7 +183,12 @@ for(let tile=0;tile<14;tile++){
 const atlas=new THREE.CanvasTexture(atlasCanvas);atlas.magFilter=THREE.NearestFilter;atlas.minFilter=THREE.NearestFilter;atlas.colorSpace=THREE.SRGBColorSpace;
 const terrainMaterial=new THREE.MeshLambertMaterial({map:atlas,vertexColors:true});
 const chunks=new Map();
-function chunkTask(key){const [cx,cz]=key.split(',').map(Number);const shade=centuryParkChunk(cx,cz,CHUNK)?centuryParkShade:expoChunk(cx,cz,CHUNK)?expoShade:undefined;return createChunkMesher({world,cx,cz,chunk:CHUNK,height:HEIGHT,shade,skip:(x,y,z,id)=>id===9&&nanpuDeckCell(x,y,z)});}
+function chunkShade(cx,cz){
+ if(centuryParkChunk(cx,cz,CHUNK))return centuryParkShade;
+ if(expoChunk(cx,cz,CHUNK))return expoShade;
+ if(xintiandiChunk(cx,cz,CHUNK))return xintiandiShade;
+}
+function chunkTask(key){const [cx,cz]=key.split(',').map(Number);return createChunkMesher({world,cx,cz,chunk:CHUNK,height:HEIGHT,shade:chunkShade(cx,cz),skip:(x,y,z,id)=>id===9&&nanpuDeckCell(x,y,z)});}
 const chunkWork=createChunkQueue({has:key=>chunks.has(key),create:chunkTask,commit:(key,data)=>installChunk(key,data)});
 function rebuild(cx,cz){
  if(cx<WORLD_MIN/CHUNK||cz<WORLD_MIN/CHUNK||cx>=WORLD_MAX/CHUNK||cz>=WORLD_MAX/CHUNK)return;
@@ -190,11 +197,12 @@ function rebuild(cx,cz){
 function installChunk(key,{p,norm,uv,col,indices}){
  const [cx,cz]=key.split(',').map(Number),old=chunks.get(key);
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(p,3));geo.setAttribute('normal',new THREE.BufferAttribute(norm,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.setAttribute('color',new THREE.BufferAttribute(col,3));geo.setIndex(new THREE.BufferAttribute(indices,1));geo.computeBoundingSphere();
- const mesh=new THREE.Mesh(geo,terrainMaterial);if(expoChunk(cx,cz,CHUNK)||centuryParkChunk(cx,cz,CHUNK))mesh.userData.rgbColors=true;streetBounce?.bakeMesh(mesh);mesh.userData.range=(cz*CHUNK>=-160&&cz*CHUNK<=242)||Object.values(CITY).some(p=>Math.abs((cx+.5)*CHUNK-p.x)<28&&Math.abs((cz+.5)*CHUNK-p.z)<28)||ALL_BUILDINGS.some(b=>Math.abs((cx+.5)*CHUNK-b.x)<24&&Math.abs((cz+.5)*CHUNK-b.z)<24)?280:130;if(old){scene.remove(old);old.geometry.dispose();}scene.add(mesh);chunks.set(key,mesh);
+ const mesh=new THREE.Mesh(geo,terrainMaterial);if(chunkShade(cx,cz))mesh.userData.rgbColors=true;streetBounce?.bakeMesh(mesh);mesh.userData.range=(cz*CHUNK>=-160&&cz*CHUNK<=242)||Object.values(CITY).some(p=>Math.abs((cx+.5)*CHUNK-p.x)<28&&Math.abs((cz+.5)*CHUNK-p.z)<28)||ALL_BUILDINGS.some(b=>Math.abs((cx+.5)*CHUNK-b.x)<24&&Math.abs((cz+.5)*CHUNK-b.z)<24)?280:130;if(old){scene.remove(old);old.geometry.dispose();}scene.add(mesh);chunks.set(key,mesh);
 }
 function retainChunk(key,point,cx,cz,nearbyBuildings){const [x,z]=key.split(',').map(Number);const maxRetain=isMobile?4:6;if(Math.abs(x-cx)<=maxRetain&&Math.abs(z-cz)<=maxRetain)return true;if(isMobile)return false;if(!isMobile&&x>=7&&x<=18&&z>=1&&z<=14)return true;const chunkX=(x+.5)*CHUNK,chunkZ=(z+.5)*CHUNK;const buildings=nearbyBuildings||ALL_BUILDINGS;if(buildings.some(b=>Math.abs(chunkX-b.x)<24&&Math.abs(chunkZ-b.z)<24&&(!nearbyBuildings||Math.hypot(point.x-b.x,point.z-b.z)<(isMobile?220:315))))return true;if(Object.values(CITY).some(p=>Math.abs(chunkX-p.x)<28&&Math.abs(chunkZ-p.z)<28&&Math.hypot(point.x-p.x,point.z-p.z)<(isMobile?260:380)))return true;return false;}
 let lastChunkPlan=null;
-const regionalSigns=[[EXPO,28,4.6],[CENTURY_PARK,20,5]].map(([region,margin,width])=>({region,margin,width,group:null}));
+const regionalSigns=[[EXPO,28,4.6],[CENTURY_PARK,20,5,addCenturyParkDetails],[XINTIANDI,18,4.7,addXintiandiPlaques]]
+ .map(([region,margin,width,decorate])=>({region,margin,width,decorate,group:null}));
 function updateRegionalSigns(point){
  for(const entry of regionalSigns){
   const {minX,maxX,minZ,maxZ}=entry.region.bounds,margin=entry.margin;
@@ -205,7 +213,7 @@ function updateRegionalSigns(point){
     const sign=createWorldCaption(text,{width:entry.width});
     sign.position.set(x,y,z);entry.group.add(sign);
    }
-   if(entry.region===CENTURY_PARK)addCenturyParkDetails(entry.group);
+   entry.decorate?.(entry.group);
    scene.add(entry.group);
   }
   if(entry.group)entry.group.visible=near;

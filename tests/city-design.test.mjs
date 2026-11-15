@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
-import {VoxelWorld,overlaps} from '../game/world.js';
-import {ALL_BUILDINGS,DENSE_BUILDINGS,promenadeX,buildShell} from '../game/city-layout.js';
+import {VoxelWorld,overlaps,LANDMARKS,WORLD_MIN,SIZE} from '../game/world.js';
+import {ALL_BUILDINGS,DENSE_BUILDINGS,promenadeX,buildShell,roadContains} from '../game/city-layout.js';
+import {XINTIANDI} from '../game/xintiandi-layout.js';
+import {TRAVEL_POINTS,safeLanding,mapPosition,mapHit} from '../game/map-travel.js';
+import {layoutCityMapLabels} from '../game/city-map-labels.js';
 import {shopSignAnchor,shopPlaqueHalfWidth} from '../game/shop-sign-layout.js';
 import {riverCenter,riverWestEdge,riverEastEdge,BRIDGES,migrateWestBankPoint} from '../game/shanghai-map.js';
 import {inSuzhou} from '../game/waibaidu-layout.js';
@@ -10,6 +13,29 @@ import {migrateWestBankSave} from '../game/city-migration.js';
 import * as THREE from '../game/three.module.js';
 import {createBund} from '../game/bund.js';
 const world=new VoxelWorld();
+const destination=TRAVEL_POINTS.find(p=>p.id==='xintiandi');
+assert(destination&&safeLanding(world,destination),'Xingye Road has a safe landing');
+const pin=mapPosition(destination,800);
+assert.equal(mapHit(pin.x,pin.y,800).id,'xintiandi');
+const mapLabels=layoutCityMapLabels({measureText(text){return {width:text.length*parseInt(this.font.split(' ')[1],10)};}},v=>(v-WORLD_MIN)*800/SIZE,800);
+assert(mapLabels.some(label=>label.name==='中共一大会址'&&label.font===25));
+const b=XINTIANDI.bounds,f=XINTIANDI.facade;
+for(let x=b.minX;x<=b.maxX;x++)for(let z=b.minZ;z<=b.maxZ;z++)assert(!roadContains(x,z),'The district does not touch an existing traffic route');
+assert.equal(world.get(f.entryX,26,f.frontZ),0);
+assert.equal(world.get(-170,26,f.frontZ),4,'Neighboring black doors retain their solid faces');
+assert.equal(world.get(-158,39,169),3,'The original site has a pitched roof');
+const toCell=p=>[Math.floor(p.x),Math.floor(p.z)];
+const accessible=[toCell(destination)],cells=new Set([accessible[0].join(',')]);
+for(const [x,z] of accessible){
+ for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+  const nx=x+dx,nz=z+dz,key=nx+','+nz;
+  if(nx<-212||nx>-35||nz<64||nz>223||cells.has(key)||!world.get(nx,25,nz)||overlaps(world,nx+.5,26,nz+.5))continue;
+  cells.add(key);accessible.push([nx,nz]);
+ }
+}
+for(const [x,z] of [[-158,169],[-158,195],[-176,190],[-105,66],toCell(LANDMARKS.yuyuan)]){
+ assert(cells.has(x+','+z),'The hall, lane, reserved station approach, Nanjing Road and Yuyuan are connected on foot');
+}
 // Check the entire excavated strip, not just the old channel's center.
 for(let z=-140;z<=234;z++){
  if(z>=187&&z<=213)continue; // Raised bridge approaches and pylons.
