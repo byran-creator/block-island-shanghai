@@ -11,6 +11,7 @@ import {createTrafficDetour} from './traffic-detour.js';
 import {createJunctionControl} from './traffic-junctions.js';
 
 // Photo-inspired street furniture; phases and bus routes use the game's compressed scale.
+const SIGNAL_COLORS=['#ff514c','#ffc85b','#51fba9'],SIGNAL_INDEX={red:0,amber:1,green:2};
 export function signalPhase(time,offset=0){const t=((time+offset)%46+46)%46;return {ns:t<18?'green':t<21?'amber':'red',ew:t>=23&&t<41?'green':t>=41&&t<44?'amber':'red',remaining:Math.ceil(t<18?18-t:t<21?21-t:t<23?23-t:t<41?41-t:t<44?44-t:46-t)};}
 export function routeCrossings(samples,signals){const out=[];for(const signal of signals){let cluster=[];const flush=()=>{if(!cluster.length)return;const p=cluster.reduce((a,b)=>a.dist<b.dist?a:b);const i=p.index,a=samples[Math.max(0,i-2)],b=samples[Math.min(samples.length-1,i+2)];out.push({signal,d:p.d,axis:Math.abs(b.z-a.z)>Math.abs(b.x-a.x)?'ns':'ew'});cluster=[];};for(let i=0;i<samples.length;i++){const p=samples[i],dist=Math.hypot(p.x-signal.x,p.z-signal.z);if(dist<3)cluster.push({...p,index:i,dist});else flush();}flush();}return out;}
 export function forwardDistance(from,to,length,dir=1){return ((to-from)*dir%length+length)%length;}
@@ -36,14 +37,14 @@ export function trafficTravel(agent,dt,time,agents=[],getPose,onFollow=()=>{},cr
  for(const other of agents){if(other===agent||other.route!==agent.route||other.dir!==agent.dir||Math.abs(other.lane-agent.lane)>.5)continue;const gap=forwardDistance(agent.t,other.t,length,agent.dir);if(gap<length/2){const limit=Math.max(0,gap-half-(other.halfLength??1.25)-gapBuffer);if(limit<1e-6)onFollow(other);distance=Math.min(distance,limit);}}
  // Route IDs do not define a lane: buses and cars from different loops share
  // the same carriageway. Follow the vehicle ahead in physical space as well.
- const predicted=new Map(),probe={root:agent.root,halfLength:half+gapBuffer,halfWidth:(agent.halfWidth??.72)+.1};
+ let predicted=null;const probe={root:agent.root,halfLength:half+gapBuffer,halfWidth:(agent.halfWidth??.72)+.1};
  if(getPose)for(const other of agents){
   if(other===agent)continue;
   const a=agent.root.rotation.y,b=other.root.rotation.y,p=agent.root.position,q=other.root.position,dx=q.x-p.x,dz=q.z-p.z;
   // A side-by-side rider is not a leader. Curved-lane interpolation and tiny
   // lane shifts otherwise make both padded following probes reserve each other.
   if(dx*dx+dz*dz>144||Math.abs(p.y-q.y)>1.5||Math.cos(a-b)<.92||Math.abs(dx*(Math.cos(a)+Math.cos(b))-dz*(Math.sin(a)+Math.sin(b)))/2>agent.halfWidth+other.halfWidth+.3||-(dx*(Math.sin(a)+Math.sin(b))+dz*(Math.cos(a)+Math.cos(b)))<=.5)continue;
-  for(let d=0;d<=6;d+=.5){let at=predicted.get(d);if(!at){at=getPose(agent,agent.t+agent.dir*d);predicted.set(d,at);}if(vehicleContact(probe,at.x,at.y,at.z,at.yaw,other)){if(d<=.5)onFollow(other);distance=Math.min(distance,Math.max(0,d-.5));break;}}
+  for(let d=0;d<=6;d+=.5){predicted??=new Map();let at=predicted.get(d);if(!at){at=getPose(agent,agent.t+agent.dir*d);predicted.set(d,at);}if(vehicleContact(probe,at.x,at.y,at.z,at.yaw,other)){if(d<=.5)onFollow(other);distance=Math.min(distance,Math.max(0,d-.5));break;}}
  }
  return Math.max(0,distance);
 }
@@ -241,9 +242,10 @@ export function createCityTraffic({scene,world,getPos,routePose,cars,solids=null
   const other=state.other,clear=Math.hypot(other.root.position.x-state.start.x,other.root.position.z-state.start.z)>6;
   if(clear||state.age>12)state.returning=true;c.waitTime+=step;
  }
+ const trafficOccupied=new Set();let lastTrafficLights=null;
  function advance(step,playerPos,obstacles,hasPlayerContact){clock+=step;if(clock>=junctionClock){junctions.update(agents);junctionClock=clock+.2;}
   const playerRiding=playerPos&&agents.some(a=>Math.hypot(playerPos.x-a.root.position.x,playerPos.z-a.root.position.z)<=(a.halfLength??1.5)+.6);
-   const occupied=new Set();
+   trafficOccupied.clear();const occupied=trafficOccupied;
    for(const id of ['bund-66','stele-66'])if(!playerRiding&&pedestrianCrossingOccupied(playerPos,id)||obstacles.some(o=>o.person&&o.root.visible!==false&&pedestrianCrossingOccupied(o.root.position,id)))occupied.add(id);
    const crosswalkOccupied=signal=>occupied.has(signal.id);
   const includePlayer=hasPlayerContact&&!playerRiding;
@@ -302,11 +304,12 @@ export function createCityTraffic({scene,world,getPos,routePose,cars,solids=null
    }finally{contactGrid=null;}
    for(let i=0;i<agents.length;i++)agents[i].travelSpeed=travelled[i]/dt;
   }
-  for(const s of signals){const phase=signalPhase(clock,s.offset);for(const head of s.heads){const status=phase[head.axis];head.lamps.forEach((m,i)=>m.material=mat(i===['red','amber','green'].indexOf(status)?['#ff514c','#ffc85b','#51fba9'][i]:'#263638',true));const value=String(phase.remaining);if(head.counter.value!==value){const {ctx,texture}=head.counter;ctx.fillStyle='#112332';ctx.fillRect(0,0,256,64);ctx.fillStyle=status==='red'?'#ff6b61':'#a7edc5';ctx.fillText(value,128,43);texture.needsUpdate=true;head.counter.value=value;}}}
-  for(const c of agents)for(const light of c.lights??[])light.visible=night||rain>.2;
+  for(const s of signals){const phase=signalPhase(clock,s.offset);for(const head of s.heads){const status=phase[head.axis];if(head.lastStatus!==status){head.lastStatus=status;const idx=SIGNAL_INDEX[status];for(let i=0;i<head.lamps.length;i++)head.lamps[i].material=mat(i===idx?SIGNAL_COLORS[i]:'#263638',true);}const value=String(phase.remaining);if(head.counter.value!==value){const {ctx,texture}=head.counter;ctx.fillStyle='#112332';ctx.fillRect(0,0,256,64);ctx.fillStyle=status==='red'?'#ff6b61':'#a7edc5';ctx.fillText(value,128,43);texture.needsUpdate=true;head.counter.value=value;}}}
+  const lightsOn=night||rain>.2;if(lightsOn!==lastTrafficLights){lastTrafficLights=lightsOn;for(const c of agents)for(const light of c.lights??[])light.visible=lightsOn;}
   for(const o of officers){o.arm.rotation.x=signalPhase(clock,o.signal.offset).ns==='green'?-Math.PI/2:-.15;o.root.rotation.y=Math.PI/2;}
  }
  for(const b of buses)if(forwardDistance(b.t,b.stopD,b.route.lengthMeters,b.dir)<.03){b.dwell=6+(b.phase%1)*1.5;b.stopCooldown=14;}
+ const trafficColliders=[...buses,...riders];
  tick(0,{});
- return {tick,buses,riders,signals,officers,stops,agents,junctions,get time(){return clock;},collides:(x,y,z)=>[...buses,...riders].some(c=>{if(y>=c.root.position.y+c.height||y+1.75<=c.root.position.y)return false;const dx=x-c.root.position.x,dz=z-c.root.position.z,a=c.root.rotation.y;return Math.abs(dx*Math.cos(a)-dz*Math.sin(a))<c.halfWidth+.29&&Math.abs(dx*Math.sin(a)+dz*Math.cos(a))<c.halfLength+.29;})};
+ return {tick,buses,riders,signals,officers,stops,agents,junctions,get time(){return clock;},collides:(x,y,z)=>{for(let i=0;i<trafficColliders.length;i++){const c=trafficColliders[i];if(y>=c.root.position.y+c.height||y+1.75<=c.root.position.y)continue;const dx=x-c.root.position.x,dz=z-c.root.position.z,a=c.root.rotation.y;if(Math.abs(dx*Math.cos(a)-dz*Math.sin(a))<c.halfWidth+.29&&Math.abs(dx*Math.sin(a)+dz*Math.cos(a))<c.halfLength+.29)return true;}return false;}};
 }

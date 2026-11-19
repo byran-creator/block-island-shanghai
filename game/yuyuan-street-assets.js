@@ -2,7 +2,7 @@ import * as THREE from './three.module.js';
 import {YUYUAN_BUILDINGS,GARDEN_PONDS} from './yuyuan-layout.js';
 
 // Geometry stays in district-local coordinates; the district root supplies Z+60.
-export function createYuyuanStreetAssets(root,{cube,mat,board,getPos=null}){
+export function createYuyuanStreetAssets(root,{cube,mat,board,getPos=null,simulationInterest=null}){
  const fixtures=[],dynamicRoots=new Set(),shops=[],extraShops=[],goods={},stockCaps={};
  const vendors=[],swayingObjects=[],flickeringLights=[],shopLights=[];
  
@@ -20,6 +20,7 @@ export function createYuyuanStreetAssets(root,{cube,mat,board,getPos=null}){
 
  const boxGeometry=new THREE.BoxGeometry(1,1,1),sphere=new THREE.SphereGeometry(1,8,5),cylinder=new THREE.CylinderGeometry(1,1,1,10),ring=new THREE.TorusGeometry(1,.075,4,12);
  const glassMaterial=new THREE.MeshLambertMaterial({color:'#d9ece8',transparent:true,opacity:.2,depthWrite:false});
+ const gauzeMat=new THREE.MeshLambertMaterial({color:'#e53935',emissive:'#b71c1c',transparent:true,opacity:0.65,depthWrite:false});
  const timber='#57372a',gold='#c8a663',cream='#eee1bd';
 
  function mesh(parent,g,c,x,y,z,sx,sy,sz){const m=new THREE.Mesh(g,typeof c==='string'?mat(c):c);m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;}
@@ -246,7 +247,7 @@ export function createYuyuanStreetAssets(root,{cube,mat,board,getPos=null}){
   flickeringLights.push({mat: coreMat, baseColor: new THREE.Color('#ffc107'), phase: phaseOffset});
 
   // Translucent Crimson silk gauze outer lampshade (红里透黄薄纱红罩)
-  const gauzeMat = new THREE.MeshLambertMaterial({color:'#e53935', emissive:'#b71c1c', transparent:true, opacity:0.65, depthWrite:false});
+
   const body = new THREE.Mesh(cylinder, gauzeMat);
   body.position.set(0, -0.36*scale, 0);
   body.scale.set(.28*scale, .52*scale, .28*scale);
@@ -844,7 +845,7 @@ export function createYuyuanStreetAssets(root,{cube,mat,board,getPos=null}){
  setStocks();
 
  // Animation tick: smooth harmonic swaying in the wind + soft hazy breathing glow (30Hz节流避免逐帧CPU占用)
- let clock = 0, animTimer = 0, districtNear = false;
+ root.updateWorldMatrix(true,true);const swayBounds=new THREE.Box3(),swayPos=new THREE.Vector3();for(let i=0;i<swayingObjects.length;i++){swayingObjects[i].group.getWorldPosition(swayPos);swayBounds.expandByPoint(swayPos);}if(!swayBounds.isEmpty())swayBounds.expandByScalar(2.5);let clock = 0, animTimer = 0, districtNear = false, swaySkipped = false;
  function tick(dt, {night=false}={}){
   clock += dt;
   animTimer += dt;
@@ -856,7 +857,7 @@ export function createYuyuanStreetAssets(root,{cube,mat,board,getPos=null}){
   }else districtNear=true;
   // Visibility must update while paused or before the animation throttle yields.
   for(const sl of shopLights)sl.visible=night&&districtNear;
-  if(animTimer < 0.033) return;
+  if(dt>0&&simulationInterest&&!swayBounds.isEmpty()&&!simulationInterest.seesBox(swayBounds)){swaySkipped=true;return;}if(!swaySkipped&&animTimer < 0.033) return;swaySkipped = false;
   animTimer = 0;
   const t = clock;
   // 1. Lanterns & flags sway gently in the breeze

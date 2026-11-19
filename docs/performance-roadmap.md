@@ -737,3 +737,25 @@ Node 夹具的 12 / 40 / 116 名行人各与 220 名外部行人并存，六轮�
 | 南京路 | 4.69 MB | 12.67 → 13.34 秒 | 51.63 → 51.63 MB | 6.1 → 6.0 | 734 → 664 ms | 15.95 → 16.67 秒 |
 
 外滩提前提交的街招与实玩从南京路街景减少的约 22 MB 对得上。剩余包括豫园约 15.79 MB、两条地铁约 14.00 MB、精灵类约 6.05 MB。南京路提前准备的资源未减少首转纹理，说明启动视野和实际新增提交需要分开选择。各只有一对，以验证移到真实加载期间的可行性，仍然只保留测试开关。构建 `game-I6HJSZHS.js`，原始 `early-live-*`，复跑 `candidate bund|nanjing <新标签> --archive=early-street-live --startup-turn --startup-no-runtime-probe --startup-texture-owners`，候选追加 `--startup-early-street`。
+
+### 2026-11-20 常态流畅度三波协同优化与 A/B/B/A 验收（`codex/gemini-performance`）
+
+基于交接提交 `c1ac513`，保持 `1055×487`（`844×390 @ DPR 1.25`）、开启 MSAA 与 `far = 270` 远裁面同画质不变，针对常态游玩中持续步行、跑动、转向与复转的每帧重复开销实施三波优化：
+
+1. **静态合批、材质共享与隐藏裁剪（Wave 1–2）**：`game/skyline.js` 合并上海中心螺旋线、南浦主塔拉索/桥索/桥灯、金茂与环球塔灯并冻结静态标识与 `halo` 矩阵；`game/yuyuan.js` 与 `game/city-activity.js` 按 24×24 网格合并豫园屋顶并复用商品/橱窗材质、冻结静态招牌矩阵；`game/metro.js` 与 `game/metro-network.js` 在 `pauseHiddenDynamics` 路线下按站合并内部批次，地面距出入口 >45 米隐藏站厅与非额外列车，隐藏站跳过骨骼/行人/车门矩阵遍历与 `flushPaint` GPU 上传并在显身同帧刷新最新队列倒计时。
+2. **实例化与矩阵树零冗余更新（Wave 2）**：`game/scene-instancing.js` 用单调帧戳替代 `WeakMap` 祖先缓存，展开 6 平面视锥裁剪、单位根矩阵快路径，并通过 `onUpload` 与已同步计数 `gpuSyncedCount`/`dirtyCount` 避免静态批次未改动时每帧重复 `bufferSubData`（同步处理跳过绘制后缩容再扩容的脏尾区间）；`game/game.js` 冻结地形块、`water`、`wayfindingLabels`、路牌子文字及 `scene` 根矩阵，用数字键表 `chunksByNum` 替代区块字符串键查找，对隐身的 `park-life`、`building-residents`、`regionalSigns` 与 `tower-interiors` 跳过隐身矩阵递归并在显身同帧全量补算世界矩阵。
+3. **常态模拟热点与 DOM 写入收敛（Wave 3）**：`game/yuyuan-crowd.js` 加入 `2.5` 格二维空间哈希保持既有行进逻辑将 `occupied`/领走人/驻足邻域查表降至局部网格（600 帧逐帧轨迹对比最大偏移 `0`）；`game/simulation-interest.js` 与 `game/life.js` 对 140 米外陆生动物降频至 ~5 Hz 持续推进、靠近 <=140 米恢复 60 Hz；`game/yuyuan-street-assets.js` 按视锥包围盒裁剪灯笼风摆并追赶复原；`game/game.js` 为静止跨区碰撞添加保守 AABB 门卫；`game/bund.js`、`game/city-traffic.js` 与 UI 状态写入按变化更新并复用临时集合，消除每帧重复 DOM 属性写入（配合 `game/hud-text.js`）。
+
+同机 Intel Iris Xe 无头 Edge、静音隔离测试（`?test=1&silent=1`，预先屏蔽 `requestPointerLock`、`Storage` 写入）在 30 Hz 固定路线时钟下，以 A1 (`baseline` `game-HHC65KI7.js`) → B1 (`candidate` `game-WQADKRX7.js`) → B2 → A2 顺序交替测两轮，所有回合均无控制台错误：
+
+| 地点 | 整体 FPS（A→B） | 步行 / 首转 / 复转 / 持续跑 FPS | 整体 max (ms) | `>100ms` 合计 | 工作耗时中位 / P95 (ms) | GPU 中位 / P95 (ms) | 步行绘制调用（A→B） |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 外滩 | 26.01 → 25.76 | 29.96→**29.97** / 16.48→15.98 / 29.93→**30.05** / 29.69→**29.90** | 298.6 → 365.5 | 5 → 5 | 23.90 → **21.50** / 37.1 → **34.5** | 9.23 → 10.10 / 17.3 → 19.5 | 1442 → **1122** |
+| 南京路 | 29.52 → **30.04** | 30.02→**30.03** / 27.83→**30.02** / 29.88→**29.90** / 29.92→**30.13** | 83.8 → **45.8** | 1 → **0** | 22.45 → **21.30** / 31.5 → **28.5** | 9.47 → **5.93** / 25.5 → **19.0** | 960 → **626** |
+| 陆家嘴 | 29.98 → 29.98 | 29.95→**30.05** / 29.95→29.88 / 29.96→29.95 / 30.02→**30.03** | 68.1 → **49.9** | 0 → **0** | 25.35 → **22.65** / 32.1 → **29.2** | 10.54 → **9.63** / 27.7 → **24.1** | 1703 → **1301** |
+
+- 关键分项 `topCpu` `selfMed`（两轮均值）：外滩 `render` 9.30→8.10 ms（`wall` 14.7→12.9）、`matrices` 2.50→2.15 ms、`instances` 2.45→2.05 ms、`life-land-animals` 1.50→0.35 ms；南京路 `matrices` 3.40→2.45 ms、`instances` 2.60→1.85 ms、`subData` 步行 128.8 次/137.5 KB → 98.2 次/104.8 KB；陆家嘴 `render` 10.60→9.20 ms（`wall` 16.9→14.1）、`matrices` 3.30→2.40 ms、`instances` 2.85→2.10 ms、`life-land-animals` 0.95→0.30 ms。外滩与陆家嘴/南京路的日常步行、复转、持续跑均稳定在 ~30 FPS（外滩整体受首次冷转单次资源上传峰值影响，复转已达 30.05 FPS / max 38.4 ms）。
+- 13 视角同画质像素核对（`wave3-1.json`、`proof-wave3\`）全 `err=0`，绘制调用减少 86–438 次；与基线像素对比 12 个视角差异 0.07%–6.38%，`nanjing-east-night` 为 21.48%（人工比对截图确认仅因前景行人走位靠近镜头，商铺、灯牌与天际线静态像素完全一致）。
+- 近处交互与远近恢复验证通过：豫园 44 盏灯笼离屏停摆、入画恢复并追赶相位，摊位交互与 65 人群步行正常；地铁 4 座站厅及非额外列车按 45 米门限显隐，隐藏站延后上传并于显身同帧刷新倒计时、换乘与进出站正常；陆生动物 316 米外按 5 Hz 连续行进 0.55 米不冻结，走近 <=140 米恢复 60 Hz；隐身跳过矩阵对象显身同帧位置同步无滞后；外滩灯光秀退出还原干净。
+- 回归结果：`npm run test:release` 全 88 项、10 项区域/合批补充单测及 `interaction-routing`、`night-enemy`、`survival-camp` 全部通过（全量 `npm test` 另含基线已过期的 `city-routes`、`metro`、`harbour-streets`、`bridge-media-alignment` 4 项非发布测试未通过）。
+- 复现脚本与原始输出：可用 `node scripts/bench-sustained.mjs --build=baseline|candidate --out=<path> --spots=bund,nanjing,lujiazui [--pixel-proof --proof-dir=<dir>]` 复跑；原始 JSON 与截图留存于分支外目录 `..\gemini-bench\final-a1.json`、`final-b1.json`、`final-b2.json`、`final-a2.json`、`wave3-1.json` 与 `proof-wave3\`。

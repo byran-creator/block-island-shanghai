@@ -8,6 +8,7 @@ import {styleNpc} from './npc-appearance.js';
 import {createProduct,SHOP_PRODUCTS,BRAND_PRODUCTS} from './city-products.js';
 import {signalPhase} from './city-traffic.js';
 import * as THREE from './three.module.js';
+import {updateHudHidden,updateHudText} from './hud-text.js';
 import {batchMeshes,staticMeshes} from './mesh-batch.js';
 import {DENSE_BUILDINGS} from './city-layout.js';
 import {riverWestEdge,riverEastEdge,MAGNOLIA} from './shanghai-map.js';
@@ -24,12 +25,14 @@ export function ferryPosition(time){const phase=ferryPhase(time),a={x:riverWestE
 
 export function createCityActivity({scene,world,getPos,getState,teleport,lookAt=()=>{},notify,pause,resume,onProgress,getVehicles=()=>[],onEvent=()=>{},extraCrowd=[],otherPeople=[],getTrafficTime=null,transit=null,solidAt=()=>false}){
  const $=id=>document.getElementById(id),root=new THREE.Group(),signs=[],neons=[],vendors=[],tourists=[],stalls=[],shopLights=[];root.name='nanjing-street-life';scene.add(root);
- const box=new THREE.BoxGeometry(1,1,1),mats=new Map(),signArt=createStreetSignArt();let clock=0,ride=null,panel=false,cooldown=0,purchases=0,lastSignNight=null;const goods=Object.fromEntries(Object.keys(SHOP_PRODUCTS).map(k=>[k,0]));
+ const box=new THREE.BoxGeometry(1,1,1),mats=new Map(),signArt=createStreetSignArt();let clock=0,ride=null,panel=false,cooldown=0,purchases=0,lastSignNight=null,lastLightNight=null;const goods=Object.fromEntries(Object.keys(SHOP_PRODUCTS).map(k=>[k,0]));
+ const windowGlassMat=new THREE.MeshLambertMaterial({color:'#e4f5f8',transparent:true,opacity:.22,depthWrite:false}),caseGlassMat=new THREE.MeshLambertMaterial({color:'#d2eef2',transparent:true,opacity:.16,depthWrite:false}),caseLidMat=new THREE.MeshLambertMaterial({color:'#d2eef2',transparent:true,opacity:.12,depthWrite:false}),awningMats=new Map();
+ let showcaseBaseMat=null;
  function material(color,glow=false){const key=color+glow;if(!mats.has(key))mats.set(key,glow?new THREE.MeshBasicMaterial({color}):new THREE.MeshLambertMaterial({color}));return mats.get(key);}
  function cube(parent,color,x,y,z,sx,sy,sz,glow=false){const m=new THREE.Mesh(box,material(color,glow));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.userData.range=240;parent.add(m);return m;}
  function board(text,color,x,y,z,w,h,angle=0,graffiti=false,brandIndex=-1,style='horizontal'){
   const {geometry,day,night}=signArt.get(text,color,w,h,graffiti,brandIndex,style);
-  const m=new THREE.Mesh(geometry,lastSignNight?night:day);m.position.set(x,y,z);m.rotation.y=angle;m.userData.range=240;root.add(m);signs.push({mesh:m,day,night});return m;
+  const m=new THREE.Mesh(geometry,lastSignNight?night:day);m.position.set(x,y,z);m.rotation.y=angle;m.userData.range=240;m.updateMatrix();m.matrixAutoUpdate=false;root.add(m);signs.push({mesh:m,day,night});return m;
  }
  const fronts=DENSE_BUILDINGS.filter(b=>b.id.startsWith('nanjing-'));
  for(const [index,b]of fronts.entries()){
@@ -87,7 +90,7 @@ export function createCityActivity({scene,world,getPos,getState,teleport,lookAt=
    const cx=front.x+sideCase*(1.4+sideW/2);
    cube(root,'#2c1e13',cx,26.4,front.z+side*.15,sideW,.8,.1); // walnut base
    const glass=cube(root,'#e4f5f8',cx,27.8,front.z+side*.18,sideW,2.0,.02);
-   glass.material=new THREE.MeshLambertMaterial({color:'#e4f5f8',transparent:true,opacity:.22,depthWrite:false});
+   glass.material=windowGlassMat;
    cube(root,'#7a1d26',cx,26.85,front.z+side*.06,sideW-.1,.1,.18); // velvet display riser
   }
   // 3D Luxury Interior Decoration for every shop on Nanjing Road
@@ -186,17 +189,17 @@ export function createCityActivity({scene,world,getPos,getState,teleport,lookAt=
   const stall=new THREE.Group();stall.name=indoor?'indoor-shop-counter':'street-food-stall';stall.position.set(x,26,z);root.add(stall);
   const counterBase=cube(stall,food?'#42291a':'#2c3236',0,.9,0,2.4,.18,1.2);
   if(indoor){
-   counterBase.material=new THREE.MeshLambertMaterial({map:getShowcaseDisplayTexture(false)});
+   showcaseBaseMat??=new THREE.MeshLambertMaterial({map:getShowcaseDisplayTexture(false)});counterBase.material=showcaseBaseMat;
    cube(stall,'#caa54f',0,.98,0,2.45,.04,1.25);
    cube(stall,food?'#7a1d26':'#16382b',0,1.01,0,2.3,.02,1.1);
    cube(stall,'#caa54f',.9,1.68,-.35,.14,.1,.14);
    cube(stall,'#caa54f',-.9,1.82,-.35,.08,.36,.08);
    for(const dx of [-1.05,1.05])cube(stall,'#765c46',dx,.44,0,.12,.88,1);
-   for(const dz of [-.59,.59]){const glass=cube(stall,'#b9dde2',0,1.3,dz,2.4,.6,.025);glass.material=new THREE.MeshLambertMaterial({color:'#d2eef2',transparent:true,opacity:.16,depthWrite:false});}
-   const lid=cube(stall,'#d2eef2',0,1.61,0,2.45,.025,1.25);lid.material=new THREE.MeshLambertMaterial({color:'#d2eef2',transparent:true,opacity:.12,depthWrite:false});
+   for(const dz of [-.59,.59]){const glass=cube(stall,'#b9dde2',0,1.3,dz,2.4,.6,.025);glass.material=caseGlassMat;}
+   const lid=cube(stall,'#d2eef2',0,1.61,0,2.45,.025,1.25);lid.material=caseLidMat;
    cube(stall,'#fff0ce',0,3.3,0,2.1,.06,.7,true);
   }else{
-   const awning=cube(stall,brand.color,0,2.5,0,2.6,.16,1.5);awning.material=new THREE.MeshLambertMaterial({map:getStripedAwningTexture(brand.color,'#fefcf5')});
+   let awningMat=awningMats.get(brand.color);if(!awningMat){awningMat=new THREE.MeshLambertMaterial({map:getStripedAwningTexture(brand.color,'#fefcf5')});awningMats.set(brand.color,awningMat);}const awning=cube(stall,brand.color,0,2.5,0,2.6,.16,1.5);awning.material=awningMat;
    for(const dx of [-1.1,1.1])cube(stall,'#7b8e99',dx,1.7,.6,.07,1.5,.07);
   }
   const stock=[];for(let j=0;j<6;j++){const unit=createProduct(product);unit.scale.setScalar(.52);unit.position.set((j%3-1)*.7,1.01,(Math.floor(j/3)-.5)*.5);stall.add(unit);stock.push(unit);}
@@ -247,12 +250,12 @@ export function createCityActivity({scene,world,getPos,getState,teleport,lookAt=
   const frontDay=new THREE.MeshLambertMaterial({map:getNanjingSteleTexture(false),side:THREE.FrontSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
   const frontNight=new THREE.MeshBasicMaterial({map:getNanjingSteleTexture(true),side:THREE.FrontSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
   const frontMesh=new THREE.Mesh(new THREE.PlaneGeometry(2.48,1.55),frontDay);
-  frontMesh.position.set(sx+.225,27.45,sz);frontMesh.rotation.y=Math.PI/2;frontMesh.userData.range=240;parent.add(frontMesh);
+  frontMesh.position.set(sx+.225,27.45,sz);frontMesh.rotation.y=Math.PI/2;frontMesh.userData.range=240;frontMesh.updateMatrix();frontMesh.matrixAutoUpdate=false;parent.add(frontMesh);
   signs.push({mesh:frontMesh,day:frontDay,night:frontNight});
   const backDay=new THREE.MeshLambertMaterial({map:getNanjingSteleBackTexture(false),side:THREE.FrontSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
   const backNight=new THREE.MeshBasicMaterial({map:getNanjingSteleBackTexture(true),side:THREE.FrontSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
   const backMesh=new THREE.Mesh(new THREE.PlaneGeometry(2.48,1.55),backDay);
-  backMesh.position.set(sx-.225,27.45,sz);backMesh.rotation.y=-Math.PI/2;backMesh.userData.range=240;parent.add(backMesh);
+  backMesh.position.set(sx-.225,27.45,sz);backMesh.rotation.y=-Math.PI/2;backMesh.userData.range=240;backMesh.updateMatrix();backMesh.matrixAutoUpdate=false;parent.add(backMesh);
   signs.push({mesh:backMesh,day:backDay,night:backNight});
   for(const dx of [-.65,.65])for(const dz of [-1.5,1.5]){
    cube(parent,'#1f2124',sx+dx,26.03,sz+dz,.24,.06,.24);
@@ -308,11 +311,11 @@ export function createCityActivity({scene,world,getPos,getState,teleport,lookAt=
    }
   }
  }};
- function tick(dt,{night=false,dayClock}={}){if(getTrafficTime)clock=getTrafficTime();else clock+=dt;cooldown=Math.max(0,cooldown-dt);if(night!==lastSignNight){lastSignNight=night;for(const s of signs)s.mesh.material=night?s.night:s.day;}for(const m of neons)m.visible=night;
+ function tick(dt,{night=false,dayClock}={}){if(getTrafficTime)clock=getTrafficTime();else clock+=dt;cooldown=Math.max(0,cooldown-dt);if(night!==lastSignNight){lastSignNight=night;for(const s of signs)s.mesh.material=night?s.night:s.day;}if(night!==lastLightNight){lastLightNight=night;for(const m of neons)m.visible=night;for(const m of ferryLamps)m.visible=night;}
   const bPhase=signalPhase(clock,0),ewGreen=bPhase.ew==='green';
 
   if(getPos){const p=getPos();for(const l of shopLights)l.userData.distSq=(l.position.x-p.x)**2+(l.position.z-p.z)**2;shopLights.sort((a,b)=>a.userData.distSq-b.userData.distSq);for(let idx=0;idx<shopLights.length;idx++)shopLights[idx].visible=night&&idx<4&&shopLights[idx].userData.distSq<1600;}else{for(const m of shopLights)m.visible=night;}
-  for(const m of ferryLamps)m.visible=night;const f=ferryPosition(clock);ferry.position.set(f.x,f.y,f.z);ferry.rotation.y=f.yaw;
+  const f=ferryPosition(clock);ferry.position.set(f.x,f.y,f.z);ferry.rotation.y=f.yaw;
   if(ride){if(f.port===null)ride.departed=true;if(f.port===1-ride.from){teleport(landings[f.port]);const trip=ride;ride=null;if(trip.departed)onEvent({type:'ferry',from:trip.from,to:f.port,departed:true});notify('已抵达'+landings[f.port].name+'。');onProgress();}else{const deck=boatWorld(ferry,{x:0,z:1.8});teleport({...deck,y:f.y+2.34});}}
   const vehicles=getVehicles();
   busFlow?.tick(dt);
@@ -322,7 +325,7 @@ export function createCityActivity({scene,world,getPos,getState,teleport,lookAt=
   const crossingAdmission={};
   bundFlow.tick(dt,clock,nearbyVehicles,c=>crossingAdmission[c.id]??=ewGreen&&bPhase.remaining>=10&&!vehicles.some(v=>{const p=v.root?.position;return p&&Math.abs(p.y-26)<3&&p.z>=56&&p.z<=76&&p.x>=c.west&&p.x<=c.east&&Math.abs(v.travelSpeed??v.speed??0)>.2;}));
   shopVisitors.tick(dt,nearbyVehicles);
-  const v=nearestVendor(),port=landings.find(s=>Math.hypot(getPos().x-s.x,getPos().z-s.z)<3&&Math.abs(getPos().y-26)<2);$('city-prompt').hidden=!(v||port||ride);$('city-prompt').textContent=ride?'轮渡过江中 · 抵达自动下船':port?'V 搭乘轮渡 · '+port.name:v?'V '+(v.indoor?'店内购物':'逛摊位')+' · '+v.name:'';
+  const v=nearestVendor(),port=landings.find(s=>Math.hypot(getPos().x-s.x,getPos().z-s.z)<3&&Math.abs(getPos().y-26)<2),cityPrompt=$('city-prompt');updateHudHidden(cityPrompt,!(v||port||ride));updateHudText(cityPrompt,ride?'轮渡过江中 · 抵达自动下船':port?'V 搭乘轮渡 · '+port.name:v?'V '+(v.indoor?'店内购物':'逛摊位')+' · '+v.name:'');
  }
  const moving=new Set([...tourists,...vendors,...bundWalkers].map(p=>p.root).concat(vendors.flatMap(v=>v.stock),heli,signs.map(s=>s.mesh),neons,shopLights));
  batchMeshes(root,staticMeshes(root,moving),'street-furniture');neons.splice(0,neons.length,...batchMeshes(root,neons,'street-neon'));

@@ -19,9 +19,10 @@ export function createSimulationInterest(camera,getPlayer) {
   }
   return frustum;
  }
- function seesPoint(point,radius=1) {
-  const dx=point.x-player.x,dz=point.z-player.z,near=ACTIVE_RADIUS+radius;
-  if(dx*dx+dz*dz<=near*near)return true;
+ function seesPoint(point,radius=1,maxDistance=Infinity) {
+  const dx=point.x-player.x,dz=point.z-player.z,d2=dx*dx+dz*dz,near=ACTIVE_RADIUS+radius;
+  if(d2<=near*near)return true;
+  if(maxDistance<Infinity){const far=maxDistance+radius;if(d2>far*far)return false;}
   sphere.center.copy(point);
   sphere.radius=radius+VIEW_BUFFER;
   return view().intersectsSphere(sphere);

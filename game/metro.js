@@ -28,6 +28,19 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
  const worldPos=config?.worldPos??getPos,cycle=service?.cycle??METRO_CYCLE,halfCycle=cycle/2;
  const isTerminal=st=>st.terminal??st.station!==st.origin;
  const frameYaw=f=>Math.atan2(-f.dz,f.dx);
+ function skipHiddenMatrices(obj){
+  if(!obj||obj.userData.skipHiddenMatrices)return obj;
+  obj.userData.skipHiddenMatrices=true;
+  const update=obj.updateMatrixWorld;let skipped=false;
+  obj.updateMatrixWorld=function(force){if(!this.visible){skipped=true;return;}update.call(this,force||skipped);skipped=false;};
+  return obj;
+ }
+ function staticMeshesFrom(nodes,excluded){
+  const result=[];
+  function visit(o){if(excluded.has(o))return;if(o.isMesh&&!o.isInstancedMesh)result.push(o);for(const c of o.children)visit(c);}
+  for(const n of nodes)visit(n);
+  return result;
+ }
 
  const root=new THREE.Group();root.name='shanghai-line-'+lineNumber;scene.add(root);
  const signArt=createMetroSignArt();
@@ -108,7 +121,7 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
   state.bag=cube(root,'#cfb064',s.x-24,17.28,s.z-8,.6,.6,.5);state.bag.visible=false;
   stationSign(['安全检查','Security check'],s.x-22,20.25,s.z-8,4.8,.7,{line2:false,arrow:'↓',pictogram:'bag'});
   const localGuide=s.localGuide??['去外滩或东方明珠怎么走？',s.id==='nanjing'?'出站后沿南京路向东走到外滩；乘浦东方向列车可到陆家嘴。':'1号方向出站后去东方明珠；乘市区方向列车到南京东路，再往东走到外滩。'];
-  const employee={root:person(root,0,s.x-25,16,s.z-6,'#6a91a9'),person:true,metroRole:'地铁安检员',guide:{intro:'欢迎乘坐'+lineNumber+'号线。把背包放到旁边安检机上，检查完成后再进闸。你的物品会原样保留。',choices:[['怎么坐地铁？','按 V 放包安检，等检查完成。到绿色箭头闸机按 V 刷免费体验票，再沿自动扶梯下到B2。'],localGuide,['广告上的演唱会能买票吗？','墙上展示的是玩家提供的华晨宇演唱会图片，不代表真实场次，站内也不提供售票。']]}};staff.push(employee);
+  const employee={root:person(root,0,s.x-25,16,s.z-6,'#6a91a9'),person:true,metroRole:'地铁安检员',guide:{intro:'欢迎乘坐'+lineNumber+'号线。把背包放到旁边安检机上，检查完成后再进闸。你的物品会原样保留。',choices:[['怎么坐地铁？','按 V 放包安检，等检查完成。到绿色箭头闸机按 V 刷免费体验票，再沿自动扶梯下到B2。'],localGuide,['广告上的演唱会能买票吗？','墙上展示的是玩家提供的华晨宇演唱会图片，不代表真实场次，站内也不提供售票。']]}};staff.push(employee);state.staffRoot=employee.root;
   const gx=s.x+METRO_HALL.gateX,gz=s.z+METRO_HALL.gateZ;
   for(const b of metroFarePartitions(s))cube(root,'#a7b4bc',b.x,17.75,b.z,b.w,3.5,b.d,.42);
   for(const z of [gz-2,gz+2]){cube(root,'#b9c3c6',gx,16.6,z,2,1.2,.48);cube(root,'#28403e',gx,17.22,z,.8,.05,.35);}
@@ -137,7 +150,13 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
    const gx=s.x+METRO_HALL.gateX;let self=null;
    const clear=(x,y,z)=>!(y===16&&x>s.x-27&&x<s.x-10&&z<s.z-4&&z>s.z-13)&&!fixtureCollision(state.fixtures,x,y,z,.38,1.92)&&Math.abs(x-gx)>1.4&&!METRO_RAMPS.some(r=>Math.abs(r.z-z)<r.width+.4&&Math.abs(y-(metroRampFloor(x,z)??-100))<2)&&!state.people.some(p=>p!==self&&Math.abs(p.y-y)<2&&Math.abs(p.z-z)<.7&&Math.abs(p.x-x)<2);
    const spot=passengerSpot(s,x,z,y,clear);if(!spot)continue;const p=person(root,i,spot.x,y,spot.z);self={root:p,...spot,phase:i*2.173,speed:.28+(i%7)*.055,clear};state.people.push(self);}
-  frameNodes(firstNode,config?.stationFrame?.(s));
+  const frame=config?.stationFrame?.(s);
+  frameNodes(firstNode,frame);
+  state.rawNodes=root.children.slice(firstNode);
+  state.worldCenter=frame?projectMetroFrame({x:s.x,y:16,z:s.z},frame):{x:s.x,y:16,z:s.z};
+  state.worldExits=config?.stationWorldExits?.(s)??s.exits;
+  state.visible=true;
+  state.visualNodes=[];
   for(const e of s.exits){
    const firstExitNode=root.children.length;
    const entrance=createMetroEntrance(root,s,e,{cube,board});
@@ -203,8 +222,29 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
  if(!config?.pauseHiddenDynamics)batchMeshes(root,staticMeshes(root,dynamic),'station-interior');
  const visuals=createMetroVisuals(root,{getPos:worldPos,exits:config?.worldExits??METRO_STATIONS.flatMap(s=>s.exits),canCull:canCullInteriors,underground:config?.undergroundVisible});
  if(config?.pauseHiddenDynamics){
-  batchMeshes(visuals.interior,staticMeshes(visuals.interior,dynamic),'station-interior');
+  const excludeShared=new Set(dynamic);
+  for(const s of stations){
+   const interiorNodes=s.rawNodes.filter(n=>n.parent===visuals.interior);
+   const batches=batchMeshes(visuals.interior,staticMeshesFrom(interiorNodes,dynamic),'station-interior');
+   const batchSet=new Set(batches);
+   for(const b of batches)excludeShared.add(b);
+   const remaining=interiorNodes.filter(n=>n.parent===visuals.interior&&n!==s.staffRoot&&!batchSet.has(n));
+   if(remaining.length===1&&remaining[0].isGroup&&!remaining[0].userData.signFaces){
+    skipHiddenMatrices(remaining[0]);
+    excludeShared.add(remaining[0]);
+    s.visualNodes=[...batches,remaining[0]];
+   }else{
+    const dynGroup=new THREE.Group();dynGroup.name='station-dynamic-'+s.id;visuals.interior.add(dynGroup);
+    for(const n of remaining)dynGroup.add(n);
+    skipHiddenMatrices(dynGroup);
+    excludeShared.add(dynGroup);
+    s.visualNodes=[...batches,dynGroup];
+   }
+   if(s.staffRoot){skipHiddenMatrices(s.staffRoot);excludeShared.add(s.staffRoot);}
+  }
+  batchMeshes(visuals.interior,staticMeshes(visuals.interior,excludeShared),'station-interior');
   batchMeshes(root,staticMeshes(root,new Set([...dynamic,visuals.interior])),'station-entrances');
+  for(const t of trains)if(t.root)skipHiddenMatrices(t.root);
  }
  const alighting=createMetroAlighting({parent:visuals.interior,stations,ramps:METRO_RAMPS,nearestDoor:nearestMetroDoor,stationFrame:config?.stationFrame,person});
  function timeSinceArrival(station,direction){
@@ -234,6 +274,7 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
     t.model={...buildTrain(t.direction,mount),mount};
    }
   }
+  if(render&&t.model?.root)skipHiddenMatrices(t.model.root);
   if(!render){t.model.mount.removeFromParent();return false;}
   if(t.model.mount.parent)return false;
   visuals.interior.add(t.model.mount);
@@ -328,11 +369,32 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
   const observer=service&&playerWorld.y<=18&&(config.undergroundVisible?.(playerWorld)||!canCullInteriors())?playerWorld:null;
   const playerLocal=getPos(),observerStation=metroStationAt(playerLocal),observerIndex=observerStation?stationIndex(observerStation):-1;
   const canSeeTracks=observer&&(observer.y<=11.5||metroRampAt(playerLocal.x,playerLocal.z)?.kind==='platform'||!canCullInteriors());
+  const cullStations=!!config?.pauseHiddenDynamics&&canCullInteriors();
+  const rideTrainState=ride?trains[ride.index].state:null;
+  const metroNearUnderground=playerWorld.y<25||!!config?.undergroundVisible?.(playerWorld);
+  for(let idx=0;idx<stations.length;idx++){
+   const s=stations[idx];
+   let vis=true;
+   if(cullStations){
+    const dx=playerWorld.x-s.worldCenter.x,dz=playerWorld.z-s.worldCenter.z,d2=dx*dx+dz*dz;
+    if(rideTrainState)vis=rideTrainState.station===idx||rideTrainState.next===idx||d2<160*160;
+    else if(metroNearUnderground)vis=observerIndex===idx||d2<82*82;
+    else vis=s.worldExits.some(e=>(playerWorld.x-e.x)**2+(playerWorld.z-e.z)**2<45*45);
+   }
+   s.visible=vis;
+   for(const n of s.visualNodes)n.visible=vis;
+   if(s.staffRoot)s.staffRoot.visible=vis;
+  }
   for(const t of trains){
    const previous=t.state,st=nextState(clock,t.offset,t.direction),riding=ride?.index===t.index;
    t.state=st;
    if(riding&&st.phase==='travel'&&(service||st.origin===ride.from))ride.departed=true;
-   const pose=t.extra?nearbyExtraPose(t,st,observer,riding):trainPose(st),render=!t.extra||riding||canSeeTracks;
+   const pose=t.extra?nearbyExtraPose(t,st,observer,riding):trainPose(st);
+   let render=!t.extra||riding||canSeeTracks;
+   if(!t.extra&&cullStations&&!riding){
+    if(!observer)render=false;
+    else if(service&&(pose.x-observer.x)**2+(pose.z-observer.z)**2>=120*120)render=false;
+   }
    const mounted=t.extra&&prepareExtra(t,pose,render),q=render?pose:null,part=METRO_DWELL-st.remaining;
    t.doorAmount=q&&st.open?Math.min(1,(part-1.2)/.45,(METRO_DWELL-2-part)/.45):0;
    if(q){
@@ -343,10 +405,13 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
     exchangePassengers(t,st);
     const crowd=trainCrowd(st,t.index);
     t.passengers.forEach((p,i)=>p.visible=(crowd.crowded||i<8)&&!(st.open&&i<6&&part>2+i*.25)&&!(riding&&ride.seated&&p.userData.seatId===ride.seatId));
+   }else if(!t.extra&&t.root){
+    t.root.visible=false;
+    for(const p of t.exchanges)p.visible=false;
    }
    const near=observerIndex===st.station,event=st.cycle+':'+st.station+':'+(st.phase==='dwell'?(st.open?'open':st.remaining<=3?'close':'arriving'):st.phase);
    if(dt>0&&previous?.phase==='dwell'&&st.phase!=='dwell'&&previous.cycle===st.cycle&&(near||ride?.index===t.index))sounds.play('departure');
-   if(q&&(mounted||event!==t.lastEvent))t.route.queuePaint([METRO_STATIONS[st.station].name,st.phase==='travel'||!isTerminal(st)?METRO_STATIONS[st.next].name:metroPlatformDirection(METRO_STATIONS[st.station],t.direction).next,String(t.direction),st.phase==='dwell'?'本站 '+METRO_STATIONS[st.station].name+' · 下一站':'下一站']);
+   if(t.model&&(mounted||event!==t.lastEvent))t.route.queuePaint([METRO_STATIONS[st.station].name,st.phase==='travel'||!isTerminal(st)?METRO_STATIONS[st.next].name:metroPlatformDirection(METRO_STATIONS[st.station],t.direction).next,String(t.direction),st.phase==='dwell'?'本站 '+METRO_STATIONS[st.station].name+' · 下一站':'下一站']);
    if(event!==t.lastEvent){if(dt>0&&(near||ride?.index===t.index)){if(st.phase==='dwell'&&st.open)announce('列车到站，'+METRO_STATIONS[st.station].name+'。右侧车门已打开。请先下后上，注意站台间隙。','This is '+METRO_STATIONS[st.station].english+'. Doors are open on the right. Please let passengers off first and mind the gap.');else if(st.phase==='dwell'&&st.remaining<=3)announce('车门即将关闭，请勿抢上抢下。','Doors are closing. Please stand clear of the doors.');else if(st.phase==='travel'&&ride?.index===t.index)announce('下一站，'+METRO_STATIONS[st.next].name+'。右侧车门将会打开。','Next station, '+METRO_STATIONS[st.next].english+'. Doors will open on the right.');}t.lastEvent=event;}
    if(q)t.route.flushPaint();
    if(!service&&ride?.index===t.index&&ride.from!==st.origin&&st.remaining<2.6){end(true);notify('本车驶出体验区域 · 已安全回到站台，请到对面乘坐返程列车。');}
@@ -360,9 +425,15 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
    treadTimer=0;
    updateTreads();
   }
-  for(const s of stations){tickGate(s,dt);s.routes.forEach((r,i)=>r.visible=i===(s.paid?2:s.checked?1:0));if(s.gateMesh)s.gateMesh.visible=!s.gatePass;const index=stationIndex(s);for(const d of s.doors)d.set(trainAtPlatform(index,-d.side)?.doorAmount??0);
+  const second=Math.floor(clock);
+  for(let index=0;index<stations.length;index++){
+   const s=stations[index];
+   tickGate(s,dt);
+   if(second!==s.lastSecond){s.lastSecond=second;for(const {screen,dir}of s.screens){const t=trainAtPlatform(index,dir),n=Math.ceil(nextPlatformArrival(index,dir));screen.queuePaint([metroPlatformDirection(s,dir).zh,t?(t.state.open?'列车已到站 · 请先下后上':'列车已到站 · 请留意车门'):'下一班 '+Math.floor(n/60)+'分 '+n%60+'秒']);if(dt>0&&n===5&&observerStation?.id===s.id)announce('列车即将进站，请站在黄色安全线以内。','A train is approaching. Please stand behind the yellow line.',{cue:'arrival'});}}
+   if(config?.pauseHiddenDynamics&&!s.visible)continue;
+   s.routes.forEach((r,i)=>r.visible=i===(s.paid?2:s.checked?1:0));if(s.gateMesh)s.gateMesh.visible=!s.gatePass;
+   for(const d of s.doors)d.set(trainAtPlatform(index,-d.side)?.doorAmount??0);
    s.people.forEach(p=>{const x=p.x+Math.sin(clock*p.speed+p.phase)*.65;if(p.clear(x,p.y,p.z))p.root.position.x=x;p.root.rotation.y=Math.sin(clock*.12+p.phase);});
-   const second=Math.floor(clock);if(second!==s.lastSecond){s.lastSecond=second;for(const {screen,dir}of s.screens){const t=trainAtPlatform(index,dir),n=Math.ceil(nextPlatformArrival(index,dir));screen.queuePaint([metroPlatformDirection(s,dir).zh,t?(t.state.open?'列车已到站 · 请先下后上':'列车已到站 · 请留意车门'):'下一班 '+Math.floor(n/60)+'分 '+n%60+'秒']);if(dt>0&&n===5&&observerStation?.id===s.id)announce('列车即将进站，请站在黄色安全线以内。','A train is approaching. Please stand behind the yellow line.',{cue:'arrival'});}}
    for(const {screen}of s.screens)screen.flushPaint();
   }
   subtitleTime=Math.max(0,subtitleTime-dt);updateHudHidden(caption,!playing||subtitleTime===0);
