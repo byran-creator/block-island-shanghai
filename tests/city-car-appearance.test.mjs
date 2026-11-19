@@ -6,7 +6,7 @@ import {createSceneInstances} from '../game/scene-instancing.js';
 import {CanvasRenderer} from '../game/canvas-renderer.js';
 
 const scene=new THREE.Scene(),styles=[];let total=0,triangles=0;
-for(const route of CAR_ROUTES){const count=route.id==='bund'?8:route.id==='bridge'?12:6;
+for(const route of CAR_ROUTES){const count=route.cars??(route.id==='bund'?8:route.id==='bridge'?12:6);
  for(let i=0;i<count;i++){total++;const style=cityCarAppearance(route.id,i);if(!style)continue;styles.push(style);const car=createCitySpecialCar(style);scene.add(car.root);
   const bounds=new THREE.Box3().setFromObject(car.root);
   assert(bounds.min.x>=-.72&&bounds.max.x<=.72&&bounds.min.z>=-1.32&&bounds.max.z<=1.32,'Every visual part must fit the existing traffic collision footprint');
@@ -16,11 +16,11 @@ for(const route of CAR_ROUTES){const count=route.id==='bund'?8:route.id==='bridg
   const copy=createCitySpecialCar(style);assert.equal(copy.root.children[0].geometry,car.root.children[0].geometry);assert.equal(copy.root.children[0].material,car.root.children[0].material,'Reuse cached geometry and atlas');
  }
 }
-assert.equal(total,44);assert.equal(styles.length,18);assert(styles.length/total<.5,'Ordinary cars remain the majority');
+assert.equal(total,58);assert.equal(styles.length,18);assert(styles.length/total<.5,'Ordinary cars remain the majority');
 let nanjingCars=0;const localDirections=new Set();
 for(const route of CAR_ROUTES){
  if(!route.samples.some(p=>Math.hypot(p.x+27,p.z-66)<3))continue;
- const count=route.id==='bund'?8:route.id==='bridge'?12:6;
+ const count=route.cars??(route.id==='bund'?8:route.id==='bridge'?12:6);
  for(let i=0;i<count;i++)if(cityCarAppearance(route.id,i)){nanjingCars++;localDirections.add(i%2?1:-1);}
 }
 assert.equal(nanjingCars,11,'Eleven luxury cars must run on existing routes actually reaching the Nanjing crossing');assert.equal(localDirections.size,2,'Both travel directions must show luxury cars');

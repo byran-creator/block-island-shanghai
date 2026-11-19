@@ -13,6 +13,16 @@ export const CENTURY_PARK={
  ]
 };
 const {bounds}=CENTURY_PARK;
+export function addCenturyParkApproachChunks(desired,point,size,nearRadius){
+ const firstX=bounds.minX-108,approachZ=8;
+ if(point.x<firstX||point.x>=bounds.minX||point.z<bounds.minZ-approachZ||point.z>bounds.maxZ+approachZ)return;
+ // Keep a continuous strip of inland terrain leading to the park's western trees.
+ const start=Math.max(Math.floor(point.x/size)+nearRadius+1,Math.floor((bounds.minX-64)/size));
+ const end=Math.floor((bounds.minX+14)/size);
+ const centerZ=Math.floor(Math.max(bounds.minZ,Math.min(bounds.maxZ,point.z))/size);
+ for(let x=start;x<=end;x++)for(let z=centerZ-1;z<=centerZ+1;z++)desired.add(x+','+z);
+}
+
 const oval=(x,z,cx,cz,rx,rz)=>((x-cx)/rx)**2+((z-cz)/rz)**2;
 const ring=[[320,59],[335,59],[347,61],[354,66],[358,74],[358,99],[354,105],[347,111],[335,111],[327,105],[322,94],[321,77],[320,69],[320,59]];
 const branches=[

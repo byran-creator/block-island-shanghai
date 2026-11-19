@@ -4,7 +4,7 @@ export const XINTIANDI={
  arrival:{x:-158.5,y:26,z:188.5,name:'中共一大会址 · 兴业路',viewTarget:{x:-158,y:30.4,z:175}},
  signs:[[-139.5,29,179.5,'兴业路 · 中共一大会址'],[-176.5,28.8,193.5,'新天地 · 石库门里弄'],[-165.5,29,140,'新天地 · 太仓路街坊'],[-219,29,163,'新天地 · 马当路小院']]
 };
-const northBlock={minX:-204,maxX:-136,minZ:132,maxZ:140};
+const northBlock={minX:-204,maxX:-136,minZ:119,maxZ:140};
 const westCourt={minX:-232,maxX:-218,minZ:151,maxZ:173};
 const taicangSouth={minX:-201,maxX:-136,minZ:149,maxZ:158};
 const blocks=[XINTIANDI.bounds,northBlock,westCourt,taicangSouth];
@@ -106,8 +106,13 @@ function buildNeighborBlocks(w){
  // Short frontage lanes and two entries from Taicang Road.
  const n=northBlock;
  w.fill(n.minX,25,n.minZ,n.maxX,25,n.maxZ,9);
+ w.fill(n.minX+1,25,128,n.maxX-1,25,131,6);
  w.fill(n.minX+1,25,139,n.maxX-1,25,140,6);
+ for(const x of [-198,-188,-176,-156,-145])laneHouse(w,x,123,false);
  for(const x of [-198,-188,-176,-157,-147])laneHouse(w,x,135,false);
+ w.fill(-168,25,123,-164,25,140,6);
+ stoneGate(w,-166,129,true);
+ planeTree(w,-161,130,4);
  for(const x of [-166,-137]){
   w.fill(x-1,25,135,x+1,25,142,6);
   stoneGate(w,x,138,true);

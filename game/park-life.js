@@ -7,6 +7,7 @@ import {createBicyclePedaling} from './bicycle-pedaling.js';
 import {pedestrianStepClear} from './pedestrian-traffic.js';
 import {styleNpc} from './npc-appearance.js';
 import {overlaps} from './world.js';
+import {HISTORIC_STREET_LIFE} from './historic-street-life.js';
 
 function riverLoop(start,end,inner,outer){
  const stations=Array.from({length:end-start+1},(_,i)=>start+i);
@@ -18,6 +19,8 @@ function riverLoop(start,end,inner,outer){
 }
 export const EXPO_RIVER_WALK=riverLoop(270,291,2,3);
 export const EXPO_RIVER_RUN=riverLoop(280,337,4,5);
+const STREET_VISIBILITY={enter:58,exit:70};
+const RIVER_VISIBILITY={enter:88,exit:102};
 const sample=points=>routeSamples(points.map(([x,z])=>[x+.5,z+.5]));
 const parkActors=[
  ['guide','唐晴 · 公园志愿者',[323,59],'欢迎来世纪公园。面前是世纪花钟，沿右手边的步道就能到镜天湖。','第一次来，怎么逛？','先到木平台看湖，再往东走过云帆桥。想跑步的话，可以沿南边的红色慢跑道绕一圈。'],
@@ -41,7 +44,7 @@ const expoActors=[
  ['run','闻帆 · 夕阳跑者',.90,'跑到这一段，灯亮起来的时候很好看。','哪里能看夕阳？','往靠水的步道去，站在开阔处，能望到江对岸。']
 ];
 
-export function createParkLife({scene,world,getPos,getVehicles=()=>[]}){
+export function createParkLife({scene,world,getPos,getVehicles=()=>[],hasTerrainAt=()=>true}){
  const box=new THREE.BoxGeometry(1,1,1),tire=new THREE.TorusGeometry(.31,.045,5,12).rotateY(Math.PI/2);
  const materials=new Map();
  function material(color){
@@ -53,17 +56,23 @@ export function createParkLife({scene,world,getPos,getVehicles=()=>[]}){
   mesh.position.set(x,y,z);mesh.scale.set(w,h,d);parent.add(mesh);
   return mesh;
  }
- function walker(root,index,run){
+ function walker(root,index,run,role=run?'delivery':'visitor'){
   const shirt=run?'#d18a59':'#729da8',skin='#dcb290',arms=[],legs=[];
   const torso=cube(root,shirt,0,1.04,0,.43,.62,.27),head=cube(root,skin,0,1.55,0,.33,.35,.33);
   for(const side of [-1,1]){
    const arm=new THREE.Group(),leg=new THREE.Group();
    arm.position.set(side*.28,1.28,0);leg.position.set(side*.115,.72,0);
-   cube(arm,shirt,0,-.24,0,.14,.52,.16);
+   if(run){
+    const bend=1.45,upperLength=.27,forearmLength=.27;
+    cube(arm,shirt,0,-upperLength/2,0,.14,upperLength,.16);
+    const forearm=cube(arm,skin,0,-upperLength-Math.cos(bend)*forearmLength/2,
+     -Math.sin(bend)*forearmLength/2,.14,forearmLength,.15);
+    forearm.rotation.x=bend;
+   }else cube(arm,shirt,0,-.24,0,.14,.52,.16);
    cube(leg,'#435363',0,-.36,0,.16,.72,.19);
    root.add(arm,leg);arms.push(arm);legs.push(leg);
   }
-  styleNpc({root,torso,head,arms,legs},index,run?'delivery':'visitor');
+  styleNpc({root,torso,head,arms,legs},index,role);
   return {arms,legs};
  }
  function bicycle(root,index){
@@ -90,40 +99,64 @@ export function createParkLife({scene,world,getPos,getVehicles=()=>[]}){
  const routes={walk:sample(CENTURY_PARK_ROUTES.walking),run:sample(CENTURY_PARK_ROUTES.running),bike:sample(CENTURY_PARK_ROUTES.cycling)};
  const river={walk:sample(EXPO_RIVER_WALK),run:sample(EXPO_RIVER_RUN)},b=CENTURY_PARK.bounds;
  const parkNear=p=>p.x>=b.minX-25&&p.x<=b.maxX+25&&p.z>=b.minZ-25&&p.z<=b.maxZ+25;
- const riverNear=p=>p.z>=248&&p.z<=362&&Math.abs(p.x-expoBank(p.z))<=34;
+ const riverNear=p=>p.z>=168&&p.z<=439&&p.x>=expoBank(270)-102&&p.x<=expoBank(337)+108;
  function place(actor,pose){
   actor.root.position.set(pose.x,26,pose.z);
   actor.root.rotation.y=pose.yaw;
  }
- function region(items,isNear,isPark){
-  const root=new THREE.Group();root.visible=false;scene.add(root);
-  const people=items.map(([kind,npcRole,start,intro,question,answer],i)=>{
+ function region(items,isNear,district,districtRoutes,lazy=false,visibility=null){
+  const root=new THREE.Group();root.name=district+'-people';root.visible=false;scene.add(root);
+  const people=items.map(([kind,npcRole,start,intro,question,answer,appearance,streetRoute],i)=>{
    const model=new THREE.Group();root.add(model);model.visible=false;
-   const route=(isPark?routes:river)[kind];
-   const actor={root:model,kind:'park-'+kind,person:true,npcRole,district:isPark?'century-park':'expo',
+   const route=streetRoute??districtRoutes[kind];
+   const actor={root:model,kind:(lazy?'street-':'park-')+kind,person:true,npcRole,district,appearance,
     guide:{intro,choices:[[question,answer]]},route,distance:route?route.lengthMeters*start:0,phase:i,
-    speed:kind==='bike'?3.6:kind==='run'?2.5:1.05,
-    ...(kind==='bike'?bicycle(model,i):walker(model,i+1,kind==='run'))};
+    speed:kind==='bike'?3.6:kind==='run'?2.5:1.05};
    if(route)place(actor,routePose(route,actor.distance));
    else{model.position.set(start[0]+.5,26,start[1]+.5);model.rotation.y=Math.PI/2;}
    return actor;
   });
-  return {root,isNear,people};
+  function mount(){
+   for(const [i,actor] of people.entries()){
+    const kind=items[i][0],seed=lazy?80+district.length*7+i:i+1;
+    Object.assign(actor,kind==='bike'?bicycle(actor.root,i):walker(actor.root,seed,kind==='run',actor.appearance));
+   }
+  }
+  if(!lazy)mount();
+  return {root,isNear,people,visibility,mount:lazy?mount:null};
  }
- const park=region(parkActors,parkNear,true),waterfront=region(expoActors,riverNear,false);
- const areas=[park,waterfront];
+ const park=region(parkActors,parkNear,'century-park',routes);
+ const waterfront=region(expoActors,riverNear,'expo',river,false,RIVER_VISIBILITY);
+ const streets=HISTORIC_STREET_LIFE.map(({district,bounds:[left,right,back,front],actors})=>{
+  const margin=STREET_VISIBILITY.exit;
+  const near=p=>p.y>=23&&p.x>=left-margin&&p.x<=right+margin&&p.z>=back-margin&&p.z<=front+margin;
+  const items=actors.map(([path,start,role,name,intro,question,answer])=>['walk',name,start,intro,question,answer,role,routeSamples(path)]);
+  return region(items,near,district,{},true,STREET_VISIBILITY);
+ });
+ const areas=[park,waterfront,...streets];
  function tick(dt){
   const player=getPos();
   for(const area of areas){
    const near=area.isNear(player);
-   if(area.root.visible!==near){
+   if(!near&&!area.root.visible)continue;
+   if(area.visibility){
+    let visible=false;
+    for(const actor of area.people){
+     const p=actor.root.position,radius=actor.root.visible?area.visibility.exit:area.visibility.enter;
+     actor.root.visible=near&&p.distanceToSquared(player)<radius*radius&&hasTerrainAt(p.x,p.z);
+     visible||=actor.root.visible;
+    }
+    area.root.visible=visible;
+   }else if(area.root.visible!==near){
     area.root.visible=near;
     for(const actor of area.people)actor.root.visible=near;
    }
-   if(!near||!dt)continue;
+   if(!area.root.visible)continue;
+   if(area.mount){area.mount();area.mount=null;}
+   if(!dt)continue;
    const vehicles=getVehicles();
    for(const actor of area.people){
-    if(!actor.route)continue;
+    if(!actor.root.visible||!actor.route)continue;
     const p=actor.root.position,step=dt*actor.speed,at=routePose(actor.route,actor.distance+step);
     const nearPlayer=Math.abs(player.y-26)<2&&Math.hypot(player.x-at.x,player.z-at.z)<1.55;
     const blocked=nearPlayer||!world.get(Math.floor(at.x),25,Math.floor(at.z))||overlaps(world,at.x,26,at.z)||!pedestrianStepClear(p,at,vehicles);
@@ -137,11 +170,11 @@ export function createParkLife({scene,world,getPos,getVehicles=()=>[]}){
      const run=actor.speed>2,angle=blocked?0:Math.sin(actor.distance*(run?4.1:5.5)+actor.phase)*(run?.72:.4);
      for(let i=0;i<2;i++){
       actor.legs[i].rotation.x=i?angle:-angle;
-      actor.arms[i].rotation.x=(i?-angle:angle)*.72-(run?.38:0);
+      actor.arms[i].rotation.x=(i?-angle:angle)*.72+(run?.22:0);
      }
     }
    }
   }
  }
- return {people:[...park.people,...waterfront.people],tick};
+ return {people:areas.flatMap(area=>area.people),tick};
 }

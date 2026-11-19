@@ -1,4 +1,25 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as T from '../game/three.module.js';
+import {CanvasRenderer} from '../game/canvas-renderer.js';
+import {followCameraDistance} from '../game/follow-camera.js';
 const source=await readFile('game/game.js','utf8'),m=source.match(/new THREE\.PerspectiveCamera\(72,[^\n]*?,(0\.\d+),270\)/);assert(m,'Game camera must expose its near plane');const near=Number(m[1]);const camera=new T.PerspectiveCamera(72,16/9,near,270);camera.updateProjectionMatrix();const p=new T.Vector3(0,0,-.29).applyMatrix4(camera.projectionMatrix);assert(p.z>=-1&&p.z<=1,'Wall at player collision distance remains in the view frustum');const angle=72*Math.PI/360;for(const aspect of [1,16/9,3]){const halfWidth=near*Math.tan(angle)*aspect;assert(Math.hypot(near,halfWidth)<.29,'Near-plane edge remains inside player collision radius at common aspect ratios');}assert.equal(camera.fov,72,'Do not narrow the requested view');console.log('PASS: wall at collision distance remains visible, including wide views, without changing FOV.');
+let wall=true;
+const world={get:(x,y,z)=>wall&&z===-2?3:0},origin={x:.5,y:27.5,z:.6},direction={x:0,y:0,z:-1};
+const close=followCameraDistance(world,origin,direction,6,6,1/60);
+assert(Math.abs(close-1.44)<1e-9,'The car camera stops before the wall face');
+wall=false;
+const recover=followCameraDistance(world,origin,direction,6,close,1/60);
+assert(recover>close&&recover<close+.5,'The camera smoothly recovers without switching to an overhead view');
+assert.equal(followCameraDistance(world,origin,direction,6,undefined,0),6);
+
+const triangles=[],ctx={fillRect(){},beginPath(){},moveTo(x,y){triangles.push([x,y]);},lineTo(x,y){triangles.push([x,y]);},closePath(){},fill(){},stroke(){}};
+const fallback=new CanvasRenderer({canvas:{getContext:()=>ctx}});
+fallback.setSize(640,360);
+const scene=new T.Scene();scene.background=new T.Color(0);scene.fog=new T.Fog(0,50,270);
+const face=new T.BufferGeometry();
+face.setAttribute('position',new T.Float32BufferAttribute([-.12,-.09,-.25,.12,-.09,-.25,0,.13,.05],3));
+scene.add(new T.Mesh(face,new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide})));
+fallback.last=-100;fallback.render(scene,camera);
+assert.equal(triangles.length,6,'A wall triangle crossing the near plane is drawn as a clipped quad');
+assert(triangles.flat().every(Number.isFinite));

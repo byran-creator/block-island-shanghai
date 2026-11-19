@@ -2,7 +2,7 @@ import {NANJING_CONNECTOR_LAMPS} from './nanjing-connector-lamps.js';
 import {shopPlaqueHalfWidth} from './shop-sign-layout.js';
 import {addLandmarkFinish} from './landmark-finish.js';
 import {createStaticSolids} from './static-solids.js';
-import {bundStaticGeometry} from './bund-static-batch.js';
+import {bundStaticGeometry,partitionBundStaticSources} from './bund-static-batch.js';
 import {posePhotographer} from './photographer-pose.js';
 import {cityCarAppearance,createCitySpecialCar} from './city-car-appearance.js';
 import {createHuangpuCruises} from './huangpu-cruises.js';
@@ -28,7 +28,7 @@ import {bundShowLevel} from './bund-show-lighting.js';
 import {createWaibaidu} from './waibaidu.js';
 import {inSuzhou} from './waibaidu-layout.js';
 import {westRoadAt} from './west-streets.js';
-import {promenadeX,roadX,westSpine,roadContains,BUND_BUILDINGS,BUND_STREETS,ALL_BUILDINGS,CITY_BUILDINGS,buildingEntrance,AVENUE,AVENUE_POINTS,CENTURY,ROADS,WEST_ROADS,CAR_ROUTES,routeSamples,layoutProtected,buildCity} from './city-layout.js';
+import {promenadeX,roadX,westSpine,roadContains,BUND_BUILDINGS,BUND_STREETS,ALL_BUILDINGS,CITY_BUILDINGS,buildingEntrance,AVENUE,AVENUE_POINTS,CENTURY,ROADS,WEST_ROADS,EXPO_ROADS,CAR_ROUTES,routeSamples,layoutProtected,buildCity} from './city-layout.js';
 export {promenadeX,roadX,BUND_BUILDINGS,BUND_STREETS,ALL_BUILDINGS,CITY_BUILDINGS,buildingEntrance,AVENUE,AVENUE_POINTS,CENTURY,CAR_ROUTES};
 export const bundProtected=layoutProtected;
 const promenadeStart=NORTH_BANK_END+2;
@@ -51,7 +51,7 @@ export function waterfrontParapetSpans(z,x,dockZ){
  if(nanpuSurfaceAt(x,206.5)!==null)gaps.push([202.5,210.5]);
  for(const [lo,hi]of gaps){const next=[];for(const [a,b]of spans){if(hi<=a||lo>=b)next.push([a,b]);else{if(lo>a)next.push([a,lo]);if(hi<b)next.push([hi,b]);}}spans=next;}return spans;
 }
-export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{},place=()=>{},setView=()=>{},onEvent=()=>{}}){
+export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{},place=()=>{},setView=()=>{},onEvent=()=>{},staticBatchCell=0,batchProof=false}){
  const existingObjects=new Set(scene.children),fixtures=createStaticSolids();
  const waibaidu=createWaibaidu(scene,fixtures);existingObjects.add(scene.children.at(-1));
  const box=new THREE.BoxGeometry(1,1,1),materials=new Map(),cars=[],boats=[],lamps=[],windows=[],facadeLights=[],goldSurfaces=[],pedestrians=[],skylineLEDs=[],shoppingStone=[],benches=[];let clock=0,seatedBench=null;
@@ -65,21 +65,21 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
  function roadSegment(ax,az,bx,bz,y,width=7.1){const a=new THREE.Vector3(ax,y,az),b=new THREE.Vector3(bx,y,bz),v=b.clone().sub(a),m=new THREE.Mesh(new THREE.PlaneGeometry(width,v.length()+.2),roadMat);m.rotation.set(-Math.PI/2,0,Math.atan2(v.x,v.z));m.position.copy(a.add(b).multiplyScalar(.5));m.userData.range=170;scene.add(m);}
  for(const r of ROADS)if(!r.westGrid&&!r.regionalVoxels)for(let i=4;i<r.samples.length;i+=4){const a=r.samples[i-4],b=r.samples[i];roadSegment(a.x+.5,a.z+.5,b.x+.5,b.z+.5,26.015,r.width*2+.5);if(i%16===0&&!BUND_CROSSWALKS.some(c=>crosswalkContains(c,b.x+.5,b.z+.5))){const stripe=new THREE.Mesh(new THREE.PlaneGeometry(.12,1.2),mat('#f8df8c',true));stripe.rotation.set(-Math.PI/2,0,Math.atan2(b.x-a.x,b.z-a.z));stripe.position.set(b.x+.5,26.04,b.z+.5);stripe.userData.range=285;scene.add(stripe);}}
  // Small, spatially bounded batches for painted markings on the voxel roads.
- const westPaint=new Map();
- for(const r of WEST_ROADS)for(let d=8;d<r.samples.lengthMeters-6;d+=8){
+ const roadPaint=new Map(),voxelRoads=[...WEST_ROADS,...EXPO_ROADS];
+ for(const r of voxelRoads)for(let d=8;d<r.samples.lengthMeters-6;d+=8){
   const p=r.samples[d*2];
-  if(WEST_ROADS.some(other=>other!==r&&westRoadAt(other,p.x,p.z,2)))continue;
+  if(voxelRoads.some(other=>other!==r&&westRoadAt(other,p.x,p.z,2)))continue;
   const key=Math.floor(p.x/64)+','+Math.floor(p.z/64);
-  if(!westPaint.has(key))westPaint.set(key,[]);
-  const vertices=westPaint.get(key),x=p.x+.5,z=p.z+.5,y=26.035;
+  if(!roadPaint.has(key))roadPaint.set(key,[]);
+  const vertices=roadPaint.get(key),x=p.x+.5,z=p.z+.5,y=26.035;
   const w=r.ax===r.bx?.09:.74,l=r.az===r.bz?.09:.74;
   vertices.push(x-w,y,z-l,x+w,y,z+l,x+w,y,z-l,x-w,y,z-l,x-w,y,z+l,x+w,y,z+l);
  }
- for(const vertices of westPaint.values()){
+ for(const vertices of roadPaint.values()){
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
   const mesh=new THREE.Mesh(geometry,mat('#f3e6c2',true));
-  mesh.name='west-street-markings';mesh.userData.range=170;scene.add(mesh);
+  mesh.name='voxel-street-markings';mesh.userData.range=170;scene.add(mesh);
   existingObjects.add(mesh);
  }
  for(const s of BUND_STREETS)label(s.name+' · '+(s.kind==='pedestrian'?'步行':'车行'),roadX(s.z)-6,29,s.z);
@@ -218,8 +218,11 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
     }
     if(s.modern){
      const skin=panel(r,width,end-start,xx,26+(start+end)/2,zz,angle,dayGlass),uv=skin.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*width/4,uv.getY(i)*(end-start)/4);
-     for(let level=start;level<end;level++)if(level%s.floor===0)cube(r,s.seed%2?'#a8b7b8':'#67787e',xx,26+level+.12,zz,axis==='x'?.08:width,.18,axis==='z'?.08:width);
-     for(let u=face.from;u<=face.to;u+=s.spacing)cube(r,'#87989a',axis==='x'?xx:u,26+(start+end)/2,axis==='z'?zz:u,axis==='x'?.08:.1,end-start,axis==='z'?.08:.1);
+     // Intersecting façade strips can share depth at their joints.
+     for(let level=start;level<end;level++)if(level%s.floor===0)
+      cube(r,s.seed%2?'#a8b7b8':'#67787e',xx,26+level+.12,zz,axis==='x'?.08:width,.18,axis==='z'?.08:width).userData.keepBatchOrder=true;
+     for(let u=face.from;u<=face.to;u+=s.spacing)
+      cube(r,'#87989a',axis==='x'?xx:u,26+(start+end)/2,axis==='z'?zz:u,axis==='x'?.08:.1,end-start,axis==='z'?.08:.1).userData.keepBatchOrder=true;
     }
     for(let level=start;level<end-1;level++)if(level%s.floor===1){const placed=[];
      for(let u=face.from;u<=face.to;u++){
@@ -390,12 +393,21 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
  label('外滩大观景台 · 对岸陆家嘴',promenadeX(86)-15,29.2,86);
  const customsClock=createCustomsClock(scene,BUND_BUILDINGS.find(b=>b.kind==='clock'));
  function carModel(i,route){const appearance=cityCarAppearance(route,i);if(appearance){const car=createCitySpecialCar(appearance);scene.add(car.root);return car;}const root=new THREE.Group(),body=['#e7b44d','#75b7b2','#dc7274','#7395c6','#f0ecdb','#607181'][i%6];cube(root,body,0,.48,0,1.2,.7,2.5);cube(root,'#b5dde2',0,1,.1,1.04,.5,1.3);for(const x of [-.62,.62])for(const z of [-.78,.78])cube(root,'#263137',x,.25,z,.18,.48,.48);const lights=[];for(const x of [-.39,.39])lights.push(cube(root,'#fff5b8',x,.55,-1.28,.22,.16,.08,true));scene.add(root);return {root,lights};}
- for(const [routeIndex,route]of CAR_ROUTES.entries()){const count=route.id==='bund'?8:route.id==='bridge'?12:6;for(let i=0;i<count;i++){const dir=i%2?1:-1,span=route.samples.find(p=>p.x>=185&&p.x<=188&&Math.abs(p.z-206)<.1);cars.push({...carModel(i,route.id),kind:route.id,route:route.samples,t:route.id==='bridge'&&i<4?span.d+[0,17,39,61][i]:route.samples.lengthMeters*(i+.1+trafficSeed(i,routeIndex)*.72)/count,dir,lane:dir>0?2.2:-2.2,speed:2.2+trafficSeed(i,routeIndex+30)*3.2});}}
+ for(const [routeIndex,route]of CAR_ROUTES.entries()){const count=route.cars??(route.id==='bund'?8:route.id==='bridge'?12:6);const span=route.id==='bridge'?route.samples.find(p=>p.x>=185&&p.x<=188&&Math.abs(p.z-206)<.1):null;for(let i=0;i<count;i++){const dir=route.oneWay||i%2?1:-1;cars.push({...carModel(i,route.id),kind:route.id,route:route.samples,t:route.id==='bridge'&&i<4?span.d+[0,17,39,61][i]:route.samples.lengthMeters*(i+.1+trafficSeed(i,routeIndex)*.72)/count,dir,lane:dir*(route.lane??2.2),speed:2.2+trafficSeed(i,routeIndex+30)*3.2});}}
  function person(i,kind,route,point){const root=new THREE.Group(),shirt=['#ecb447','#759ecd','#d68179','#73a895','#eee4c9','#967caf'][i%6];const torso=cube(root,shirt,0,1,0,.46,.62,.26),head=cube(root,'#e6b995',0,1.53,0,.35,.37,.33),hair=cube(root,'#3e342d',0,1.72,0,.36,.08,.34);const limbs=[];for(const side of [-1,1]){const leg=new THREE.Group();leg.position.set(side*.12,.7,0);cube(leg,'#485770',0,-.34,0,.16,.68,.18);cube(leg,'#e8e9e3',0,-.66,-.04,.19,.13,.3);root.add(leg);const arm=new THREE.Group();arm.position.set(side*.3,1.23,0);cube(arm,shirt,0,-.17,0,.14,.34,.17);cube(arm,'#e6b995',0,-.4,0,.12,.2,.14);root.add(arm);limbs.push({leg,arm,side});}styleNpc({root,torso,head,hair,arms:limbs.map(l=>l.arm),legs:limbs.map(l=>l.leg)},i,'visitor');let camera=null,flash=null;if(kind==='photo'){camera=new THREE.Group();camera.position.set(0,1.32,-.48);cube(camera,'#1c2228',0,0,0,.26,.18,.14);cube(camera,'#382a20',.09,0,0,.08,.17,.15);cube(camera,'#252b33',-.04,0,-.1,.13,.13,.12);cube(camera,'#b8c4ce',-.04,0,-.11,.14,.14,.025);cube(camera,'#38aec5',-.04,0,-.165,.09,.09,.015,true);cube(camera,'#1c2228',-.04,.11,0,.1,.05,.1);flash=cube(camera,'#ffffff',.08,.09,-.075,.05,.035,.015,true);flash.visible=false;cube(camera,'#142232',-.02,0,.074,.2,.13,.01,true);root.add(camera);}scene.add(root);pedestrians.push({root,torso,limbs,kind,route,t:route?route.lengthMeters*(i*.137%1):0,point,phase:i*1.7,speed:.65+(i%4)*.1,camera,flash,head,armLX:0,armLY:0,armLZ:0,armRX:0,armRY:0,armRZ:0,crouch:0});}
  const walkXs=new Map();function walkX(z,offset){const key=z+':'+offset;if(!walkXs.has(key)){let x=promenadeX(z)-offset;while(roadContains(x-.4,z)&&x<promenadeX(z)+.5)x+=.25;walkXs.set(key,x);}return walkXs.get(key);}
  // The north bridge approach and the widened bend cross the former walking loop.
  for(let i=0;i<24;i++){const start=24+(i%4)*44,end=start+41,points=[];for(let z=start;z<=end;z++)points.push([walkX(z,2+i%3),z]);for(let z=end;z>=start;z--)points.push([walkX(z,3+i%3),z]);points.push(points[0]);person(i,'walk',routeSamples(points));}
  for(let i=0;i<9;i++){const z=24+i*24;person(i+24,i%3?'photo':'view',null,{x:promenadeX(z)-2,y:26,z});}
+ const landmarkPhotos=[
+  [-275.5,184.5,-296,178,'周葵 · 武康路摄影游客','我在等路口清一点，好把武康大楼的船首拍全。'],
+  [-300.5,10.5,-304,4,'徐言 · 静安寺摄影游客','我在拍山门和屋檐，等晚上亮灯了再拍一张。'],
+  [-240.5,-61.5,-225,-63,'沈遥 · 四行仓库参观者','我想拍一张纪念广场和西墙的全景，放进上海旅行手账。']
+ ];
+ for(const [i,[x,z,tx,tz,name,intro]] of landmarkPhotos.entries()){
+  person(i+210,'photo',null,{x,y:26,z,photoTarget:{x:tx,z:tz}});
+  Object.assign(pedestrians.at(-1),{npcRole:name,guide:{intro,choices:[['这里适合拍照吗？','站在人行道或广场上，给往来的人留出道就好。']]}});
+ }
  for(let i=0;i<12;i++){const x=-90+i%3*14;person(i+33,'shop',routeSamples([[x,64],[x+11,64],[x+11,68],[x,68],[x,64]]));}
  const canopy=new THREE.SphereGeometry(1,10,7);for(let z=-132;z<234;z+=12){if(BUND_STREETS.some(s=>Math.abs(s.z-z)<s.width+3)||inSuzhou(riverCenter(z)-33-BUND_SHIFT,z))continue;const r=new THREE.Group();r.position.set(riverCenter(z)-33-BUND_SHIFT,26,z);cube(r,'#6d5037',0,1.1,0,.25,2.2,.25);fixtures.add(r.position.x-.125,26,r.position.z-.125,r.position.x+.125,28.2,r.position.z+.125,'tree');const leaves=new THREE.Mesh(canopy,mat('#588d50'));leaves.position.y=2.6;leaves.scale.set(1.2,1.25,1.15);leaves.userData.range=285;r.add(leaves);scene.add(r);}
  for(let i=0;i<3;i++){const root=new THREE.Group();cube(root,['#dbeced','#a88652','#6e9fb1'][i],0,.35,0,2.3,.7,5.4);cube(root,'#4f7884',0,.78,0,2.15,.2,4.8);cube(root,'#f3e7c9',0,1.32,.1,1.75,.95,2.6);cube(root,'#7ab8cf',0,1.46,-1.22,1.5,.4,.08);cube(root,'#e4b985',0,1.95,0,1.9,.12,2.85);for(const x of [-.9,.9])cube(root,'#ffdea4',x,.92,-2.1,.14,.2,.14,true);const wake=new THREE.Mesh(new THREE.PlaneGeometry(2.8,3),new THREE.MeshBasicMaterial({color:'#d5f4ed',transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false}));wake.rotation.x=-Math.PI/2;wake.position.set(0,.04,4.2);root.add(wake);scene.add(root);boats.push({root,navigationIndex:i,z:64+i*21,dir:i%2?-1:1,lane:i%2?-2.5:2.5});}
@@ -406,7 +418,7 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
   for(const car of cars){const at=car.root.position,a=car.root.rotation.y,front=nanpuFloor(world,at.x-Math.sin(a),at.z-Math.cos(a)),back=nanpuFloor(world,at.x+Math.sin(a),at.z+Math.cos(a));car.root.rotation.x=front!==null&&back!==null?Math.atan2(front-back,2):0;}
   const vehicles=[...traffic.agents,...getObstacles().filter(o=>!o.person)];
   promenadeFlow.tick(dt,vehicles);
-   for(const person of pedestrians){if(person.crowdManaged)continue;const close=Math.hypot(p.x-person.root.position.x,p.z-person.root.position.z)<1.1&&Math.abs(p.y-26)<2;if(person.route){const next=close?person.t:(person.t+dt*person.speed)%person.route.lengthMeters,at=routePose(person.route,next);if(pedestrianStepClear(person.root.position,{x:at.x,y:26,z:at.z},vehicles)){person.t=next;person.root.position.set(at.x,26,at.z);person.root.rotation.y=at.yaw;}for(const limb of person.limbs){limb.leg.rotation.x=Math.sin(clock*4+person.phase)*.34*limb.side;limb.arm.rotation.x=-limb.leg.rotation.x*.6;}}else{person.root.position.set(person.point.x,26,person.point.z);const baseYaw=Math.atan2(CITY.shanghai.x-person.point.x,CITY.shanghai.z-person.point.z)+Math.PI;const lArm=person.limbs.find(l=>l.side===-1)?.arm,rArm=person.limbs.find(l=>l.side===1)?.arm;if(person.kind==='photo'){posePhotographer(person,clock,dt,baseYaw);}else{const cycleTime=16,t=((clock*.75+person.phase)%cycleTime);let tTorsoX=0,headTurn=Math.sin(clock*.6+person.phase)*.16;if(t>=4.0&&t<=8.5){if(rArm)rArm.rotation.set(-1.4,.22,-.15);if(lArm)lArm.rotation.set(-.15,0,-.05);headTurn=.24;}else{tTorsoX=.08;if(lArm)lArm.rotation.set(-.76,0,-.12);if(rArm)rArm.rotation.set(-.76,0,.12);}if(person.torso)person.torso.rotation.x=tTorsoX;if(person.head)person.head.rotation.y=headTurn;person.root.rotation.y=baseYaw+headTurn*.3;}}person.root.visible=!pedestrianBlocked(person.root.position,vehicles)&&(Math.hypot(p.x-person.root.position.x,p.z-person.root.position.z)>1||Math.abs(p.y-26)>2);}
+   for(const person of pedestrians){if(person.crowdManaged)continue;if(person.point?.photoTarget&&(p.x-person.point.x)**2+(p.y-26)**2+(p.z-person.point.z)**2>62**2){person.root.visible=false;continue;}const close=Math.hypot(p.x-person.root.position.x,p.z-person.root.position.z)<1.1&&Math.abs(p.y-26)<2;if(person.route){const next=close?person.t:(person.t+dt*person.speed)%person.route.lengthMeters,at=routePose(person.route,next);if(pedestrianStepClear(person.root.position,{x:at.x,y:26,z:at.z},vehicles)){person.t=next;person.root.position.set(at.x,26,at.z);person.root.rotation.y=at.yaw;}for(const limb of person.limbs){limb.leg.rotation.x=Math.sin(clock*4+person.phase)*.34*limb.side;limb.arm.rotation.x=-limb.leg.rotation.x*.6;}}else{person.root.position.set(person.point.x,26,person.point.z);const target=person.point.photoTarget??CITY.shanghai,baseYaw=Math.atan2(target.x-person.point.x,target.z-person.point.z)+Math.PI;const lArm=person.limbs.find(l=>l.side===-1)?.arm,rArm=person.limbs.find(l=>l.side===1)?.arm;if(person.kind==='photo'){posePhotographer(person,clock,dt,baseYaw);}else{const cycleTime=16,t=((clock*.75+person.phase)%cycleTime);let tTorsoX=0,headTurn=Math.sin(clock*.6+person.phase)*.16;if(t>=4.0&&t<=8.5){if(rArm)rArm.rotation.set(-1.4,.22,-.15);if(lArm)lArm.rotation.set(-.15,0,-.05);headTurn=.24;}else{tTorsoX=.08;if(lArm)lArm.rotation.set(-.76,0,-.12);if(rArm)rArm.rotation.set(-.76,0,.12);}if(person.torso)person.torso.rotation.x=tTorsoX;if(person.head)person.head.rotation.y=headTurn;person.root.rotation.y=baseYaw+headTurn*.3;}}person.root.visible=!pedestrianBlocked(person.root.position,vehicles)&&(Math.hypot(p.x-person.root.position.x,p.z-person.root.position.z)>1||Math.abs(p.y-26)>2);}
   for(const boat of boats){if(boat.kind==='luxury-cruise'){continue;}tickWorkboat(boat,clock);}
  }
  addLandmarkFinish(scene,world,mat('#a8b7b8'));
@@ -417,7 +429,34 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
   root.traverse(o=>{if(!o.isMesh||o.userData.panel)return;const kind=nightSet.get(o),group=o.userData.lightGroup,band=o.userData.showBand,key=o.material.uuid+':'+kind+':'+(group??'')+':'+(band??'');let batch=batches.get(key);if(!batch){batch={material:band===undefined?o.material:o.material.clone(),kind,group,band,sources:[]};batches.set(key,batch);}batch.sources.push(o);});scene.remove(root);
  }
  windows.length=0;facadeLights.length=0;goldSurfaces.length=0;skylineLEDs.length=0;
- for(const b of batches.values()){const g=bundStaticGeometry(b.sources);const m=new THREE.Mesh(g,b.material);m.matrixAutoUpdate=false;m.userData.range=285;scene.add(m);for(const source of b.sources)if(source.userData.disposeAfterStaticBatch)source.geometry.dispose();if(b.band!==undefined){m.userData.showBand=b.band;m.userData.showColor=m.material.color.clone();m.userData.showOpacity=m.material.opacity;showColumns.push(m);}if(b.kind==='window'){m.userData.lightGroup=b.group;windows.push(m);}else if(b.kind==='facade')facadeLights.push(m);else if(b.kind==='wash')goldSurfaces.push(m);else if(b.kind==='skyline-led')skylineLEDs.push(m);}
+ function addStaticBatch(sources,material){
+  const mesh=new THREE.Mesh(bundStaticGeometry(sources),material);
+  mesh.matrixAutoUpdate=false;mesh.userData.range=285;scene.add(mesh);
+  return mesh;
+ }
+ const batchVariants=batchProof?[]:null;
+ for(const b of batches.values()){
+  // Keep small draws, translucent overlays and all lighting controls grouped as authored.
+  const canSplit=staticBatchCell&&b.kind===undefined&&b.band===undefined&&!b.material.transparent&&b.material.opacity===1&&
+   !b.sources.some(source=>source.userData.keepBatchOrder)&&
+   b.sources.reduce((count,source)=>count+source.geometry.attributes.position.count,0)>=32768;
+  const groups=canSplit?partitionBundStaticSources(b.sources,staticBatchCell):[b.sources];
+  if(groups.length>1){
+   const cells=groups.map(sources=>addStaticBatch(sources,b.material));
+   if(batchVariants){
+    const original=addStaticBatch(b.sources,b.material);original.visible=false;
+    batchVariants.push({original,cells});
+   }
+  }else{
+   const m=addStaticBatch(b.sources,b.material);
+   if(b.band!==undefined){m.userData.showBand=b.band;m.userData.showColor=m.material.color.clone();m.userData.showOpacity=m.material.opacity;showColumns.push(m);}
+   if(b.kind==='window'){m.userData.lightGroup=b.group;windows.push(m);}
+   else if(b.kind==='facade')facadeLights.push(m);
+   else if(b.kind==='wash')goldSurfaces.push(m);
+   else if(b.kind==='skyline-led')skylineLEDs.push(m);
+  }
+  for(const source of b.sources)if(source.userData.disposeAfterStaticBatch)source.geometry.dispose();
+ }
  for(const p of pedestrians){if(!p.route)for(let i=0;i<8&&fixtures.collides(p.point.x,26,p.point.z,.36);i++)p.point.x-=.25;const at=p.route?routePose(p.route,p.t):p.point;p.root.position.set(at.x,26,at.z);}
  const traffic=createCityTraffic({scene,world,getPos,routePose,cars,solids:fixtures,getObstacles:()=>[...getObstacles(),...pedestrians.map(p=>({root:p.root,person:true}))]});
  const promenadePeople=pedestrians.filter(p=>p.kind==='walk');
@@ -438,5 +477,5 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
  function getPrompt(p=getPos()){const cruisePrompt=cruises.getPrompt(p);if(cruisePrompt)return cruisePrompt;if(seatedBench)return 'V / WASD 起身';const b=getNearBench(p);if(b)return 'V 坐在长椅上欣赏外滩与江景';return '';}
  const cruises=createCruiseService({scene,ships:boats.filter(b=>b.kind==='luxury-cruise'),getPos,place,setView,notify,onEvent});
  tick(0,{});
- return {tick,cruises,cruisePorts:cruises.ports,cruisePeople:cruises.people,customsClock,cars,boats,pedestrians,windows,facadeLights,goldSurfaces,skylineLEDs,traffic,benches,getNearBench,isSeated,sit,standUp,leaveSeat,use,getPrompt,vehicleCollides:fixtures.vehicleCollides,staticCollides:fixtures.collides,fixtures:fixtures.boxes,collides:(x,y,z)=>fixtures.collides(x,y,z)||traffic.collides(x,y,z)||cars.some(c=>{if(y>=c.root.position.y+1.3||y+1.75<=c.root.position.y)return false;const dx=x-c.root.position.x,dz=z-c.root.position.z,a=c.root.rotation.y;return Math.abs(dx*Math.cos(a)-dz*Math.sin(a))<.9&&Math.abs(dx*Math.sin(a)+dz*Math.cos(a))<1.55;})};
+ return {tick,batchVariants,cruises,cruisePorts:cruises.ports,cruisePeople:cruises.people,customsClock,cars,boats,pedestrians,windows,facadeLights,goldSurfaces,skylineLEDs,traffic,benches,getNearBench,isSeated,sit,standUp,leaveSeat,use,getPrompt,vehicleCollides:fixtures.vehicleCollides,staticCollides:fixtures.collides,fixtures:fixtures.boxes,collides:(x,y,z)=>fixtures.collides(x,y,z)||traffic.collides(x,y,z)||cars.some(c=>{if(y>=c.root.position.y+1.3||y+1.75<=c.root.position.y)return false;const dx=x-c.root.position.x,dz=z-c.root.position.z,a=c.root.rotation.y;return Math.abs(dx*Math.cos(a)-dz*Math.sin(a))<.9&&Math.abs(dx*Math.sin(a)+dz*Math.cos(a))<1.55;})};
 }

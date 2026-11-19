@@ -27,5 +27,12 @@ try{
  const media=createCityMedia({scene:new THREE.Scene()});assert.equal(media.screens.length,2);assert(media.strips.length>60);const crownPositions=media.screens[0].mesh.geometry.attributes.position;let cx=0,cz=0;for(let i=0;i<crownPositions.count;i++){cx+=crownPositions.getX(i);cz+=crownPositions.getZ(i);}assert(Math.abs(cx/crownPositions.count-CITY.shanghai.x)<.001&&Math.abs(cz/crownPositions.count-CITY.shanghai.z)<.001,'Crown media must remain centered on the existing tower');
  const podium=ALL_BUILDINGS.find(b=>b.id==='jinmao-podium');assert(media.screens[1].mesh.position.x>podium.x+podium.rx+1,'Advertisement must sit outside the actual east facade');
  media.tick(0,{dayClock:36});assert(!media.screens[0].mesh.visible&&media.screens[1].mesh.visible);media.tick(9,{dayClock:140});assert(media.screens.every(s=>s.mesh.visible)&&media.strips.every(s=>s.visible));media.tick(0,{dayClock:200});assert(media.screens.every(s=>!s.mesh.visible)&&media.strips.every(s=>!s.visible));assert.equal(MEDIA_MESSAGES.length,3);assert(mediaSchedule(165).crown,'The usual 22:00 night preset must still display crown media');
+ const hiddenVersions=media.screens.map(s=>s.texture.version),hiddenColor=media.strips[0].material.color.clone();
+ media.tick(9,{dayClock:200});
+ assert.deepEqual(media.screens.map(s=>s.texture.version),hiddenVersions,'Hidden boards do no canvas upload');
+ assert(media.strips[0].material.color.equals(hiddenColor),'The dark crown stops recalculating its LED animation');
+ media.tick(0,{dayClock:140});
+ assert(media.screens.every((s,i)=>s.texture.version===hiddenVersions[i]+1),'Both boards show the current animation frame on re-entry');
+ assert(!media.strips[0].material.color.equals(hiddenColor));
 }finally{globalThis.document=originalDocument;}
 console.log('PASS: body clearance for buses/riders, pedestrian-mall avoidance, bus dwell, red/amber stopping and green release, queue gaps, safe officer positions, countdowns, curved crown/podium media and late-night switch-off.');

@@ -9,8 +9,18 @@ import {routePose} from '../game/bund.js';
 import {beamCue,createLujiazuiShow} from '../game/lujiazui-show.js';
 import {roadContains} from '../game/city-layout.js';
 const world=new VoxelWorld(),scene=new THREE.Scene();
-for(const p of TRAVEL_POINTS){const q=safeLanding(world,p);assert(q&&overlaps(world,q.x,q.y-.1,q.z)&&!overlaps(world,q.x,q.y,q.z),p.name+' needs a safe landing');}
-for(const id of ['tower','village','nanjing','waibaidu']){const p=TRAVEL_POINTS.find(p=>p.id===id),q=mapPosition(p);assert.equal(mapHit(q.x,q.y).id,id);}
+for(const p of TRAVEL_POINTS){
+ const q=safeLanding(world,p),pin=mapPosition(p);
+ assert(q&&overlaps(world,q.x,q.y-.1,q.z)&&!overlaps(world,q.x,q.y,q.z),p.name+' needs a safe landing');
+ assert.equal(mapHit(pin.x,pin.y).id,p.id,'Each marked location can be selected separately');
+}
+const point=id=>TRAVEL_POINTS.find(p=>p.id===id),bund=point('bund');
+assert.equal(bund.z,point('nanjing').z);
+assert.equal(bund.viewTarget.z,bund.z);
+assert(!roadContains(bund.x,bund.z));
+const lujiazui=point('metro-lujiazui');
+assert(!roadContains(lujiazui.x,lujiazui.z));
+assert(point('peace-hotel')&&!point('peace-suite'));
 assert.equal(mapHit(0,0),undefined);assert.equal(safeLanding(world,{x:100,y:80,z:200},()=>true),null);
 for(const p of [{x:134.5,y:44,z:42.5},{x:133.5,y:70,z:42.5}]){assert(!overlaps(world,p.x,p.y-.1,p.z));assert(safeLanding(world,p),'Old outer Pearl balcony positions must have a nearby supported replacement');}
 let pos={...LANDMARKS.bund},canRide=true;const activity={heli:new THREE.Group()};activity.heli.position.set(MAGNOLIA.x-1.5,83,MAGNOLIA.z-1);
@@ -20,7 +30,22 @@ try{
  const commute=createCommute({scene,world,civil:{traffic},activity,getPos:()=>pos,blocked:(x,y,z)=>overlaps(world,x,y,z)||traffic.collides(x,y,z),vehicleBlocked:(x,y,z)=>overlaps(world,x,y,z,0)||traffic.collides(x,y,z),place:p=>Object.assign(pos,p),setView(){},turnView(){},notify(){},allowed:()=>canRide});
  assert(commute.vehicles.filter(v=>v.kind==='bicycle').length>=3);assert(commute.vehicles.filter(v=>v.kind==='car').length>=3);
  for(const v of commute.vehicles)assert(commute.bodyClear(v,v.root.position.x,v.root.position.y,v.root.position.z),v.kind+' parking body overlaps a wall');
- for(const v of commute.vehicles.filter(v=>v.kind!=='helicopter'))for(const dx of [-v.halfWidth,v.halfWidth])for(const dz of [-v.halfLength,v.halfLength])assert(!roadContains(v.root.position.x+dx,v.root.position.z+dz),'Initial parked vehicle must leave both traffic lanes clear');
+ for(const v of commute.vehicles.filter(v=>v.kind!=='helicopter')){
+  const c=Math.cos(v.yaw),s=Math.sin(v.yaw),p=v.root.position;
+  for(const dx of [-v.halfWidth,v.halfWidth])for(const dz of [-v.halfLength,v.halfLength])
+   assert(!roadContains(p.x+dx*c+dz*s,p.z-dx*s+dz*c),'Initial parked vehicle must leave both traffic lanes clear');
+ }
+ const shared=commute.vehicles.filter(v=>v.kind==='bicycle'&&v.root.position.x<0);
+ assert.equal(shared.length,6);
+ for(const v of shared){
+  const parked=v.root.position.clone(),yaw=v.yaw;
+  pos={x:parked.x+Math.cos(yaw)*1.1,y:26,z:parked.z-Math.sin(yaw)*1.1};
+  assert(commute.use()&&commute.ride?.vehicle===v,'The nearby shared bike is rideable with V');
+  for(let i=0;i<35;i++)commute.tick(.025,new Set(['KeyW']));
+  assert(v.root.position.distanceTo(parked)>.6,'Bike can leave its parking spot');
+  assert(commute.end());
+  v.root.position.copy(parked);v.yaw=v.root.rotation.y=yaw;
+ }
  const bike=commute.vehicles.find(v=>v.kind==='bicycle');pos={x:bike.root.position.x+1.1,y:26,z:bike.root.position.z};assert(commute.use());assert(commute.isRiding());const start=bike.root.position.clone(),pedalStart=bike.pedaling.phase;for(let i=0;i<80;i++)commute.tick(.025,new Set(['KeyW']));assert(bike.root.position.distanceTo(start)>4,'Player must actually ride the bicycle');assert.notEqual(bike.pedaling.phase,pedalStart,'Actual player riding advances its leg rig');assert(traffic.riders.filter(r=>r.kind==='bicycle').every(r=>r.pedaling));assert(traffic.riders.filter(r=>r.kind==='delivery').every(r=>!r.pedaling),'Electric scooters keep the seated pose');assert(commute.cameraPose(0,-.2));assert(commute.safeSavePoint());assert(commute.end());assert(!commute.collides(pos.x,pos.y,pos.z),'Exit must be outside the vehicle body');
  canRide=false;assert.equal(commute.mount(bike),false);canRide=true;
  const bus=traffic.buses[0];pos={x:bus.root.position.x+3.2,y:26,z:bus.root.position.z};assert(commute.use());assert.equal(commute.ride.kind,'bus');const busStart=bus.t;for(let i=0;i<400;i++){traffic.tick(.025);commute.tick(.025);}assert.notEqual(bus.t,busStart,'Bus with a passenger must leave its stop');assert(Math.hypot(pos.x-bus.root.position.x,pos.z-bus.root.position.z)<.01);assert(commute.end());

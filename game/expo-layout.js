@@ -1,5 +1,6 @@
 import {riverEastEdge} from './shanghai-map.js';
 import {CENTURY_PARK} from './century-park.js';
+import {expoRoadAt} from './city-layout.js';
 // Game coordinates, east +x / south +z.
 const shore = [[173,216],[234,249],[259,267],[284,289],[308,293],[338,291],[357,299]];
 function interpolate(points,z) {
@@ -45,14 +46,16 @@ export function expoChunk(cx,cz,size) {
 }
 
 export function addExpoLandmarkChunks(desired,point,size) {
- // Existing radius already covers close terrain; prepare complete silhouettes
- // a little farther out, only when approaching the Expo waterfront.
- if(point.z<245||point.x<245)return;
- for(const landmark of [EXPO.arena,EXPO.palace]){
-  if(Math.hypot(point.x-landmark.x,point.z-landmark.z)>120)continue;
-  for(let x=Math.floor((landmark.x-landmark.rx)/size);x<=Math.floor((landmark.x+landmark.rx)/size);x++){
-   for(let z=Math.floor((landmark.z-landmark.rz)/size);z<=Math.floor((landmark.z+landmark.rz)/size);z++)desired.add(x+','+z);
+ // An observer can approach the waterfront from the bridge or either bank.
+ // Complete the footprint wherever part of the venue is already requested.
+ for(const [venue,front,back] of [[EXPO.arena,15,17],[EXPO.palace,22,20]]){
+  const minX=venue.x-venue.rx,maxX=venue.x+venue.rx,minZ=venue.z-front,maxZ=venue.z+back;
+  const dx=Math.max(minX-point.x,point.x-maxX,0),dz=Math.max(minZ-point.z,point.z-maxZ,0);
+  const limit=point.y>=38?164:145,keys=[];
+  for(let x=Math.floor(minX/size);x<=Math.floor(maxX/size);x++){
+   for(let z=Math.floor(minZ/size);z<=Math.floor(maxZ/size);z++)keys.push(x+','+z);
   }
+  if(dx*dx+dz*dz<=limit*limit||keys.some(key=>desired.has(key)))for(const key of keys)desired.add(key);
  }
 }
 
@@ -232,7 +235,7 @@ const southBlocks=[
 ];
 const eastBlocks=[
  [331,-114,6,4,11],[354,-106,7,5,14],[369,-89,5,4,17],[394,-63,4,5,13],
- [337,-39,6,4,14],[352,-43,5,5,19],[370,-22,5,4,11],[391,-21,5,5,16],
+ [337,-39,6,4,14],[352,-43,5,5,19],[370,-22,5,4,11],[395,-21,3,5,16],
  [331,12,5,5,15],[350,16,7,5,14],[373,20,6,4,17],[391,23,5,5,12],
  [340,34,6,3,10],[369,34,5,4,11],[391,56,4,5,15],[392,87,4,5,12],
  [391,113,4,5,17],[335,143,6,5,16],[354,142,7,4,12],[377,143,6,4,15],
@@ -240,11 +243,13 @@ const eastBlocks=[
  [389,182,5,5,14],[329,192,5,4,12],[354,198,5,4,14],[373,198,6,5,12]
 ];
 
-function buildQuarterBlock(w,x,z,rx,rz,height,style){
+function buildQuarterBlock(w,roadContains,x,z,rx,rz,height,style){
  const top=25+height,brick=style===1,wall=brick?8:9;
  // Respect roads and earlier landmarks when filling parcels near city edges.
  for(let px=x-rx-1;px<=x+rx+1;px++)for(let pz=z-rz-1;pz<=z+rz+1;pz++){
-  if(!w.get(px,25,pz)||w.get(px,26,pz)||w.get(px,28,pz))return;
+  // The regional roads are already paved at their exact widths. Use that
+  // footprint below so the wider navigation margin cannot erase nearby plots.
+  if(roadContains(px,pz)&&!expoRoadAt(px,pz,2)||!w.get(px,25,pz)||w.get(px,26,pz)||w.get(px,28,pz))return;
   if(Math.abs(px-x)<=rx&&Math.abs(pz-z)<=rz&&w.get(px,25,pz)===3)return;
  }
  w.fill(x-rx,25,z-rz,x+rx,25,z+rz,9);
@@ -274,17 +279,14 @@ function buildQuarterBlock(w,x,z,rx,rz,height,style){
  }
 }
 
-function buildPudongQuarters(w) {
+function buildPudongQuarters(w,roadContains) {
  const park=CENTURY_PARK.bounds;
- for(const x of [313,359]) w.fill(x-2,25,215,x+2,25,277,3);
- w.fill(282,25,212,315,25,216,3);
- for(const z of [226,249,271])w.fill(309,25,z-2,389,25,z+2,3);
  // Frame the park with the adjacent street grid.
  w.fill(park.minX-3,25,park.minZ-3,park.maxX+3,25,park.minZ-2,3);
  w.fill(park.minX-3,25,park.maxZ+2,park.maxX+3,25,park.maxZ+3,3);
  w.fill(park.minX-3,25,park.minZ-2,park.minX-2,25,park.maxZ+2,3);
  w.fill(park.maxX+2,25,park.minZ-2,park.maxX+3,25,park.maxZ+2,3);
- for(const [i,block] of [...southBlocks,...eastBlocks].entries())buildQuarterBlock(w,...block,i%3);
+ for(const [i,block] of [...southBlocks,...eastBlocks].entries())buildQuarterBlock(w,roadContains,...block,i%3);
  // Industrial waterfront silhouette inspired by the converted coal bunkers.
  const x=276,z=239;
  w.fill(x-5,25,z-6,x+5,25,z+6,9);
@@ -297,7 +299,7 @@ function buildPudongQuarters(w) {
  w.fill(x+3,36,z-5,x+3,39,z-4,8);
 }
 
-export function buildExpo(w) {
+export function buildExpo(w,roadContains) {
  buildPromenade(w);
  // The signposted plaza connects the arena, promenade and museum entrances.
  w.fill(298,25,311,325,25,318,9);
@@ -308,7 +310,7 @@ export function buildExpo(w) {
  buildArena(w);
  buildAxis(w);
  buildPlazaEdge(w);
- buildPudongQuarters(w);
+ buildPudongQuarters(w,roadContains);
  // Keep the running lane legible where the arena plaza meets the waterfront.
  for(let z=311;z<=315;z++){
   const x=expoBank(z)+5;

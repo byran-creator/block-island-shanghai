@@ -7,6 +7,7 @@ export function crowdProfile(index){
 const bounds={x1:-179,x2:-38,z1:64.4,z2:68.45};
 // Shopping bags extend about .5m from the centre; include neighbouring arms.
 export const CROWD_SEPARATION=.9;
+const SEPARATION_SQUARED=CROWD_SEPARATION**2;
 // Counter customers also move physically: their shopping animation must not
 // overwrite a walker that has already yielded or passed in front of the shop.
 export function moveShopper(p,target,dt,{clear,people,vehicles=[],speed=.45}){
@@ -40,20 +41,25 @@ export function createStreetCrowd(people,{clear=()=>true,others=[],area=bounds,p
   const row=locations.get(p.root);if(!row)return;const at=p.root.position,x=Math.floor(at.x/cellSize),z=Math.floor(at.z/cellSize);if(x===row.x&&z===row.z)return;cells.get(row.key).delete(row);row.x=x;row.z=z;row.key=cellKey(x,z);let cell=cells.get(row.key);if(!cell){cell=new Set();cells.set(row.key,cell);}cell.add(row);
  }
  function blocks(o,p,at,q){
-  if(o.root===p.root||!o.stationary&&o.ready===false||o.root.visible===false||Math.abs(o.root.position.y-q.y)>2)return false;
-  const b=o.root.position,d=(b.x-q.x)**2+(b.z-q.z)**2,old=(b.x-at.x)**2+(b.z-at.z)**2;
-  return !(d>=CROWD_SEPARATION**2||(old<CROWD_SEPARATION**2&&d>old+1e-8));
+  const root=o.root,b=root.position;
+  if(root===p.root||!o.stationary&&o.ready===false||root.visible===false||Math.abs(b.y-q.y)>2)return false;
+  const d=(b.x-q.x)**2+(b.z-q.z)**2;
+  if(d>=SEPARATION_SQUARED)return false;
+  const old=(b.x-at.x)**2+(b.z-at.z)**2;
+  return !(old<SEPARATION_SQUARED&&d>old+1e-8);
  }
  const othersClear=(p,q)=>{
   const at=p.root.position;
-  if(!indexed||!Number.isFinite(q.x)||!Number.isFinite(q.z))return neighbours.every(o=>{
-   if(o.root===p.root||!o.stationary&&o.ready===false||o.root.visible===false||Math.abs(o.root.position.y-q.y)>2)return true;
-   const b=o.root.position,d=(b.x-q.x)**2+(b.z-q.z)**2,old=(b.x-at.x)**2+(b.z-at.z)**2;
-   return d>=CROWD_SEPARATION**2||(old<CROWD_SEPARATION**2&&d>old+1e-8);
-  });
+  if(!indexed||!Number.isFinite(q.x)||!Number.isFinite(q.z))return neighbours.every(o=>!blocks(o,p,at,q));
   // Only neighbours within the unchanged separation radius can reject a step.
   // Every accepted move updates the grid before the next walker is considered.
-  for(let x=Math.floor((q.x-queryRadius)/cellSize);x<=Math.floor((q.x+queryRadius)/cellSize);x++)for(let z=Math.floor((q.z-queryRadius)/cellSize);z<=Math.floor((q.z+queryRadius)/cellSize);z++)for(const row of cells.get(cellKey(x,z))??[]){if(blocks(row.person,p,at,q)||row.aliases?.some(o=>blocks(o,p,at,q)))return false;}
+  for(let x=Math.floor((q.x-queryRadius)/cellSize);x<=Math.floor((q.x+queryRadius)/cellSize);x++){
+   for(let z=Math.floor((q.z-queryRadius)/cellSize);z<=Math.floor((q.z+queryRadius)/cellSize);z++){
+    const cell=cells.get(cellKey(x,z));
+    if(!cell)continue;
+    for(const row of cell)if(blocks(row.person,p,at,q)||row.aliases?.some(o=>blocks(o,p,at,q)))return false;
+   }
+  }
   return true;
  };
  const inside=q=>q.x>=area.x1&&q.x<=area.x2&&q.z>=area.z1&&q.z<=area.z2;

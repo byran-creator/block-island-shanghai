@@ -6,7 +6,7 @@ import {createCommute} from '../game/commute.js';
 import {vehicleContact} from '../game/vehicle-dynamics.js';
 import {createCityActivity} from '../game/city-activity.js';
 import {createBuildingResidents} from '../game/building-residents.js';
-import {pedestrianBlocked,pedestrianStepClear} from '../game/pedestrian-traffic.js';
+import {createPedestrianVehicleIndex,pedestrianBlocked,pedestrianStepClear} from '../game/pedestrian-traffic.js';
 
 const bus={root:new THREE.Group(),halfWidth:.93,halfLength:2.45,height:2.1};bus.root.position.set(0,26,0);
 assert(pedestrianBlocked({x:1,y:26,z:0},[bus]));
@@ -14,6 +14,35 @@ assert(!pedestrianBlocked({x:1.4,y:26,z:0},[bus]));
 assert(!pedestrianStepClear({x:-3,y:26,z:0},{x:3,y:26,z:0},[bus]),'Swept pedestrian path must not pass through a bus even when both endpoints are clear');
 bus.root.rotation.y=Math.PI/4;assert(pedestrianBlocked({x:1,y:26,z:1},[bus]));
 assert(!pedestrianBlocked({x:0,y:6,z:0},[bus]),'Underground passengers must not collide with street buses');
+const index=createPedestrianVehicleIndex();
+const oversized={...bus,halfLength:36};
+let seed=4137;
+const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+const fleet=Array.from({length:64},(_,i)=>({
+ root:{position:{x:0,y:26,z:0},rotation:{y:0},visible:true},
+ halfWidth:.6+i%4*.18,halfLength:1.2+i%8*.36,height:2
+}));
+let indexedContacts=0;
+for(let frame=0;frame<60;frame++){
+ for(const [i,v] of fleet.entries()){
+  v.root.position={x:(random()-.5)*240,y:i%13===0?32:26,z:(random()-.5)*180};
+  v.root.rotation.y=random()*Math.PI*2;
+  v.root.visible=(i+frame)%17!==0;
+ }
+ const vehicles=frame%2?fleet:[...fleet,oversized];
+ index.refresh(vehicles);
+ for(let i=0;i<160;i++){
+  const {x,y,z}=fleet[i%fleet.length].root.position;
+  const point={x:x+(random()-.5)*10,y:y+(i%4===0?4:0),z:z+(random()-.5)*10};
+  const expected=pedestrianBlocked(point,vehicles);
+  assert.equal(pedestrianBlocked(point,index),expected,'Every indexed probe agrees with the original scan after flags, turns and movement');
+  indexedContacts+=+expected;
+  const from={x:point.x+(random()-.5)*8,y:point.y,z:point.z+(random()-.5)*8};
+  assert.equal(pedestrianStepClear(from,point,index),pedestrianStepClear(from,point,vehicles));
+ }
+}
+assert(indexedContacts>200);
+index.refresh([]);assert(pedestrianStepClear({x:-3,y:26,z:0},{x:3,y:26,z:0},index),'Removal takes effect on the next frame');
 
 const previous=globalThis.document,context={fillRect(){},clearRect(){},save(){},restore(){},translate(){},scale(){},rotate(){},fill(){},closePath(){},strokeRect(){},fillText(){},strokeText(){},beginPath(){},arc(){},stroke(){},moveTo(){},lineTo(){}};
 const element=()=>({children:[],appendChild(e){this.children.push(e);},replaceChildren(){},addEventListener(){},getContext:()=>context});

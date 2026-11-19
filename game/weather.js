@@ -3,6 +3,11 @@ import {createSkyGradient} from './sky-gradient.js';
 export const WEATHER_CYCLE_SECONDS=1200;
 export const DAY_CYCLE_SECONDS=1200;
 export const WEATHER_TYPES={clear:{name:'晴天',humidity:48,rain:0,fog:0},cloudy:{name:'多云',humidity:73,rain:0,fog:.2},rain:{name:'雨天',humidity:89,rain:1,fog:.48},fog:{name:'江雾',humidity:86,rain:0,fog:1}};
+export function setOutdoorFogRange(fog,{fog:amount,rain}){
+ fog.near=48*(1-amount)+26*amount;
+ fog.far=440*(1-amount)+185*amount;
+ fog.far-=rain*12;
+}
 export class WeatherState{
  constructor(){this.mode='auto';this.type='clear';this.elapsed=0;this.cycleSeconds=WEATHER_CYCLE_SECONDS;this.rain=0;this.fog=0;this.cloud=0;this.humidity=48;}
  setMode(mode){if(!['auto','clear','cloudy','rain','fog'].includes(mode))return false;this.mode=mode;if(mode!=='auto')this.type=mode;return true;}
@@ -178,7 +183,7 @@ export function createWeather({scene,camera,world,sunBlock,clouds,cloudMat,belly
    const sunsetMist=new THREE.Color(isFierySunset?'#f76a4a':'#f28260');
    const mist=new THREE.Color(night?'#3b4a59':'#b5c5cc').lerp(sunsetMist,duskFactor*0.85);
    scene.background.copy(skyGradient.horizon).lerp(mist,info.fog*.32+info.rain*.13);
-   scene.fog.color.copy(scene.background);scene.fog.near=48*(1-info.fog)+26*info.fog;scene.fog.far=440*(1-info.fog)+185*info.fog;scene.fog.far-=info.rain*12;
+   scene.fog.color.copy(scene.background);setOutdoorFogRange(scene.fog,info);
   }
   terrainMaterial.color.setScalar(1-info.rain*.16);
   const dayWater=new THREE.Color('#173e5a').lerp(new THREE.Color('#3d9bab'),THREE.MathUtils.smoothstep(Math.sin(phase),-.12,.45));

@@ -5,16 +5,24 @@ import {roadContains} from './city-layout.js';
 import {buildPeaceDining} from './peace-restaurant.js';
 import {buildLine10} from './metro-line10-layout.js';
 import {buildYuyuan,YUYUAN,yuyuanReserved} from './yuyuan-layout.js';
-import {buildMetro,metroProtected,METRO_STATIONS} from './metro-layout.js';
+import {buildMetro,buildMetroEast,metroProtected,METRO_STATIONS} from './metro-layout.js';
+import {buildMetroWest} from './metro-west-layout.js';
 import {buildPrivateSuites,suiteProtected} from './private-suite-layout.js';
 import {buildWaibaidu,waibaiduProtected,WAIBAIDU} from './waibaidu-layout.js';
 import {EXPO,EXPO_SHORE,PUDONG_LAND_START,buildExpo,expoProtected,onExpoPromenade} from './expo-layout.js';
 import {CENTURY_PARK,buildCenturyPark,centuryParkGround} from './century-park.js';
 import {XINTIANDI,buildXintiandi} from './xintiandi-layout.js';
 import {WUKANG,PUXI_RESIDENCES,buildWukang,wukangReserved} from './wukang-layout.js';
+import {FUXING_PARK,buildPuxiSouth} from './puxi-south-layout.js';
+import {JINGAN,buildJingan,buildJinganBanks,jinganProtected} from './jingan-layout.js';
+import {NANJING_WEST,buildNanjingWest} from './nanjing-west-layout.js';
+import {buildBeijingEast} from './beijing-east-layout.js';
+import {buildJiujiangHankou} from './jiujiang-hankou-layout.js';
+import {SIHANG,buildSihang,sihangProtected} from './sihang-layout.js';
+import {buildSurvivalPaddock} from './survival-paddock.js';
 import {SOUTH_ISLANDS} from './south-islands.js';
 import {ROADS} from './city-layout.js';
-import {riverTerrain,northShoreHeight,buildRiverfront,buildBridges,cityProtected,CITY,BRIDGES,PERSONAL,PEARL,MAGNOLIA,MAP_BOUNDS,PUXI_MAINLAND_WEST} from './shanghai-map.js';
+import {riverTerrain,northShoreHeight,buildRiverfront,buildBridges,cityProtected,CITY,BRIDGES,PERSONAL,PEARL,MAGNOLIA,MAP_BOUNDS} from './shanghai-map.js';
 export {CITY,BRIDGES} from './shanghai-map.js';
 export const WORLD_MIN=MAP_BOUNDS.min,WORLD_MAX=MAP_BOUNDS.max,WORLD_MIN_Z=MAP_BOUNDS.minZ,SIZE=WORLD_MAX-WORLD_MIN,DEPTH=WORLD_MAX-WORLD_MIN_Z, HEIGHT=144, CHUNK=16, WORLD_SHIFT=16, WATER_LEVEL=22.25;
 export const BLOCKS=[null,{name:'草方块',color:'#77ad42'},{name:'泥土',color:'#956a45'},{name:'石头',color:'#939e9c'},{name:'木头',color:'#88603d'},{name:'树叶',color:'#498548'},{name:'沙子',color:'#e5d59b'},{name:'木板',color:'#c29b61'},{name:'砖块',color:'#b76950'},{name:'明珠银白',color:'#deded5'},{name:'霓虹玫红',color:'#db6594'},{name:'蓝色玻璃',color:'#61c9df'},{name:'荧光晶砖',color:'#c4f77c'}];
@@ -34,6 +42,10 @@ LANDMARKS.centuryPark=CENTURY_PARK.arrival;
 LANDMARKS.xintiandi=XINTIANDI.arrival;
 LANDMARKS.wukang=WUKANG.arrival;
 LANDMARKS.puxiResidences=PUXI_RESIDENCES.arrival;
+LANDMARKS.fuxingPark=FUXING_PARK.arrival;
+LANDMARKS.jingan=JINGAN.arrival;
+LANDMARKS.exhibition=NANJING_WEST.arrival;
+LANDMARKS.sihang=SIHANG.arrival;
 export function towerProfile(y,a){const t=Math.max(0,Math.min(1,(y-26)/110)),radius=9*(1-.43*t),rotation=t*Math.PI*2/3;return radius*(.87+.13*Math.cos((a-rotation)*3));}
 export const CRYSTALS=[{id:'village',name:'出发之光',x:78.5,y:27.5,z:327.5},{id:'gallery',name:'涂鸦之光',x:93,y:27.5,z:329,requires:'paint'},{id:'forest',name:'森林之光',x:63.5,y:30.5,z:339.5},{id:'deck',name:'云端之光',...PEARL_DECK.crystal},{id:'race',name:'跃动之光',x:COURSE.at(-1).x,y:COURSE.at(-1).y+1.5,z:COURSE.at(-1).z}];
 const ISLAND_TERRAIN=[[65,230,27,28,0],...Object.values(SOUTH_ISLANDS).map(p=>[p.x,p.z,p.radius,p.peak,p.noiseOffset])];
@@ -44,7 +56,7 @@ export class VoxelWorld {
  get(x,y,z){return this.valid(x,y,z)?this.data[this.index(x,y,z)]:0}
  set(x,y,z,id){if(!this.valid(x,y,z))return false;this.data[this.index(x,y,z)]=id;return true}
  ground(x,z){for(let y=HEIGHT-1;y>=0;y--)if(this.get(x,y,z))return y+1;return 0}
- protected(x,y,z){return y===0||expoProtected(x,y,z)||y>=25&&(yuyuanReserved(x,z)||wukangReserved(x,z))||waibaiduProtected(x,y,z)||suiteProtected(x,y,z)||metroProtected(x,y,z)||bundProtected(x,y,z)||cityProtected(x,y,z)||(x>=113&&x<=139&&z>=29&&z<=56&&y>=25)||(x>=86&&x<=98&&z>=323&&z<=328&&y>=25)||COURSES.some(c=>x>=c.bounds.x1&&x<=c.bounds.x2&&z>=c.bounds.z1&&z<=c.bounds.z2&&y>=c.fallY-2)||(x>=61&&x<=66&&z>=337&&z<=342&&y>=25)||(x>=94&&x<=97&&z>=338&&z<=341&&y>=25)||(x>=257&&x<=263&&z>=214&&z<=230&&y>=21)||(x>=262&&x<=278&&z>=292&&z<=308&&y>=6);}
+ protected(x,y,z){return y===0||sihangProtected(x,y,z)||expoProtected(x,y,z)||jinganProtected(x,y,z)||y>=25&&(yuyuanReserved(x,z)||wukangReserved(x,z))||waibaiduProtected(x,y,z)||suiteProtected(x,y,z)||metroProtected(x,y,z)||bundProtected(x,y,z)||cityProtected(x,y,z)||(x>=113&&x<=139&&z>=29&&z<=56&&y>=25)||(x>=86&&x<=98&&z>=323&&z<=328&&y>=25)||COURSES.some(c=>x>=c.bounds.x1&&x<=c.bounds.x2&&z>=c.bounds.z1&&z<=c.bounds.z2&&y>=c.fallY-2)||(x>=61&&x<=66&&z>=337&&z<=342&&y>=25)||(x>=94&&x<=97&&z>=338&&z<=341&&y>=25)||(x>=257&&x<=263&&z>=214&&z<=230&&y>=21)||(x>=262&&x<=278&&z>=292&&z<=308&&y>=6);}
  surfaceAt(x,z){return this.valid(Math.floor(x),0,Math.floor(z))?this.surface[(Math.floor(z)-WORLD_MIN_Z)*SIZE+Math.floor(x)-WORLD_MIN]||1:1;}
  fill(x1,y1,z1,x2,y2,z2,id){for(let x=x1;x<=x2;x++)for(let y=y1;y<=y2;y++)for(let z=z1;z<=z2;z++)this.set(x,y,z,id)}
  disc(cx,y,cz,r,id){for(let x=Math.ceil(cx-r);x<=cx+r;x++)for(let z=Math.ceil(cz-r);z<=cz+r;z++)if(Math.hypot(x-cx,z-cz)<=r)this.set(x,y,z,id)}
@@ -121,7 +133,12 @@ export class VoxelWorld {
   for(let i=0;i<55;i++){const x=115+i*13%60,z=103+i*19%55,y=sea.surfaceAt(x,z);if(y<WATER_LEVEL-7)for(let h=0;h<2+i%4;h++)sea.set(x,y+h,z,5);}
   // A clear arrival pocket inside the coral garden keeps equipment teleport safe.
   this.fill(283,8,286,285,8,288,6);this.fill(283,9,286,285,12,288,0);
-  buildRiverfront(this);buildBund(this);buildExpo(this);buildCenturyPark(this);buildXintiandi(this);buildWukang(this);buildBridges(this,(x,z)=>roadContains(x,z)||onExpoPromenade(x,z));buildWaibaidu(this,ROADS,PUXI_MAINLAND_WEST);buildPeaceDining(this);buildYuyuan(this);buildMetro(this);buildLine10(this,buildMetro,METRO_STATIONS);buildPrivateSuites(this);buildTowerInteriors(this,towerProfile);
+  buildRiverfront(this);buildBund(this);buildExpo(this,roadContains);buildCenturyPark(this);buildXintiandi(this);buildWukang(this);buildPuxiSouth(this);buildJingan(this,roadContains);buildNanjingWest(this);buildBridges(this,(x,z)=>roadContains(x,z)||onExpoPromenade(x,z));buildWaibaidu(this,ROADS,WORLD_MIN);buildJinganBanks(this,roadContains);buildPeaceDining(this);buildYuyuan(this);buildMetro(this);buildLine10(this,buildMetro,METRO_STATIONS);buildPrivateSuites(this);buildTowerInteriors(this,towerProfile);
+  buildBeijingEast(this,roadContains);
+  buildJiujiangHankou(this,roadContains);
+  buildMetroWest(this,buildMetro);buildMetroEast(this);
+  buildSihang(this);
+  buildSurvivalPaddock(this);
 
  }
 }

@@ -19,13 +19,15 @@ try{
  assert.equal(bundle.snapshot.manifest.revision,WORLD_CACHE_REVISION);assert.equal(bundle.buildId,bundle.snapshot.manifest.packedSha256);assert.equal(bundle.snapshot.manifest.voxelSha256,voxelHash);assert.equal(bundle.snapshot.manifest.surfaceSha256,surfaceHash);
  await writeFile(file,bundle.code);await writeFile(assetPath,bundle.snapshot.code);
  async function run(mode,{snapshot=true,generator=generateWorld,expectWorker=true}={}){
-  let record,terminated=0,workerCreated=0,workerSnapshot,workerError;
+  let record,terminated=0,workerCreated=0,workerSnapshot,workerError,workerExit;
   const world=await generator(()=>{
    workerCreated++;
    const worker=new NodeWorker(`const {parentPort,workerData}=require('node:worker_threads');const {readFile}=require('node:fs/promises');let fetches=0;globalThis.self={postMessage:(value,transfer)=>parentPort.postMessage({...value,qaFetches:fetches},transfer)};if(workerData.mode==='no-decompression')globalThis.DecompressionStream=undefined;globalThis.fetch=async url=>{fetches++;if(String(url)!==workerData.assetUrl)throw Error('Unexpected asset request');return workerData.mode==='missing'?new Response('',{status:404}):new Response(await readFile(workerData.assetPath));};import(workerData.moduleUrl).then(()=>parentPort.on('message',data=>self.onmessage({data}))).catch(error=>{throw error;});`,{eval:true,workerData:{mode,assetUrl:pathToFileURL(assetPath).href,assetPath,moduleUrl:pathToFileURL(file).href}});
-   const timer=setTimeout(()=>{workerError=Error('Bounded worker test timed out');adapter.onerror?.(workerError);worker.terminate();},10000),adapter={postMessage(message){workerSnapshot=message.snapshot;worker.postMessage(message);},terminate(){clearTimeout(timer);terminated++;worker.terminate();}};
+   const timer=setTimeout(()=>{workerError=Error('Bounded worker test timed out');adapter.onerror?.(workerError);},10000),adapter={postMessage(message){workerSnapshot=message.snapshot;worker.postMessage(message);},terminate(){clearTimeout(timer);terminated++;workerExit=worker.terminate();}};
    worker.on('message',data=>{record=data;adapter.onmessage?.({data});});worker.on('error',error=>{workerError=error;adapter.onerror?.(error);});return adapter;
   },{snapshot});
+  // A test branch owns its worker until it has released the map and exited.
+  await workerExit;
   assert.equal(terminated,expectWorker?1:0);assert.equal(workerCreated,expectWorker?1:0);assert.equal(world.generationWorker,expectWorker,[mode,snapshot?'snapshot enabled':'snapshot disabled',workerError?.message??record?.error].filter(Boolean).join(' · '));assert.equal(hash(world.data),voxelHash);assert.equal(hash(new Uint8Array(world.surface.buffer)),surfaceHash);assert(validBaselineRuns(world.baseline,world.data.length));messages.push({mode,source:world.generationSource,fetches:record?.qaFetches??0,workerCreated});return {world,record,workerSnapshot};
  }
  const ready=await run('asset');assert.equal(ready.world.generationSource,'snapshot');assert.equal(ready.record.qaFetches,1);

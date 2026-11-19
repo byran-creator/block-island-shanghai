@@ -1,4 +1,6 @@
 import {WUKANG_HUAIHAI} from './wukang-layout.js';
+import {PUXI_SOUTH_ROADS} from './puxi-south-layout.js';
+import {JINGAN_ROADS} from './jingan-layout.js';
 
 // Street lengths are compressed to the game map. Each street is defined once
 // for paving, map lines, plot clearance, and lane paint.
@@ -15,8 +17,10 @@ export function westStreets(westSpine,routeSamples){
   ['west-hankou-east','汉口路东侧接线',-13,116,east(116),116,2],
   ['west-xizang-south','西藏南路联络段',-121,126,-121,195,3],
   ['west-taicang','太仓路',-211,145,-121,145,2],
-  ['west-madang','马当路',-211,145,-211,197,2],
-  ['west-huaihai','淮海中路',...WUKANG_HUAIHAI,3]
+  ['west-madang','马当路',-211,145,-211,302,2],
+  ...WUKANG_HUAIHAI,
+  ...PUXI_SOUTH_ROADS,
+  ...JINGAN_ROADS
  ].map(([id,name,ax,az,bx,bz,width])=>({
   id,name,ax,az,bx,bz,width,westGrid:true,samples:routeSamples([[ax,az],[bx,bz]])
  }));

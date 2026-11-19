@@ -23,7 +23,8 @@ assert(dialogueCss.includes('#npc-dialog.conversation-dialog #npc-actions'), 'di
 // Landscape map dialog rules
 assert(styleCss.includes('@media(orientation: landscape) and (max-height:540px)'), 'style.css should have landscape map media query');
 const mapCss = await readFile('game/city-map.css', 'utf8');
-assert(mapCss.includes('width:min(100cqw,100cqh)'), 'Map must fit inside the full screen map pane');
+assert.match(mapCss,/#large-map\s*\{[^}]*width:min\(100cqw,calc\(100cqh \* var\(--city-map-ratio,1\)\)\);\s*height:auto/,
+  'The map canvas must fit both pane dimensions using its actual aspect ratio');
 assert(styleCss.includes('body.force-landscape dialog:modal'), 'style.css should support force-landscape modal rotation');
 
 // 2. Bund Benches and Sitting Interaction

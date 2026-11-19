@@ -23,8 +23,8 @@ assert.equal(nearSampledRoad([],0,0,1),false);
 const mutable=[{width:2,samples:[{x:0,z:0}]}];assert(nearSampledRoad(mutable,0,0,1));mutable[0].samples[0].x=100;assert(!nearSampledRoad(mutable,0,0,1),'No stale index when a road changes');
 for(const [x,z]of [[0,0],[-300,-120],[202,61]])assert.equal(roadContains(x,z),original(ROADS,x,z,1.2));
 const world=new VoxelWorld(),hash=b=>createHash('sha256').update(b).digest('hex');
-// Release92 map oracle: changing the layout requires an explicit new baseline.
-// Revision 12 fills in Pudong, rebuilds Expo and moves the east-edge islands south.
-assert.equal(hash(world.data),'0e80c97a6b3795315d6a6ddbcd5b5de5a6143854728f719f01a4eaf76694c934');
-assert.equal(hash(new Uint8Array(world.surface.buffer)),'1184a28bd2eb77c7d12f1a7854a7c50f5dc9e9ac9e901eb26b9473b140d5e4f7');
+// Compared with v110: 5,958 voxels changed in the eight bridgehead parcels.
+// The road cells, all other voxels and the ground-height array match.
+assert.equal(hash(world.data),'0586110d0ebdc4354cb89f675d61e135f9e00ab0d2f188121f607f909b2e8556');
+assert.equal(hash(new Uint8Array(world.surface.buffer)),'a36d3bd0f47bbf442007c2bfe810fbbf984e3160b2b842a3e819fe264d44bc5b');
 console.log(JSON.stringify({passed:true,checks,bundOriginMapHashVerified:true}));

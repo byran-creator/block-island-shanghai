@@ -36,14 +36,20 @@ try{
  Object.assign(pos,{x:-109.2,y:16,z:66});assert(network.use());Object.assign(pos,{x:-107,y:16,z:66});tick(.1);assert(network.stations.every(s=>s.paid));
  for(let i=1;i<TRANSFER_POINTS.length;i++){const a=TRANSFER_POINTS[i-1],b=TRANSFER_POINTS[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.1);for(let j=0;j<=n;j++){Object.assign(pos,{x:a[0]+(b[0]-a[0])*j/n,y:16,z:a[1]+(b[1]-a[1])*j/n});assert(!overlaps(world,pos.x,pos.y,pos.z),'Blocked transfer '+JSON.stringify(pos));assert(!network.collides(pos.x,pos.y,pos.z),'Model blocks transfer '+JSON.stringify(pos));assert(metroInterior(pos));tick(.01);assert(network.stations.every(s=>s.paid),'Transfer cannot require another security or ticket');}}
  const from=LINE10_STATIONS[0],ramp={x:from.x-12,z:3};for(let d=0;d<=18;d+=.1){const p=line10ToWorld({x:ramp.x+d,y:16-10*d/18,z:ramp.z});assert(!overlaps(world,p.x,Math.ceil(p.y),p.z),'10 escalator headroom');assert(Math.abs(metroRampFloor(p.x,p.z)-p.y)<1e-8);}
- // Wait for a southbound service, then enter its real door from the platform.
+ // An open platform door still requires an explicit interaction to board.
  let train=network.lines[10].trains[0];for(let i=0;i<900;i++){tick(.1);if(train.state.origin===0&&train.state.station===0&&train.state.open&&train.doorAmount>.85)break;}
- function walkIn(station,side){for(let z=side*3.7;Math.abs(z)<6.2&&!network.isRiding();z+=side*.08){Object.assign(pos,line10ToWorld({x:station.x-2,y:6,z}));pos.y=Math.max(6,network.floorAt(pos.x,pos.z)??6);assert(!network.collides(pos.x,pos.y,pos.z),'Open platform door must allow physical walking');assert(!overlaps(world,pos.x,pos.y,pos.z));network.tryBoard();}assert(network.isRiding(),'Walking across the open door must board without V');}
- walkIn(from,-1);assert.equal(network.ride.line,10);
+ function board(station,side){
+  const edge=line10ToWorld({x:station.x-2,y:6,z:side*5.3});
+  assert(network.collides(edge.x,edge.y,edge.z),'Track edge remains protected with the door open');
+  Object.assign(pos,line10ToWorld({x:station.x-2,y:6,z:side*5.1}));tick(.01);
+  assert(!network.isRiding(),'Standing by an open door does not board the train');
+  assert(network.use()&&network.isRiding(),'V boards the train at its open door');
+ }
+ board(from,-1);assert.equal(network.ride.line,10);
  assert(network.floorAt(pos.x,pos.z)>=6,'Carriage needs solid analytic support');const initialLocal={...network.ride.local};network.tick(.1,{playing:true,sound:false,keys:new Set(['KeyD'])});assert(Math.hypot(network.ride.local.x-initialLocal.x,network.ride.local.z-initialLocal.z)>.05,'Line 10 passengers must walk inside the rotated carriage');train.passengers.find(p=>p.userData.seatId==='3:1:1').visible=false;Object.assign(network.ride.local,{x:4,z:.32});assert(network.seat());assert(network.ride.seated);assert(network.seat());assert(!network.ride.seated);yaw=.72;pitch=.24;for(let i=0;i<450&&network.isRiding();i++)tick(.1);assert(!network.isRiding());assert.equal(yaw,.72,'Line 10 arrival preserves yaw');assert.equal(pitch,.24,'Line 10 arrival preserves pitch');
  const arrived=line10ToLocal(pos);assert(Math.abs(arrived.x-LINE10_STATIONS[1].x)<35);assert(events.some(e=>e.type==='metro10'&&e.from==='nanjing'&&e.to==='yuyuan'&&e.departed));
  assert(network.stations.every(s=>s.paid));assert.equal(line10Direction(LINE10_STATIONS[1],1).next,'老西门');assert.equal(line10Direction(LINE10_STATIONS[1],-1).next,'南京东路');
- const returnTrain=network.lines[10].trains[1];for(let i=0;i<900;i++){tick(.1);if(returnTrain.state.origin===1&&returnTrain.state.station===1&&returnTrain.state.open&&returnTrain.doorAmount>.85)break;}walkIn(LINE10_STATIONS[1],1);for(let i=0;i<450&&network.isRiding();i++)tick(.1);assert(!network.isRiding());assert(events.some(e=>e.type==='metro10'&&e.from==='yuyuan'&&e.to==='nanjing'&&e.departed),'Returning service must deliver to Nanjing without a second security check');
+ const returnTrain=network.lines[10].trains[1];for(let i=0;i<900;i++){tick(.1);if(returnTrain.state.origin===1&&returnTrain.state.station===1&&returnTrain.state.open&&returnTrain.doorAmount>.85)break;}board(LINE10_STATIONS[1],1);for(let i=0;i<450&&network.isRiding();i++)tick(.1);assert(!network.isRiding());assert(events.some(e=>e.type==='metro10'&&e.from==='yuyuan'&&e.to==='nanjing'&&e.departed),'Returning service must deliver to Nanjing without a second security check');
  // Return through the shared paid concourse, then use the original Line 2
  // exit gate and street staircase. There must be no phantom Line 10 gate.
  const shared=network.lines[10].stations[0];assert(shared.sharedConcourse);assert(!shared.gateMesh&&!shared.bag);assert.equal(shared.routes.length,0);

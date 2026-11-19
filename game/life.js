@@ -3,8 +3,11 @@ import {creatureStep,creatureBlocked} from './creature-movement.js';
 import {SurvivalState,RECIPES,furnitureCollides,furnitureBounds} from './survival-state.js';
 import {WATER_LEVEL,WORLD_MIN,WORLD_MIN_Z,WORLD_MAX,LANDMARKS,BLOCKS,overlaps,trace} from './world.js';
 import {FISH_SECONDS,startCooking,collectCooking,cookingRemaining,fishingTarget,fishingValid} from './survival-camp.js';
+import {PADDOCK_ANIMALS,insidePaddockGrass,paddockSpawn} from './survival-paddock.js';
+import {createSimulationStep} from './simulation-interest.js';
+import {updateHudHidden,updateHudText} from './hud-text.js';
 const $=id=>document.getElementById(id);
-export function createLife({scene,world,notify,pause,resume,getPos,getDirection,getYaw=()=>0,blocked=(x,y,z)=>overlaps(world,x,y,z),interactionBlocked=(x,y,z,ignore)=>blocked(x,y,z),isDry=()=>false,onMode,onHeld,onDeath,setDay,onProgress,onEvent=()=>{}}){
+export function createLife({scene,world,notify,pause,resume,getPos,getDirection,getYaw=()=>0,blocked=(x,y,z)=>overlaps(world,x,y,z),interactionBlocked=(x,y,z,ignore)=>blocked(x,y,z),isDry=()=>false,onMode,onHeld,onDeath,setDay,onProgress,onEvent=()=>{},simulationInterest=null}){
  const state=new SurvivalState(),furnMeshes=[],animals=[],marine=[],enemies=[],berries=[],treasureMeshes=new Map();let enemyClock=12,hudClock=0,panel=null,fishing=null,useTargetActive=false;
  const box=new THREE.BoxGeometry(1,1,1),materials=new Map();
  function mat(color,glow=false){const key=color+glow;if(!materials.has(key))materials.set(key,glow?new THREE.MeshBasicMaterial({color}):new THREE.MeshLambertMaterial({color}));return materials.get(key)}
@@ -26,22 +29,46 @@ export function createLife({scene,world,notify,pause,resume,getPos,getDirection,
  function animalModel(type){const root=new THREE.Group();const color=type==='sheep'?'#eae6d3':type==='pig'?'#ed9caa':'#fff5d4';const legs=[];if(type==='chicken'){cube(root,color,0,.35,0,.48,.55,.62);cube(root,color,0,.74,-.23,.3,.32,.3);cube(root,'#ffbe43',0,.7,-.43,.24,.14,.2);cube(root,'#e96661',0,.95,-.23,.13,.13,.2);for(const x of [-.14,.14])legs.push(cube(root,'#b08b40',x,.1,0,.07,.22,.07));}else{cube(root,color,0,.7,0,.85,.75,1.15);cube(root,type==='sheep'?'#79776c':color,0,.83,-.7,.5,.53,.46);if(type==='pig')cube(root,'#cb7f8e',0,.75,-.95,.35,.2,.15);for(const x of [-.29,.29])for(const z of [-.38,.38])legs.push(cube(root,type==='sheep'?'#827965':'#ad7180',x,.22,z,.17,.42,.17));}
   const eyey=type==='chicken'?.79:.92,eyex=type==='chicken'?.155:.26,eyez=type==='chicken'?-.32:-.8;for(const side of [-1,1])cube(root,'#21323a',side*eyex,eyey,eyez,.06,.08,.07);return {root,legs};
  }
- for(let i=0;i<26;i++){const region=i<10?[64+i*2.5,323+i%4*5]:i<18?[310+(i-10)*5,235+i%3*6]:[118+(i-18)*3,305+i%3*4];const type=['sheep','pig','chicken'][i%3],model=animalModel(type),x=region[0],z=region[1],y=ground(x,z);if(y<=WATER_LEVEL||world.protected(Math.floor(x),y,Math.floor(z)))continue;model.root.position.set(x,y,z);model.root.userData.range=70;scene.add(model.root);animals.push({...model,type,hp:2,heading:i*1.9,timer:i*.2,cooldown:0,origin:{x,z}});}
+ for(let i=0;i<18+PADDOCK_ANIMALS;i++){
+  const southernStart=10+PADDOCK_ANIMALS,paddock=i>=10&&i<southernStart;
+  const [x,z]=i<10?[64+i*2.5,323+i%4*5]:paddock?paddockSpawn(i-10):[118+(i-southernStart)*3,305+i%3*4];
+  const y=ground(x,z);
+  if(y<=WATER_LEVEL||world.protected(Math.floor(x),y,Math.floor(z))||paddock&&!insidePaddockGrass(world,x,y,z))continue;
+  const type=['sheep','pig','chicken'][i%3],model=animalModel(type);
+  model.root.position.set(x,y,z);
+  model.root.userData.range=70;
+  scene.add(model.root);
+  animals.push({...model,type,paddock,hp:2,heading:i*1.9,timer:i*.2,cooldown:0,origin:{x,z},step:createSimulationStep(.2,.2,i%8*.025)});
+ }
  // Fish, turtles and luminous jellyfish inhabit the deep-water garden.
  for(let i=0;i<32;i++){const root=new THREE.Group(),type=i%8===0?'turtle':i%7===0?'jelly':'fish';if(type==='fish'){cube(root,['#ffd877','#f4a6b6','#78dadd'][i%3],0,0,0,.18,.25,.7);cube(root,'#fcf2bb',0,0,.45,.38,.33,.16);for(const x of [-.1,.1])cube(root,'#17333b',x,.05,-.2,.05,.05,.06);}if(type==='turtle'){cube(root,'#4b947b',0,0,0,.75,.3,.95);cube(root,'#8dd1a0',0,0,-.61,.3,.24,.36);for(const x of [-.5,.5])for(const z of [-.3,.3])cube(root,'#89bfa0',x,-.06,z,.43,.1,.3);}if(type==='jelly'){cube(root,'#9bc7fa',0,0,0,.5,.25,.5,true);for(const x of [-.16,.16])for(const z of [-.16,.16])cube(root,'#bbbeff',x,-.45,z,.05,.65,.05,true);}scene.add(root);marine.push({root,type,cx:263+i*7%26,cz:275+i*11%42,y:12+i%7,phase:i});}
  for(const [id,p] of Object.entries({reef:{x:284.5,y:10,z:287.5},temple:{x:273.5,y:10,z:301.5},wreck:{x:241.5,y:8,z:276.5}})){const root=new THREE.Group();root.position.set(p.x,p.y,p.z);cube(root,'#b67e43',0,.3,0,.75,.6,.65);cube(root,'#e9ffa6',0,.68,0,.33,.14,.33,true);label(root,'G 海底宝箱',1.5);scene.add(root);treasureMeshes.set(id,{root,p});}
  const dock=new THREE.Group();dock.position.set(LANDMARKS.dock.x,LANDMARKS.dock.y,LANDMARKS.dock.z);cube(dock,'#f6cf72',0,.55,0,1.2,1.1,.8);cube(dock,'#657d8d',-.25,1.4,0,.3,.75,.3);cube(dock,'#8ae1ed',.3,1.3,0,.48,.3,.15,true);label(dock,'V 领取潜水套装',2.5);scene.add(dock);
- for(const [x,z] of [[66,328],[81,336],[313,239],[340,242],[124,307],[134,311]]){const root=new THREE.Group(),y=ground(x,z);if(y<WATER_LEVEL)continue;root.position.set(x+.5,y,z+.5);cube(root,'#4d874c',0,.4,0,.8,.8,.8);for(let i=0;i<4;i++)cube(root,'#ee8491',i%2*.5-.25,.5+Math.floor(i/2)*.25,-.45,.17,.17,.17);scene.add(root);berries.push({root,ready:0});}
+ for(const [x,z] of [[66,328],[81,336],[120,331],[134,331],[124,307],[134,311]]){const root=new THREE.Group(),y=ground(x,z);if(y<WATER_LEVEL)continue;root.position.set(x+.5,y,z+.5);cube(root,'#4d874c',0,.4,0,.8,.8,.8);for(let i=0;i<4;i++)cube(root,'#ee8491',i%2*.5-.25,.5+Math.floor(i/2)*.25,-.45,.17,.17,.17);scene.add(root);berries.push({root,ready:0});}
  function distance(point){const p=getPos();return Math.hypot(point.x-p.x,point.y+.6-(p.y+1),point.z-p.z)}
  function visiblePoint(point,ignore=null){const p=getPos(),origin={x:p.x,y:p.y+1.62,z:p.z},v=new THREE.Vector3(point.x-origin.x,point.y+.65-origin.y,point.z-origin.z),length=v.length();v.normalize();if(trace(world,origin,v,Math.max(0,length-.2)))return false;for(let d=.45;d<length-.3;d+=.2)if(interactionBlocked(origin.x+v.x*d,origin.y+v.y*d-.65,origin.z+v.z*d,ignore))return false;return true;}
  function lit(point){return furnMeshes.some(m=>['lamp','campfire'].includes(m.f.type)&&Math.hypot(m.f.x-point.x,m.f.y-point.y,m.f.z-point.z)<8);}
  function aimed(root,reach=3.8,ignore=null){const p=getPos(),d=getDirection(),v=new THREE.Vector3(root.position.x-p.x,root.position.y+.65-p.y-1.62,root.position.z-p.z),dist=v.length();return dist<reach&&v.normalize().dot(d)>.68&&visiblePoint(root.position,ignore);}
  function closest(){const p=getPos();let out=[];for(const fm of furnMeshes)if(distance(fm.f)<3&&visiblePoint(fm.f,fm.f))out.push({type:'furniture',data:fm,dist:distance(fm.f)});for(const a of animals)if(distance(a.root.position)<3&&visiblePoint(a.root.position))out.push({type:'animal',data:a,dist:distance(a.root.position)});for(const b of berries)if(distance(b.root.position)<2.6&&visiblePoint(b.root.position))out.push({type:'berry',data:b,dist:distance(b.root.position)});for(const [id,t] of treasureMeshes)if(!state.treasures.has(id)&&distance(t.p)<3&&visiblePoint(t.p))out.push({type:'treasure',id,data:t,dist:distance(t.p)});const origin=new THREE.Vector3(p.x,p.y+1.62,p.z),direction=getDirection();out=out.filter(item=>{const point=item.data.f||item.data.root.position;const v=new THREE.Vector3(point.x,point.y+.65,point.z).sub(origin);item.look=v.normalize().dot(direction);return item.look>.25||item.dist<1.4;});return out.sort((a,b)=>b.look-a.look||a.dist-b.dist)[0];}
  function changed(){onHeld(state.held);refresh();onProgress();}
- function refresh(){const goal=state.survivalGoals;$('survival-goal').hidden=!state.survival;$('survival-goal').textContent=`生存第 ${Math.floor(state.survivalSeconds/240)+1} 天 · ${state.survivalGoals.nights} 个平安夜
+ function refresh(){
+  const goal=state.survivalGoals,survivalGoal=$('survival-goal');
+  updateHudHidden(survivalGoal,!state.survival);
+  updateHudText(survivalGoal,`生存第 ${Math.floor(state.survivalSeconds/240)+1} 天 · ${state.survivalGoals.nights} 个平安夜
 ${goal.wood>=3?'✓':'□'} 采集木头 ${Math.min(3,goal.wood)}/3  ${state.pickaxe?'✓':'□'} 制作镐
 ${state.home?'✓':'□'} 设置床铺  ${goal.nights?'✓':'□'} 度过夜晚
-C 制作 · G 采食 / 用床 · Z 进食 · Q 反击`;const counts=$('hotbar').children;for(let i=0;i<counts.length;i++){const n=counts[i].querySelector('.infinity');if(n)n.textContent=state.survival?state.bag[i+1]||0:'∞';}$('inventory-note').textContent=state.held?'手持家具 · E 放置 · C 收回':state.survival?'有限材料 · C 制作 / 背包':'无限材料 · C 家具 / 制作';$('vitals').hidden=!state.survival&&! (!isDry()&&getPos().y+1.62<WATER_LEVEL);$('vitals').textContent=`♥ ${Math.ceil(state.health)}/20  ·  饱食 ${Math.ceil(state.hunger)}/20  ·  氧气 ${Math.ceil(state.oxygen)}/${state.maxOxygen}${state.equipped?' · 潜水套装':''}`;for(const id of ['survival-toggle','settings-mode-toggle']){const b=$(id);if(b)b.textContent=state.survival?'切换创造模式':'切换生存模式';}if($('settings-play-mode'))$('settings-play-mode').textContent='当前：'+(state.survival?'生存模式':'创造模式');$('craft-summary').textContent=`食物 ${state.food} · 生肉/鱼 ${state.raw} · 羊毛 ${state.wool} · 海珍珠 ${state.pearls} · ${state.pickaxe===2?'石镐':state.pickaxe===1?'木镐':'徒手采集'}${state.pickaxe?'（剩余 '+state.durability+' 次）':''} · ${state.fishingRod?'已拥有鱼竿':''} · ${state.glider?'已拥有滑翔伞':''} · ${state.sword?'已装备石剑':'徒手'} · ${state.equipped?'潜水套装已穿戴':state.dive?'潜水套装已拥有':'还没有潜水套装'}`;$('bag-summary').textContent=Array.from({length:12},(_,i)=>`${BLOCKS[i+1].name} ${state.bag[i+1]||0}`).join(' · ');}
+C 制作 · G 采食 / 用床 · Z 进食 · Q 反击`);
+  const counts=$('hotbar').children;
+  for(let i=0;i<counts.length;i++)updateHudText(counts[i].querySelector('.infinity'),state.survival?String(state.bag[i+1]||0):'∞');
+  updateHudText($('inventory-note'),state.held?'手持家具 · E 放置 · C 收回':state.survival?'有限材料 · C 制作 / 背包':'无限材料 · C 家具 / 制作');
+  const vitals=$('vitals');
+  updateHudHidden(vitals,!state.survival&&!(!isDry()&&getPos().y+1.62<WATER_LEVEL));
+  updateHudText(vitals,`♥ ${Math.ceil(state.health)}/20  ·  饱食 ${Math.ceil(state.hunger)}/20  ·  氧气 ${Math.ceil(state.oxygen)}/${state.maxOxygen}${state.equipped?' · 潜水套装':''}`);
+  for(const id of ['survival-toggle','settings-mode-toggle'])updateHudText($(id),state.survival?'切换创造模式':'切换生存模式');
+  updateHudText($('settings-play-mode'),'当前：'+(state.survival?'生存模式':'创造模式'));
+  updateHudText($('craft-summary'),`食物 ${state.food} · 生肉/鱼 ${state.raw} · 羊毛 ${state.wool} · 海珍珠 ${state.pearls} · ${state.pickaxe===2?'石镐':state.pickaxe===1?'木镐':'徒手采集'}${state.pickaxe?'（剩余 '+state.durability+' 次）':''} · ${state.fishingRod?'已拥有鱼竿':''} · ${state.glider?'已拥有滑翔伞':''} · ${state.sword?'已装备石剑':'徒手'} · ${state.equipped?'潜水套装已穿戴':state.dive?'潜水套装已拥有':'还没有潜水套装'}`);
+  updateHudText($('bag-summary'),Array.from({length:12},(_,i)=>`${BLOCKS[i+1].name} ${state.bag[i+1]||0}`).join(' · '));
+ }
  function open(id){if(panel)return;pause();panel=id;$(id).showModal();refresh();}
  function close(){if(!panel)return;$(panel).close();panel=null;resume();}
  function craft(){renderPacked();open('craft-dialog')}
@@ -82,12 +109,36 @@ C 制作 · G 采食 / 用床 · Z 进食 · Q 反击`;const counts=$('hotbar').
  function clearEnemies(){for(const e of enemies)scene.remove(e.root);enemies.length=0;enemyClock=12;}
  function protectedPoint(p){return world.protected(Math.floor(p.x),Math.floor(p.y),Math.floor(p.z));}
  function spawnEnemy(){if(!state.survival||enemies.length>=2)return;const p=getPos();for(let trial=0;trial<12;trial++){const a=Math.random()*Math.PI*2,x=p.x+Math.sin(a)*(16+Math.random()*9),z=p.z+Math.cos(a)*(16+Math.random()*9),y=ground(x,z);if(x<WORLD_MIN+3||z<WORLD_MIN_Z+3||x>WORLD_MAX-3||z>WORLD_MAX-3||y<=WATER_LEVEL||world.protected(Math.floor(x),y,Math.floor(z))||creatureBlocked(blocked,x,y,z)||Math.hypot(x-LANDMARKS.village.x,z-LANDMARKS.village.z)<12||lit({x,y,z}))continue;const root=new THREE.Group();cube(root,'#42455d',0,.82,0,.65,1.2,.4);cube(root,'#60687e',0,1.62,0,.6,.6,.6);for(const x of [-.16,.16])cube(root,'#b0f0e5',x,1.68,-.31,.12,.12,.06,true);for(const x of [-.22,.22])cube(root,'#34374c',x,.2,0,.2,.4,.2);root.position.set(x,y,z);root.userData.range=70;scene.add(root);enemies.push({root,nightEnemy:true,hp:state.sword?2:3,cooldown:0});return;}}
- function moveCreature(c,dt,speed,heading){const moved=creatureStep(c.root.position,dt,speed,heading,{ground,blocked:(x,y,z)=>blocked(x,y,z)||furnitureCollides(state.furniture,x,y,z)||c.nightEnemy&&protectedPoint({x,y,z}),bounds:{min:WORLD_MIN,minZ:WORLD_MIN_Z,max:WORLD_MAX},water:WATER_LEVEL});if(moved)c.root.rotation.y=heading;return moved;}
+ function moveCreature(c,dt,speed,heading){const moved=creatureStep(c.root.position,dt,speed,heading,{ground,blocked:(x,y,z)=>c.paddock&&!insidePaddockGrass(world,x,Math.floor(y),z)||blocked(x,y,z)||furnitureCollides(state.furniture,x,y,z)||c.nightEnemy&&protectedPoint({x,y,z}),bounds:{min:WORLD_MIN,minZ:WORLD_MIN_Z,max:WORLD_MAX},water:WATER_LEVEL});if(moved)c.root.rotation.y=heading;return moved;}
+ const marineCenter=new THREE.Vector3();
+ function setMarinePose(m){
+  const a=state.elapsed*.14+m.phase;
+  m.root.position.set(m.cx+Math.sin(a)*4,m.y+Math.sin(a*1.6)*.6,m.cz+Math.cos(a)*3);
+  m.root.rotation.y=-a;
+ }
+ for(const m of marine)setMarinePose(m);
+ const motion={
+  land(dt){
+   for(const a of animals){
+    a.timer-=dt;a.cooldown=Math.max(0,a.cooldown-dt);
+    if(a.timer<=0){a.heading+=(Math.random()-.5)*2.5;a.timer=1.5+Math.random()*4;}
+    const step=simulationInterest?a.step(dt,simulationInterest.seesPoint(a.root.position,2)):dt;
+    if(!step)continue;
+    if(!moveCreature(a,step,.55,a.heading))a.heading+=Math.PI*.7;
+    for(const [i,leg] of a.legs.entries())leg.rotation.x=Math.sin(state.elapsed*5+i%2*Math.PI)*.24;
+   }
+  },
+  water(){
+   for(const m of marine){
+    if(simulationInterest&&!simulationInterest.seesPoint(marineCenter.set(m.cx,m.y,m.cz),6))continue;
+    setMarinePose(m);
+   }
+  }
+ };
  let previousNight=false;function tick(dt,{night,moving,racing}){if(state.survival&&!racing){state.survivalSeconds+=dt;if(night)state.nightSeconds+=dt;if(previousNight&&!night){if(state.nightSeconds>=20){state.survivalGoals.nights++;notify('平安度过一夜！继续收集材料、种菜和建设你的家。');changed();}state.nightSeconds=0;}}previousNight=night;if(!racing&&state.tick(dt,{underwater:!isDry()&&getPos().y+1.62<WATER_LEVEL,moving})){state.revive();onDeath(state.home);changed();notify('体力耗尽，回到重生点。建筑和背包仍然保留。');}
   if(fishing){if(!fishingValid(fishing,getPos(),state.survival,isDry())||world.get(Math.floor(fishing.target.x),22,Math.floor(fishing.target.z)))cancelFishing();else{float.position.y=fishing.target.y+Math.sin(state.elapsed*5)*.035;if(state.elapsed>=fishing.readyAt){float.material=mat('#b3eb8a',true);if(!fishing.notified){fishing.notified=true;notify('鱼咬钩了！按 G 收竿。');}}}}
   for(const m of furnMeshes)if(m.f.type==='campfire'){const ready=m.f.cooking&&cookingRemaining(m.f,state.elapsed)===0;for(const [i,food]of m.root.userData.cookingFood.entries()){food.visible=!!m.f.cooking&&i<m.f.cooking.count;if(food.visible)food.material=mat(ready?'#b8773d':'#dc8b78');}if(ready&&!m.f.cooking.notified){m.f.cooking.notified=true;notify('篝火上的食物烤好了，靠近按 G 领取。');onProgress();}}
-  for(const a of animals){a.timer-=dt;a.cooldown=Math.max(0,a.cooldown-dt);if(a.timer<=0){a.heading+=(Math.random()-.5)*2.5;a.timer=1.5+Math.random()*4;}if(!moveCreature(a,dt,.55,a.heading)){a.heading+=Math.PI*.7;}for(const [i,leg] of a.legs.entries())leg.rotation.x=Math.sin(state.elapsed*5+i%2*Math.PI)*.24;}
-  for(const m of marine){const a=state.elapsed*.14+m.phase;m.root.position.set(m.cx+Math.sin(a)*4,m.y+Math.sin(a*1.6)*.6,m.cz+Math.cos(a)*3);m.root.rotation.y=-a;}
+  motion.land(dt);motion.water();
   if(!night||!state.survival||racing||isDry()||protectedPoint(getPos())){clearEnemies();}else{enemyClock-=dt;if(enemyClock<=0){enemyClock=30;spawnEnemy();}for(const e of [...enemies]){if(protectedPoint(e.root.position)||creatureBlocked(blocked,e.root.position.x,e.root.position.y,e.root.position.z)){scene.remove(e.root);enemies.splice(enemies.indexOf(e),1);continue;}e.cooldown-=dt;const p=getPos(),d=distance(e.root.position);if(d>55){scene.remove(e.root);enemies.splice(enemies.indexOf(e),1);continue;}const a=Math.atan2(e.root.position.x-p.x,e.root.position.z-p.z);if(lit(e.root.position)){moveCreature(e,dt,1.7,a+Math.PI);continue;}if(d>1.4){e.sightTime=(e.sightTime??0)-dt;if(e.sightTime<=0){e.canSee=visiblePoint(e.root.position);e.sightTime=.35;}if(e.canSee)moveCreature(e,dt,state.survival?1.5:.8,a);}else if(e.cooldown<=0&&state.survival&&visiblePoint(e.root.position)){e.cooldown=2;state.hurt(2);notify('夜影袭击！Q 反击，C 制作石剑。');}}}
   for(const m of furnMeshes)if(m.f.type==='planter'){const growth=Math.max(0,Math.min(1,(state.elapsed-(m.f.plantedAt??state.elapsed))/60));for(const crop of m.root.userData.crops){crop.scale.y=.15+growth*.55;crop.position.y=.46+crop.scale.y/2;}}
   hudClock+=dt;if(hudClock>.2){hudClock=0;refresh();const near=closest(),canFish=!near&&state.survival&&!!fishingTarget(world,getPos(),getDirection(),{dry:isDry()}),prompt=distance(LANDMARKS.dock)<4?'V 潜水补给 · L 穿脱装备':near?.type==='treasure'?'G 打开海底宝箱':near?.type==='furniture'?near.data.f.cooking?'篝火 · '+(cookingRemaining(near.data.f,state.elapsed)>0?'烤制剩余 '+Math.ceil(cookingRemaining(near.data.f,state.elapsed))+' 秒':'食物已熟 · G 领取'):RECIPES[near.data.f.type].name+' · G 使用 · Q 回收':near?.type==='berry'?'G 采浆果 · Z 吃东西':near?.type==='animal'?({sheep:'小羊 · G 羊毛 / 喂食',pig:'小猪 · G 喂食',chicken:'小鸡 · G 喂食'}[near.data.type])+' · Q 打猎':'';useTargetActive=!!near||canFish;$('life-prompt').textContent=fishing?(state.elapsed>=fishing.readyAt?'鱼咬钩了 · G 收竿':'正在钓鱼 · 剩余 '+Math.ceil(fishing.readyAt-state.elapsed)+' 秒'):canFish?'水边 · G 钓鱼 · C 制作鱼竿':prompt;$('life-prompt').classList.toggle('visible',!!$('life-prompt').textContent);}
@@ -96,5 +147,5 @@ C 制作 · G 采食 / 用床 · Z 进食 · Q 反击`;const counts=$('hotbar').
  function serialize(){return {...state.serialize(),packed:{...packed},berryReady:berries.map(b=>b.ready)}}
  function enterSurvival(){const first=!state.survivalStarted;if(!state.survival)state.setMode('survival');state.survivalStarted=true;onMode(true);changed();notify('生存探索开始：材料有限，C 制作工具，G 采浆果，Z 吃东西；先造床，晚上 Q 反击。');return first;}
  function recordMine(id){if(state.survival&&id===4){state.survivalGoals.wood++;refresh();}}
- refresh();return {enterSurvival,recordMine,state,hasUseTarget:()=>!!fishing||useTargetActive,collides:(x,y,z,ignore=null)=>furnitureCollides(state.furniture,x,y,z,ignore),grantGlider:()=>{if(!state.glider){state.glider=true;changed();}},tick,use,dockUse,dive,eat,place,attack,occupied,craft,close,refresh,serialize,restore,isPanelOpen:()=>!!panel,clearHeld:()=>{packHeld();renderPacked()},home:()=>state.home};
+ refresh();return {enterSurvival,recordMine,state,profileSubjects:[[motion,'land','life-land-animals'],[motion,'water','life-marine']],hasUseTarget:()=>!!fishing||useTargetActive,collides:(x,y,z,ignore=null)=>furnitureCollides(state.furniture,x,y,z,ignore),grantGlider:()=>{if(!state.glider){state.glider=true;changed();}},tick,use,dockUse,dive,eat,place,attack,occupied,craft,close,refresh,serialize,restore,isPanelOpen:()=>!!panel,clearHeld:()=>{packHeld();renderPacked()},home:()=>state.home};
 }

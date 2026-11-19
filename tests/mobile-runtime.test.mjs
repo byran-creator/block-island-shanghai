@@ -17,6 +17,9 @@ let unlockNative;const raceBody=node(),race=createMobileLayout({body:raceBody,vi
 const throwing={getItem(){throw Error('blocked');},setItem(){throw Error('blocked');}};assert.equal(createTouchMovement({pad:node(),thumb:node(),body:node(),storage:throwing}).mode,'joystick');assert(createMobileLayout({body:node(),view:()=>({width,height}),document:doc,storage:throwing}).landscape);
 for(const hz of [60,90,120]){const pacer=createFramePacer();let draws=0,seconds=0,previous=0;for(let i=0;i<=hz*2;i++){const now=i*1000/hz;if(pacer.skip(now,30))continue;draws++;seconds+=(now-previous)/1000;previous=now;}assert(draws>=60&&draws<=62);assert(Math.abs(seconds-2)<.04,'Frame pacing must not slow down the simulation clock');pacer.reset();assert(!pacer.skip(0,30));}
 assert.deepEqual(renderProfile({dpr:3}),{pixelRatio:1.25,fps:0,antialias:true});const smooth=renderProfile({mobile:true,dpr:3}),clear=renderProfile({mobile:true,mode:'clear',dpr:3});assert.equal(smooth.fps,30);assert.equal(clear.fps,60);assert(!needsChunkPlan({x:0,z:0},{x:1,z:1}));assert(needsChunkPlan({x:0,z:0},{x:8,z:0}));assert(needsChunkPlan({x:0,z:0},{x:0,z:0},true));assert(needsChunkPlan({x:0,z:0},{x:0,z:0},false,true));
+assert(needsChunkPlan({x:0,y:37,z:0},{x:0,y:38,z:0}));
+assert(needsChunkPlan({x:0,y:59,z:0},{x:0,y:60,z:0}));
+assert(!needsChunkPlan({x:0,y:65,z:0},{x:0,y:75,z:0}));
 // Quality regressions must fail even when a lower pixel count saves GPU work.
 for(const [width,height,dpr]of [[844,390,3],[390,844,3],[932,430,3],[915,412,2.625],[1280,720,2],[667,375,1]]){
  const base=renderProfile({mobile:true,width,height,dpr}),high=renderProfile({mobile:true,mode:'clear',width,height,dpr}),portrait=renderProfile({mobile:true,width:height,height:width,dpr});

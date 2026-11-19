@@ -1,6 +1,9 @@
 import {nanpuSurfaceAt,NANPU_PYLONS,NANPU_LEGS} from './bridge-road.js';
 import {SOUTH_ISLANDS} from './south-islands.js';
 import {wukangLand} from './wukang-layout.js';
+import {puxiSouthLand} from './puxi-south-layout.js';
+import {jinganWestLand} from './jingan-layout.js';
+import {inSuzhou,SUZHOU_WEST} from './waibaidu-layout.js';
 // Game-scale Shanghai: east is +x, south is +z. Heights and distances are compressed.
 export const MAP_REVISION=12;
 export const PUXI_MAINLAND_WEST=-288;
@@ -29,6 +32,9 @@ export function riverTerrain(x,z,h){
  // Two city shores share the river bend; the personal island sits offshore.
  if(Math.hypot(x-88,z-332)<65)h=Math.max(h,25-Math.floor(Math.max(0,Math.hypot(x-88,z-332)-59)*2));
  if(x>=254&&x<=266&&z>=219&&z<=236)return h; // Diving pier retains its descending water access.
+ if(puxiSouthLand(x,z))return 25;
+ if(x<SUZHOU_WEST.join&&z>=-74&&z<=-21&&inSuzhou(x,z))return 14;
+ if(jinganWestLand(x,z))return 25;
  if(z>=MAP_BOUNDS.minZ&&z<=244){const d=x-riverCenter(z);
   if(inRiver(x,z))return 7+Math.floor(Math.abs((d+BUND_SHIFT/2+4.5)/(13.5+BUND_SHIFT/2))*5);
   if(wukangLand(x,z)||x>=PUXI_MAINLAND_WEST&&x<riverWestEdge(z)-1&&z<=242&&(z<202||x>=102-BUND_SHIFT))return 25;

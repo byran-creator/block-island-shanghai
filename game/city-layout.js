@@ -5,7 +5,7 @@ import {yuyuanReserved} from './yuyuan-layout.js';
 import {xintiandiReserved} from './xintiandi-layout.js';
 import {WUKANG,WUKANG_ROAD_WIDTH,wukangReserved} from './wukang-layout.js';
 import {westStreets,westRoadAt,westRoadPlot,buildWestStreets} from './west-streets.js';
-import {roundedRoad} from './road-geometry.js';
+import {roundedRoad,returningStreetLoop} from './road-geometry.js';
 import {WAIBAIDU,inSuzhou} from './waibaidu-layout.js';
 
 // East = +x, south = +z. Preserve geographic order, compress walking distances.
@@ -46,6 +46,21 @@ export const BUND_BUILDINGS=[
 
 export function routeSamples(points){const out=[];let distance=0;for(let k=1;k<points.length;k++){const [x,z,y=26]=points[k-1],[xx,zz,yy=26]=points[k],length=Math.hypot(xx-x,zz-z),n=Math.max(1,Math.ceil(length*2));for(let j=k===1?0:1;j<=n;j++){const t=j/n;out.push({x:x+(xx-x)*t,z:z+(zz-z)*t,y:y+(yy-y)*t,d:distance+length*t});}distance+=length;}out.lengthMeters=distance;return out;}
 export const WEST_ROADS=westStreets(westSpine,routeSamples);
+// Preserve the public plazas and river paths inside this road network.
+export const EXPO_ROADS=[
+ ['expo-bridge-link','南浦大桥 · 世博园接线',282,206,282,215],
+ ['expo-north-entry','世博北接线',282,215,313,215],
+ ['expo-inland','浦东南路 · 世博园支路',313,215,313,271],
+ ['expo-cross-north','世博北街',313,226,389,226],
+ ['expo-xueye','雪野路',313,249,389,249],
+ ['expo-avenue','世博大道',313,271,389,271],
+ ['expo-gaoke-north','高科西路 · 北段',359,217,359,275],
+ ['expo-gaoke-bend','高科西路 · 场馆接线',359,275,363,275],
+ ['expo-gaoke','高科西路 · 场馆段',363,275,363,311],
+ ['expo-drop-off','世博园落客路',363,306,373,306],
+ ['expo-drop-off-turn','世博园落客路 · 回转',373,306,373,311],
+ ['expo-drop-off-return','世博园落客路 · 出口',363,311,373,311]
+].map(([id,name,ax,az,bx,bz])=>({id,name,ax,az,bx,bz,width:2,westGrid:true,samples:routeSamples([[ax,az],[bx,bz]])}));
 export function westStreetChunk(cx,cz,chunk){
  const half=chunk/2;
  return westRoadPlot(WEST_ROADS,{x:cx*chunk+half,z:cz*chunk+half,rx:half,rz:half});
@@ -53,6 +68,12 @@ export function westStreetChunk(cx,cz,chunk){
 const asphaltTone=[.36,.40,.46];
 export function westStreetShade(x,y,z,id){
  if(id===3&&y===25&&WEST_ROADS.some(r=>westRoadAt(r,x,z)))return asphaltTone;
+}
+export function expoRoadAt(x,z,padding=0){
+ return EXPO_ROADS.some(r=>westRoadAt(r,x,z,padding));
+}
+export function expoStreetShade(x,y,z,id){
+ if(id===3&&y===25&&z>=204&&z<=314&&expoRoadAt(x,z))return asphaltTone;
 }
 const curve=(offset,from,to)=>{const p=[];const dir=Math.sign(to-from);for(let z=from;dir*(to-z)>=0;z+=dir*2)p.push([riverCenter(z)-offset,z]);if(p.at(-1)[1]!==to)p.push([riverCenter(to)-offset,to]);return p;};
 export const AVENUE_POINTS=[[146,31],[213,31],[260,65],[263,121],[256,166],[228,178],[203,137],[197,106],[196,82],[196,50],[196,19],[146,19],[146,31]];
@@ -223,7 +244,8 @@ for(let z=-137;z<=233;z+=9)for(let x=-207;x<=127;x+=9){
 for(let z=-5;z<=179;z+=9)for(let x=146;x<=302;x+=9){
  addParcel({id:`pudong-infill-tight-${x}-${z}`,name:'陆家嘴商住街坊',x,z,rx:3,rz:3,h:15+(x*3+Math.abs(z))%23,kind:(x+z)%4?'glass':'hotel',form:(x+z)%3?'setback':'slab',bank:'east',entranceSide:-1});
 }
-for(const [x,z] of [[-255,-100],[-234,-78],[-252,-78],[-255,26],[-235,30],[-253,56],[-242,76],[-228,80],[-252,117],[-235,123]]){
+// Set the north edge of the memorial square back from the west-wall sightline.
+for(const [x,z] of [[-255,-100],[-234,-90],[-252,-78],[-255,26],[-235,30],[-253,56],[-242,76],[-228,80],[-252,117],[-235,123]]){
  addParcel({id:`west-infill-${x}-${z}`,name:'浦西沿街街坊',x,z,rx:5,rz:4,h:9+(x+z+400)%8,kind:'brick',form:'terrace',bank:'west',entranceSide:1});
 }
 // Named examples identify actual street types; parcel distances are compressed for play.
@@ -250,8 +272,20 @@ for(const r of ROADS){
 const bridgeTraffic=CAR_ROUTES.find(r=>r.id==='bridge').samples;
 const bridgeNext=routeSamples(roundedRoad(bridgeTraffic.map(p=>({...p,x:Math.abs(p.x-(roadX(p.z)-2))<.8&&p.z>=14?p.x+2+(p.z>112&&p.z<136?4*Math.sin(Math.PI*(p.z-112)/24):0):p.x})).filter((p,i,a)=>i===0||i===a.length-1||Math.abs((p.x-a[i-1].x)*(a[i+1].z-p.z)-(p.z-a[i-1].z)*(a[i+1].x-p.x))>.001).map(p=>[p.x,p.z,p.y]),7));
 bridgeTraffic.splice(0,bridgeTraffic.length,...bridgeNext);bridgeTraffic.lengthMeters=bridgeNext.lengthMeters;
+// Local loops keep the existing through-traffic and bus timetables intact.
+const expoDrive=[[313,226],[359,226],[359,275],[363,275],[363,306],[373,306],[373,311],[363,311],
+ [363,275],[359,275],[359,271],[313,271],[313,226]];
+const puxiDrive=[[-249,209],[-151,209],[-151,253],[-249,253],[-249,209]];
+const wukangDrive=[...WUKANG.road.slice().reverse(),[-234,179]];
+const historicDrive=[[-211,178],[-211,145],[-121,145],[-121,126],[-19,126]];
+CAR_ROUTES.push(
+ {id:'expo-local',samples:routeSamples(roundedRoad(expoDrive,2.8)),cars:4,lane:1,oneWay:true},
+ {id:'puxi-local',samples:routeSamples(roundedRoad(puxiDrive,2.8)),cars:4,lane:1.05},
+ {id:'wukang-local',samples:routeSamples(returningStreetLoop(wukangDrive)),cars:3,lane:0,oneWay:true},
+ {id:'historic-local',samples:routeSamples(returningStreetLoop(historicDrive,1.1)),cars:3,lane:0,oneWay:true}
+);
 const establishedRoads=ROADS.slice();
-ROADS.push(...WEST_ROADS,{id:'wukang-road',name:'武康路',width:WUKANG_ROAD_WIDTH,samples:routeSamples(WUKANG.road),regionalVoxels:true});
+ROADS.push(...WEST_ROADS,...EXPO_ROADS,{id:'wukang-road',name:'武康路',width:WUKANG_ROAD_WIDTH,samples:routeSamples(WUKANG.road),regionalVoxels:true});
 const islandLinks=BRIDGES.filter(b=>b.id==='sand'||b.id==='home');
 for(const list of [BACK_BUILDINGS,WING_BUILDINGS,DENSE_BUILDINGS,plots])for(let i=list.length-1;i>=0;i--){const b=list[i];
  if(!/^bund-(?:back|infill)/.test(b.id))continue;
@@ -269,6 +303,9 @@ for(const [index,b]of DENSE_BUILDINGS.filter(b=>b.id.startsWith('nanjing-')).ent
 for(const list of [BACK_BUILDINGS,WING_BUILDINGS,DENSE_BUILDINGS,plots])for(let i=list.length-1;i>=0;i--){const b=list[i];if(!/back|infill|density/.test(b.id))continue;let hit=false;for(let x=b.x-b.rx-1;x<=b.x+b.rx+1&&!hit;x++)for(let z=b.z-b.rz-1;z<=b.z+b.rz+1;z++)if(yuyuanReserved(x,z)||xintiandiReserved(x,z)||wukangReserved(x,z)){hit=true;break;}if(hit){REPLACED_BUILDING_IDS.add(b.id);list.splice(i,1);}}
 export const CITY_BUILDINGS=[...PUDONG_BUILDINGS,...BACK_BUILDINGS,...WING_BUILDINGS,...DENSE_BUILDINGS];
 export const ALL_BUILDINGS=[...BUND_BUILDINGS,...CITY_BUILDINGS];
+// The surveyed vacant parcel lets the rear building move north without reseeding the neighboring blocks.
+const memorialRearParcel=ALL_BUILDINGS.find(b=>b.id==='bund-infill-tight--207--92');
+Object.assign(memorialRearParcel,{x:-222,z:-111,front:-219});
 export function buildingEntrance(b,distance=2.5){const side=b.entranceSide??1;return b.entranceAxis==='z'?{x:b.x+.5,z:b.z+side*(b.rz+distance)}:{x:b.x+side*(b.rx+distance),z:b.z+.5};}
 export function layoutProtected(x,y,z){return y>=25&&ALL_BUILDINGS.some(b=>Math.abs(x-b.x)<=b.rx+1&&Math.abs(z-b.z)<=b.rz+1);}
 export function buildShell(w,b){const {x,z,h,rx,rz}=b,side=b.entranceSide??1,s=buildingStyle(b);
@@ -310,6 +347,7 @@ export function buildCity(w){
  const s=BUND_STREETS.find(s=>s.id==='nanjing');for(let x=NANJING_WEST;x<=roadX(s.z)-4;x++)for(let z=s.z-s.width;z<=s.z+s.width;z++){w.fill(x,24,z,x,24,z,3);w.set(x,25,z,Math.abs(z-s.z)<1?6:9);w.fill(x,26,z,x,34,z,0);}
  for(const b of ALL_BUILDINGS)buildShell(w,b);
  buildWestStreets(w,WEST_ROADS);
+ buildWestStreets(w,EXPO_ROADS);
  // Supported, open landing platform inside the white magnolia crown.
  w.fill(MAGNOLIA.x-7,82,MAGNOLIA.z-6,MAGNOLIA.x+7,82,MAGNOLIA.z+6,9);
  w.fill(MAGNOLIA.x-7,83,MAGNOLIA.z-6,MAGNOLIA.x+7,89,MAGNOLIA.z+6,0);
