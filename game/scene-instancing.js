@@ -165,6 +165,7 @@ export function createSceneInstances(scene,{mergeSolidColors=false}={}){
      for(let i=0;i<entries.length;i++){
       const entry=entries[i],s=entry.source,p=s.parent;
       const e=s.matrixWorld.elements;
+      if(s.frustumCulled!==entry.cachedFrustumCulled){valid=false;break;}
       if(p!==entry.cachedParent||s.visible!==entry.cachedVis||s.matrixAutoUpdate||s.geometry!==entry.origGeo||s.material!==entry.origMat||e[0]!==entry.m0||e[1]!==entry.m1||e[2]!==entry.m2||e[4]!==entry.m4||e[5]!==entry.m5||e[6]!==entry.m6||e[8]!==entry.m8||e[9]!==entry.m9||e[10]!==entry.m10||e[12]!==entry.m12||e[13]!==entry.m13||e[14]!==entry.m14){valid=false;break;}
       if(useColor){const c=entry.origMat.color;if(c.r!==entry.cr||c.g!==entry.cg||c.b!==entry.cb){valid=false;break;}}
       const flags=!p?0:p===scene?sceneVis:p.parent===scene?((sceneVis&1)|((sceneVis&2)&&p.visible?2:0)):p._siFrame===frame?p._siFlags:hierarchy(p);
@@ -187,6 +188,7 @@ export function createSceneInstances(scene,{mergeSolidColors=false}={}){
      else flags=parent._siFrame===frame?parent._siFlags:hierarchy(parent);
      const se2=source.matrixWorld.elements;
      entry.cachedParent=parent;entry.cachedVis=source.visible;entry.cachedFlags=flags;
+     entry.cachedFrustumCulled=source.frustumCulled;
      entry.m0=se2[0];entry.m1=se2[1];entry.m2=se2[2];entry.m4=se2[4];entry.m5=se2[5];entry.m6=se2[6];entry.m8=se2[8];entry.m9=se2[9];entry.m10=se2[10];entry.m12=se2[12];entry.m13=se2[13];entry.m14=se2[14];
      if(useColor){const col=origMat.color;entry.cr=col.r;entry.cg=col.g;entry.cb=col.b;}
      const attached=!!(flags&1),visible=!!(flags&2)&&source.visible;

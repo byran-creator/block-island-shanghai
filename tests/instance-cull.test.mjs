@@ -32,4 +32,28 @@ for(const frozen of [false,true]){
  holder.removeFromParent();refresh();assert(parts.every(p=>p.layers.isEnabled(0)),'Detached sources recover their original draw paths');s.add(holder);refresh();assert.equal(shared.batches[0].mesh.count,1);
  shared.dispose();
 }
-console.log(JSON.stringify({passed:true,sourceCount:1000,visibleTransformChecks:10,hiddenMirrorAndShearReturn:true,cullingOptOut:true,offscreenReplacement:true}));
+{
+ const scene=new T.Scene(),parts=[];
+ for(let i=0;i<3;i++){
+  const part=new T.Mesh(geometry,material);
+  part.position.x=500+i*.2;
+  part.updateMatrix();
+  part.matrixAutoUpdate=false;
+  scene.add(part);
+  parts.push(part);
+ }
+ const shared=createSceneInstances(scene,{mergeSolidColors:true});
+ const {mesh}=shared.batches[0];
+ const refresh=()=>{scene.updateMatrixWorld(true);shared.update(camera);};
+ refresh();
+ assert.equal(mesh.count,3,'The static instance data is cached even when the cell is offscreen');
+ assert.equal(mesh.visible,false);
+ parts[0].frustumCulled=false;
+ refresh();
+ assert(mesh.visible||parts[0].layers.isEnabled(0),'A cached static cell honors a runtime culling opt-out immediately');
+ parts[0].frustumCulled=true;
+ refresh();
+ assert.equal(mesh.visible,false,'Re-enabling culling hides the offscreen cell again');
+ shared.dispose();
+}
+console.log(JSON.stringify({passed:true,sourceCount:1000,visibleTransformChecks:10,hiddenMirrorAndShearReturn:true,cullingOptOut:true,staticCullingOptOut:true,offscreenReplacement:true}));
