@@ -12,6 +12,13 @@ function fixture(hostname,fetcher,initial){
  return {app,state,nodes,memory};
 }
 let release,fail=false,posts=0;
+
+const preview={...saved(24),mapRevision:12,edits:[],dayClock:153,yaw:.9};
+const restored=fixture('byran-creator.github.io',()=>{throw Error('Preview must use the local draft')},preview);
+assert.equal(restored.app.freshBrowserEntry,false);
+assert.deepEqual(restored.app.startupView(12).pos,preview.pos);
+assert.equal(restored.app.startupView(12).dayClock,153);
+assert.equal(restored.state.applied.length,0);
 const cloud=fixture('game.test',async(url,options)=>{if(options.method==='POST'){posts++;if(fail)throw Error('offline');return response({save:{id:'auto',kind:'auto',savedAt:saved(1).savedAt}});}if(url==='/api/saves')return new Promise(r=>release=()=>r(response({saves:[{id:'old',kind:'auto',savedAt:saved(9).savedAt}]})));return response(saved(9));});
 const continuing=cloud.app.continueLatest();await new Promise(setImmediate);assert.equal(cloud.state.applied.length,0);release();assert.equal(await continuing,true);assert.equal(cloud.state.applied[0].pos.x,9,'A slow initial list must restore exactly once instead of starting a fresh world');
 fail=true;await cloud.app.save('manual');fail=false;await cloud.app.save('manual');assert.equal(posts,2,'Network failure must not permanently disable cloud requests');assert(cloud.nodes.get('save-status').textContent.includes('云端已保存'));

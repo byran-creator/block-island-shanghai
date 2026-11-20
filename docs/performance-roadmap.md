@@ -795,3 +795,14 @@ Node 夹具的 12 / 40 / 116 名行人各与 220 名外部行人并存，六轮�
 - **外滩首次冷转 `>100ms` 尖峰边界说明**：外滩复转（`repeat-turn`）在 30Hz 档稳定 `30.02 FPS`（`p50 33.0–33.3 ms, max 35.2–36.1 ms, >100ms = 0`），在解锁 60Hz 档稳定 `60.33 FPS`（`p50 16.7 ms, p95 17.9 ms, max 18.9 ms`）；首次冷转中的 2 帧 `>100ms` 尖峰完全来自首次转向新朝向时的 WebGL 着色器编译与街景贴图首次上传，归属 `game/startup-warmup.js` 与 `game/street-texture-warmup.js`（Codex 冷加载预热分支），本轮常态优化保持职责边界不重复造轮子。
 - **13 视角像素与回归验证**：`round2-w4-proof.json` 与 `..\gemini-bench\proof-round2-w4\` 13 个昼夜/地面/地下视角全部 `err = 0`，外滩海关钟楼指针与表盘、南京路夜景霓虹、陆家嘴、豫园商街与内园夜景、地铁 2/10 号线站厅与站台画面完好；`npm run test:release` 全 88 项发布回归测试与 26 项定向模块单测全部一次通过。原始对照与截图保留于 `..\gemini-bench\round2-a1.json`、`round2-b1.json`、`round2-b2.json`、`round2-a2.json`、`round2-unlocked-a.json`、`round2-unlocked-b.json`、`round2-w4-proof.json` 及 `proof-round2-w4\`。
 
+
+
+### 2026-11-20 外滩首次转向的贴图与街道设施预热（`codex/bund-cold-turn`）
+
+基于发布源码 `5f3055a` 和线上 `1368652`。两次冷首转追踪最长约 479–576 ms。代表性样本在相邻两帧首次提交约 26.81 MiB 南京路街景贴图和 13.83 MiB 街道设施几何，没有新着色器链接。后续帧还有地形缓冲和站口牌首次提交。
+
+初次进场或恢复符合条件的外滩街面存档时，在加载收尾用朝西和西南的视锥挑选资源。先用真实批次和一像素裁剪区预绑定，再优先分批上传南京路街招、地铁出入口牌和公交站牌。沿用实时材质、画幅、抗锯齿和视距。独立相机、临时图层、裁剪区和场景回调每批恢复。按 900 ms 截止，WebGL 丢失、后台和其他入口沿用原流程。最终样本预备约 36 MiB 贴图、14.24 MiB 街道设施几何，耗时约 0.75–0.76 秒，与已有进场准备重叠。
+
+同机 Intel Iris Xe 无头 Edge、均衡档、1055×487、MSAA、far 270。读档只注入隔离的测试档，读取真实欢迎页，固定路线时钟。最终构建 `game-4KVYIBWT.js` 的读档样本首转约 25.0 FPS、最长 113.6 ms，复转 29.92 FPS，从点击到首帧约 8.09 秒。关闭预热的相同读档流程为 15.77 FPS、462.8 ms、复转 29.90 FPS、约 8.76 秒，单对的进场耗时差包含构建和驱动波动。新开局路线首转约 24.63 FPS、最长 101.8 ms，复转 29.92 FPS；随后南京路复转 30.05 FPS。首转仍有长帧，手机帧率未由此对照验证。启动、存档和欢迎页专项回归通过。
+
+QA 原始记录 `bund-cold-base-resources.json`、`bund-cold-base-owners.json`、`bund-restored-final-a.json`、`bund-restored-priority-b.json` 和 `bund-fresh-priority-b.json`。复跑脚本 `codex-bund-cold-bench.mjs` 使用 `--restored-bund` 检查存档入口，`--no-bund-warmup` 关闭测试预热，`--resources` 单独诊断上传归属。

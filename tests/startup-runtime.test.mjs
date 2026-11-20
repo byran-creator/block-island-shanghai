@@ -6,6 +6,55 @@ import {generateWorld} from '../game/world-generation.js';
 import {VoxelWorld} from '../game/world.js';
 import {changedEditChunks} from '../game/edited-chunks.js';
 import {createMetroVisuals} from '../game/metro-visuals.js';
+import {warmBundStreet} from '../game/startup-view-warmup.js';
+
+{
+ const scene=new T.Scene(),street=new T.Group(),light=new T.AmbientLight();
+ const camera=new T.PerspectiveCamera(64,2,.1,100),foot={x:0,y:26,z:0};
+ const day=new T.CanvasTexture({width:32,height:16}),night=new T.CanvasTexture({width:32,height:16});
+ const sign=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:day})),duplicate=sign.clone();
+ const furniture=new T.Mesh(new T.BoxGeometry(),new T.MeshLambertMaterial()),offscreen=furniture.clone();
+ for(const mesh of [sign,duplicate,furniture])mesh.position.set(-10,27,6);
+ furniture.name=offscreen.name='street-furniture';
+ offscreen.position.set(10,27,-6);
+ scene.add(street,light);
+ street.add(sign,duplicate,furniture,offscreen);
+ scene.updateMatrixWorld(true);
+ const signMaps=new Map([[sign,night],[duplicate,night]]),textures=[],scissor=new T.Vector4(3,4,100,80);
+ let test=false,fail=false,afterCalls=0,deletedFences=0;
+ const before=()=>{},after=(renderer,root,view)=>{afterCalls++;assert.equal(view.layers.mask,1);};
+ scene.onBeforeRender=before;
+ scene.onAfterRender=after;
+ const gl={isContextLost:()=>false,fenceSync:()=>({}),flush(){},clientWaitSync:()=>1,ALREADY_SIGNALED:1,deleteSync(){deletedFences++;}};
+ const renderer={
+  getContext:()=>gl,getRenderTarget:()=>null,properties:{get:()=>({})},initTexture:texture=>textures.push(texture),
+  getScissor:result=>result.copy(scissor),setScissor:(x,y,z,w)=>x.isVector4?scissor.copy(x):scissor.set(x,y,z,w),
+  getScissorTest:()=>test,setScissorTest:enabled=>{test=enabled;},
+  render(root,view){
+   root.onBeforeRender(this,root,view,null);
+   assert(view.layers.test(furniture.layers)&&view.layers.test(light.layers));
+   assert(!view.layers.test(sign.layers)&&!view.layers.test(offscreen.layers));
+   assert(test&&scissor.z===1&&scissor.w===1);
+   if(fail)throw Error('driver failure');
+   root.onAfterRender(this,root,view);
+  }
+ };
+ const warm=()=>warmBundStreet(renderer,scene,camera,foot,[street],signMaps,()=>true);
+ const prepared=await warm();
+ assert(prepared.ready&&prepared.geometry===1&&prepared.textures===1);
+ assert.deepEqual(textures,[night],'The restored time selects one shared texture without swapping a material');
+ assert.equal(sign.material.map,day);
+ assert.equal(deletedFences,2);
+ fail=true;
+ await assert.rejects(warm(),/driver failure/);
+ assert.equal(afterCalls,2,'Scene cleanup still runs when the driver throws');
+ assert.equal(scene.onBeforeRender,before);
+ assert.equal(scene.onAfterRender,after);
+ assert([camera,light,furniture,sign,offscreen].every(node=>node.layers.mask===1));
+ assert(!test&&scissor.equals(new T.Vector4(3,4,100,80)));
+ const cancelled=await warmBundStreet(renderer,scene,camera,foot,[street],signMaps,()=>false);
+ assert.equal(cancelled.textures+cancelled.geometry,0);
+}
 
 const digest=a=>createHash('sha256').update(a).digest('hex');
 const expected=new VoxelWorld(),hash=digest(expected.data),surfaceHash=digest(new Uint8Array(expected.surface.buffer));
