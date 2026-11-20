@@ -759,3 +759,39 @@ Node 夹具的 12 / 40 / 116 名行人各与 220 名外部行人并存，六轮�
 - 近处交互与远近恢复验证通过：豫园 44 盏灯笼离屏停摆、入画恢复并追赶相位，摊位交互与 65 人群步行正常；地铁 4 座站厅及非额外列车按 45 米门限显隐，隐藏站延后上传并于显身同帧刷新倒计时、换乘与进出站正常；陆生动物 316 米外按 5 Hz 连续行进 0.55 米不冻结，走近 <=140 米恢复 60 Hz；隐身跳过矩阵对象显身同帧位置同步无滞后；外滩灯光秀退出还原干净。
 - 回归结果：`npm run test:release` 全 88 项、10 项区域/合批补充单测及 `interaction-routing`、`night-enemy`、`survival-camp` 全部通过（全量 `npm test` 另含基线已过期的 `city-routes`、`metro`、`harbour-streets`、`bridge-media-alignment` 4 项非发布测试未通过）。
 - 复现脚本与原始输出：可用 `node scripts/bench-sustained.mjs --build=baseline|candidate --out=<path> --spots=bund,nanjing,lujiazui [--pixel-proof --proof-dir=<dir>]` 复跑；原始 JSON 与截图留存于分支外目录 `..\gemini-bench\final-a1.json`、`final-b1.json`、`final-b2.json`、`final-a2.json`、`wave3-1.json` 与 `proof-wave3\`。
+
+### 2026-11-20 第二轮常态深度降耗、静动分批与解锁 60Hz 对照（`codex/gemini-performance`）
+
+基于 `bbcb175`，在完成 UI 按键尺寸核对还原并保持 `1055×487`（`844×390 @ DPR 1.25`）、开启 MSAA 与 `far = 270` 同画质/同人数/同视距前提下，继续深挖 `renderer.render` 绘制提交、`scene-instancing` 逐帧重打包与 `bufferSubData`、以及矩阵树遍历开销：
+
+1. **UI 按键与地图控件尺寸核对还原（`7ef0d0e..HEAD`）**：逐项对比 `game/index.html`、`game/style.css` 与 `game/city-map.css` 差异，确认右上角快捷按钮（`#hud-top-actions`）、左上角任务追踪框（`#quest-tracker`）、底部快捷栏（`#hotbar`）及手机虚拟按键在 `7ef0d0e..HEAD` 均为 `0px` 改动；放大项均集中于 `game/city-map.css`（提交 `fb05c13`）。已将桌面小地图（`150px`）、地图缩放按钮（`.map-zoom button` `30×30px` / `13px`）、大图标题（`#map-dialog .map-sidebar h2` `22px`，触控/横屏 `16px`）及传送按钮（`.map-destinations button` `min-height:28px; font-size:12px`，触控 `11px`，强制横屏 `24px`/`10px`）退回原版紧凑尺寸，保留大图布局与传送功能。
+2. **调色板合批与绘制提交深度压缩（Wave 1 & 4）**：`game/mesh-batch.js` 扩展 `coloredMaterials`/`instPaletteMaterials` 同时支持无纹理纯色 `MeshLambertMaterial` 与 `MeshBasicMaterial`（保持 `packStatic: true` 下实例化材质类型匹配）并提供 `batchStockSeries`；`game/nanjing-baked-light.js` 支持 `userData.skipLightBake` 豁免已带真实顶点色的合批网格；`game/city-products.js` 默认启用 64m 单元合批（可互动摊位/餐桌陈列传 `batch: false` 保留独立显隐）；`game/city-activity.js`、`game/city-traffic.js`、`game/peace-restaurant.js`、`game/yuyuan.js`（排除 `#ffc107` 夜间呼吸灯芯）、`game/yuyuan-garden-assets.js`、`game/yuyuan-classic-assets.js`、`game/metro.js`（排除 `#303537` 扶梯踏板并在 `batchStationDetails === false` 时旁路）、`game/customs-clock.js`（合并 4 面静态金属外圈与轴盖）合并静态纯色构件；`game/game.js` 在主相机开启 `camera.userData.probeYuyuanExpandedCull = true` 激活豫园西墙遮挡与紧凑包围盒视锥裁剪（不改动 `voxel-wall-occlusion.js` 默认开关以兼容单测）。
+3. **实例静/动分批、空间分格与 `ownerRuns` 隐藏子树 O(1) 跳过（Wave 2 & 4）**：`game/scene-instancing.js` 在 WebGL 下开启 `mergeSolidColors: true`，按静态链 `isStaticChain` 将候选拆分为静态 `'S'`（64m 空间单元格 + 整格包围球粗裁剪 + `StaticDrawUsage`，仅在静态校验失效时重打包，常态移动/转头 0 次 `bufferSubData`）与动态 `'D'`，并将 `'D'` 批次按连续 DFS 归属划分为 `ownerRuns`，当父容器或 `skipHiddenMatrices` 祖先处于挂载且隐藏状态（`(ownerFlags & 3) === 1`）时 O(1) 整段跳过，同父兄弟直接复用 `ownerFlags`，保留视锥裁剪后的 `supportedTransform` 行列式校验及 `gpuSyncedCount`/`dirtyCount` 脏尾同步。
+4. **刚体子节点与静态子树矩阵冻结、模拟与扶梯局部上传优化（Wave 2–3）**：`game/game.js` 在首帧 `updateMatrixWorld(true)` 后通过 `freezeStaticSubtrees` 跳过全静态子树递归，并冻结各类静态容器根与 NPC/车辆/游船/黄包车刚体子节点（保留 `photographer-pose.js` 相机位移动画）；`game/yuyuan-garden-assets.js` 修正飞燕初始坐标并在计算 `animBounds` 前执行 `animateGarden(0)`，消除在外滩/南京路误触发豫园喷泉粒子上传；`game/metro.js` 对扶梯 `treadBatch` 按 `addUpdateRange` 仅上传 38 米内或地下可见坡道区间；`game/traffic-contacts.js`、`game/street-crowd.js` 改用整数键与对象池消除每帧字符串/数组分配。
+
+同一机器接通电源（`BatteryStatus=2`，Windows 平衡电源计划）、Intel Iris Xe 无头 Edge、`1055×487`、MSAA、`far = 270`，分别执行 30Hz 固定路线时钟 `A1 (bbcb175) → B1 (candidate) → B2 → A2` 四轮对称交替测试，以及解锁 60Hz（`#mobile-quality-choice = clear`，同分辨率/MSAA/`far=270`）`A vs B` 上限帧率对照，全程 `errors = []`：
+
+#### 1. 30Hz 对称 A/B/B/A 两轮均值（`round2-a1/b1/b2/a2.json`）
+
+| 地点 | 整体 FPS（A→B） | 步行 / 首转 / 复转 / 持续跑 FPS | 工作耗时中位 `workMed` (ms) | 工作耗时 `workP95` (ms) | GPU 中位 / P95 (ms) | 步行绘制调用（A→B） | 步行 `subData` 次 / KB（A→B） |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 外滩 | 27.21 → **27.62** | 30.02→**30.02** / 19.19→**20.34** / 29.93→**30.02** / 30.05→29.98 | 19.25 → **12.10** (**-37.1%**) | 29.00 → **18.90** (**-34.8%**) | 9.39/16.22 → **8.97/13.07** | 1124 → **627** (**-44.2%**) | 196.6 (152.6 KB) → **34.4 (123.1 KB)** (**-82.5%**) |
+| 南京路 | 29.77 → **29.99** | 29.93→**29.96** / 30.05→**30.08** / 29.94→**30.00** / 29.29→**29.98** | 17.30 → **11.20** (**-35.3%**) | 28.60 → **18.30** (**-36.0%**) | 8.19/20.99 → 8.43/23.05 | 628 → **347** (**-44.8%**) | 98.1 (104.8 KB) → **28.7 (41.5 KB)** (**-70.7%**) |
+| 陆家嘴 | 29.62 → **29.99** | 29.96→**30.04** / 28.25→**29.96** / 30.05→**30.08** / 30.03→29.92 | 22.45 → **13.40** (**-40.3%**) | 32.75 → **21.50** (**-34.4%**) | 11.01/23.04 → **10.10/18.88** | 1304 → **684** (**-47.6%**) | 202.1 (196.1 KB) → **40.6 (119.2 KB)** (**-79.9%**) |
+
+- 30Hz 关键分项 `topCpu` `selfMed`（两轮均值，括号内为 `wallMed`）：
+  - **外滩**：`render` `7.65 → 3.95 ms`（`wall 11.70 → 7.10`）、`matrices` `1.90 → 1.25 ms`、`instances` `1.85 → 1.65 ms`、`traffic` `1.00 → 0.75 ms`、`yuyuan-ambient-walkers` `0.65 → 0.00 ms`、`garden` `0.50 → 0.20 ms`（`wall 1.10 → 0.20`）。
+  - **南京路**：`render` `5.35 → 2.80 ms`（`wall 9.70 → 6.05`）、`matrices` `2.15 → 1.35 ms`、`instances` `1.70 → 1.50 ms`、`traffic` `1.25 → 0.80 ms`、`garden` `0.40 → 0.20 ms`。
+  - **陆家嘴**：`render` `9.80 → 4.75 ms`（`wall 14.65 → 8.05`）、`matrices` `2.30 → 1.45 ms`、`instances` `1.95 → 1.80 ms`、`traffic` `1.20 → 0.90 ms`、`yuyuan-ambient-walkers` `0.70 → 0.00 ms`、`garden` `0.50 → 0.20 ms`（`wall 1.15 → 0.20`）。
+
+#### 2. 解锁 60Hz（`clear` 档，同 `1055×487`/MSAA/`far=270`）上限帧率对照（`round2-unlocked-a/b.json`）
+
+| 地点 | 整体 FPS（A→B） | 步行 FPS / p50 / p95 (ms) | 复转 FPS / p50 / p95 (ms) | 持续跑 FPS / p50 / p95 (ms) | 工作耗时 `workMed` / `P95` (ms) | 步行绘制调用（A→B） | 步行 `subData` 次（A→B） |
+| --- | ---: | --- | --- | --- | ---: | ---: | ---: |
+| 外滩 | 43.79 → **48.53** | 54.06 → **60.06** (16.5 / 19.1) | 54.29 → **60.33** (16.7 / 17.9) | 52.09 → **60.04** (16.7 / 18.7) | 17.80/22.70 → **12.70/18.00** | 1140 → **641** (**-43.8%**) | 194.8 → **33.8** (**-82.6%**) |
+| 南京路 | 53.23 → **55.90** | 59.44 → **60.01** (17.1 / 19.4) | 51.07 → **57.18** (16.8 / 24.3) | 59.98 → **59.74** (16.6 / 18.5) | 15.70/24.00 → **13.00/19.20** | 643 → **358** (**-44.3%**) | 100.8 → **27.7** (**-72.5%**) |
+| 陆家嘴 | 50.76 → **58.55** | 48.12 → **59.71** (16.5 / 18.3) | 52.51 → **59.92** (16.5 / 18.4) | 52.49 → **58.92** (16.6 / 19.4) | 19.20/23.30 → **13.30/15.30** | 1309 → **685** (**-47.7%**) | 208.1 → **43.6** (**-79.0%**) |
+
+- **外滩首次冷转 `>100ms` 尖峰边界说明**：外滩复转（`repeat-turn`）在 30Hz 档稳定 `30.02 FPS`（`p50 33.0–33.3 ms, max 35.2–36.1 ms, >100ms = 0`），在解锁 60Hz 档稳定 `60.33 FPS`（`p50 16.7 ms, p95 17.9 ms, max 18.9 ms`）；首次冷转中的 2 帧 `>100ms` 尖峰完全来自首次转向新朝向时的 WebGL 着色器编译与街景贴图首次上传，归属 `game/startup-warmup.js` 与 `game/street-texture-warmup.js`（Codex 冷加载预热分支），本轮常态优化保持职责边界不重复造轮子。
+- **13 视角像素与回归验证**：`round2-w4-proof.json` 与 `..\gemini-bench\proof-round2-w4\` 13 个昼夜/地面/地下视角全部 `err = 0`，外滩海关钟楼指针与表盘、南京路夜景霓虹、陆家嘴、豫园商街与内园夜景、地铁 2/10 号线站厅与站台画面完好；`npm run test:release` 全 88 项发布回归测试与 26 项定向模块单测全部一次通过。原始对照与截图保留于 `..\gemini-bench\round2-a1.json`、`round2-b1.json`、`round2-b2.json`、`round2-a2.json`、`round2-unlocked-a.json`、`round2-unlocked-b.json`、`round2-w4-proof.json` 及 `proof-round2-w4\`。
+

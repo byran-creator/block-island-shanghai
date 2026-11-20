@@ -22,6 +22,7 @@ function argValue(prefix,fallback=null){
 
 const buildKind=argValue('--build=','candidate');
 if(!['baseline','candidate'].includes(buildKind))throw Error('Invalid --build=baseline|candidate');
+const unlocked=process.argv.includes('--unlocked');
 const outPath=argValue('--out=',path.resolve(repoRoot,'..','gemini-bench',`bench-${buildKind}-${Date.now()}.json`));
 const spotNames=argValue('--spots=','bund,nanjing,lujiazui').split(',').filter(Boolean);
 const pixelProof=process.argv.includes('--pixel-proof');
@@ -43,7 +44,9 @@ const SPOTS={
 };
 
 for(const s of spotNames)if(!Object.hasOwn(SPOTS,s))throw Error('Unknown spot: '+s);
-const buildDir=buildKind==='baseline'?baselineBuildDir:candidateBuildDir;
+const defaultBuildDir=buildKind==='baseline'?baselineBuildDir:candidateBuildDir;
+const customBuildDir=argValue('--build-dir=',null);
+const buildDir=customBuildDir?path.resolve(process.cwd(),customBuildDir):defaultBuildDir;
 if(!existsSync(path.join(buildDir,'index.html')))throw Error('Missing build directory: '+buildDir);
 
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.mp3':'audio/mpeg','.gz':'application/gzip','.bin':'application/octet-stream'};
@@ -188,6 +191,10 @@ try{
   const clock=document.getElementById('time-paused');
   clock.checked=true;
   clock.onchange({target:clock});
+  if(${unlocked}){
+   const mq=document.getElementById('mobile-quality-choice');
+   if(mq){mq.value='clear';mq.dispatchEvent(new Event('change'));}
+  }
   g.setTime(720);
   const gl=g.renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info');
   return {
@@ -195,6 +202,7 @@ try{
    canvas:[gl.canvas.width,gl.canvas.height],
    aa:gl.getContextAttributes().antialias,
    far:g.camera.far,
+   quality:document.getElementById('mobile-quality-choice')?.value??null,
    gpu:gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL??gl.RENDERER),
    entry:document.getElementById('game-entry').dataset.src,
    locked:!!document.pointerLockElement
@@ -254,7 +262,7 @@ try{
    let count=0,previous=0,shiftDown=false,wDown=false;
    const key=(type,code)=>document.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,cancelable:true}));
    const origRender=g.renderer.render;
-   window.qaSetRouteClock(true);
+   if(!${unlocked})window.qaSetRouteClock(true);
 
    await new Promise((resolve,reject)=>{
     const finish=()=>{
@@ -399,7 +407,7 @@ try{
   }
  }
 
- const output={buildKind,buildDir,browser:browserInfo.product,setup,results,proofViews};
+ const output={buildKind,buildDir,unlocked,browser:browserInfo.product,setup,results,proofViews};
  await writeFile(outPath,JSON.stringify(output,null,2));
  for(const [name,r] of Object.entries(results)){
   console.log(JSON.stringify({

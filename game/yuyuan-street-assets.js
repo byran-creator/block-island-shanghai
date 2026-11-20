@@ -264,6 +264,7 @@ export function createYuyuanStreetAssets(root,{cube,mat,board,getPos=null,simula
   box(g, '#d82d22', 0, -0.82*scale, 0, .05*scale, .36*scale, .05*scale);
   disk(g, gold, 0, -0.64*scale, 0, .06*scale, .025*scale);
 
+  g.updateMatrixWorld(true);for(const c of g.children)c.matrixAutoUpdate=false;
   swayingObjects.push({group: g, phase: phaseOffset, speed: 1.6, maxAngleZ: 0.08, maxAngleX: 0.05, type: 'lantern'});
   return g;
  }
@@ -552,6 +553,7 @@ export function createYuyuanStreetAssets(root,{cube,mat,board,getPos=null,simula
    box(flagGroup, gold, poleDir*(poleLen-.2), -1.26, 0, .025, .05, .66);
    box(flagGroup, '#d42d22', poleDir*(poleLen-.2), -1.34, 0, .02, .12, .6);
   }
+  flagGroup.updateMatrixWorld(true);for(const c of flagGroup.children)c.matrixAutoUpdate=false;
   swayingObjects.push({group: flagGroup, phase: x*1.9+z*2.7, speed: 2.1, maxAngleZ: 0.11, maxAngleX: 0.05, type: 'flag'});
 
   // Hanging lanterns placed flanking outside signboard boundaries to never block calligraphy text
@@ -857,7 +859,7 @@ export function createYuyuanStreetAssets(root,{cube,mat,board,getPos=null,simula
   }else districtNear=true;
   // Visibility must update while paused or before the animation throttle yields.
   for(const sl of shopLights)sl.visible=night&&districtNear;
-  if(dt>0&&simulationInterest&&!swayBounds.isEmpty()&&!simulationInterest.seesBox(swayBounds)){swaySkipped=true;return;}if(!swaySkipped&&animTimer < 0.033) return;swaySkipped = false;
+  if(dt>0&&simulationInterest&&!swayBounds.isEmpty()&&!simulationInterest.seesBox(swayBounds,95)){swaySkipped=true;return;}if(!swaySkipped&&animTimer < 0.033) return;swaySkipped = false;
   animTimer = 0;
   const t = clock;
   // 1. Lanterns & flags sway gently in the breeze

@@ -128,26 +128,26 @@ export function createCityActivity({scene,world,getPos,getState,teleport,lookAt=
   cube(root,'#7a1d26',b.x-1.8,26.96,b.z,2.1,.04,1.3);
   cube(root,'#caa54f',b.x-1.8,27.16,b.z,1.25,.36,.75);
   cube(root,'#5e121b',b.x-1.8,27.36,b.z,1.2,.03,.7);
-  const featureUnit=createProduct(featBp.product);featureUnit.scale.setScalar(.52);featureUnit.position.set(b.x-1.8,27.4,b.z);root.add(featureUnit);
+  const featureUnit=createProduct(featBp.product,{batch:false});featureUnit.scale.setScalar(.52);featureUnit.position.set(b.x-1.8,27.4,b.z);root.add(featureUnit);
   // Surrounding signature goods on lower island tier
   for(const [idx,dx]of [[-0.65,-0.3],[0.65,-0.3],[-0.65,0.3],[0.65,0.3]].entries()){
    const itemKind=idx===0?featBp.product:idx===1?'casket':idx===2?featBp.product:'vase';
-   const u=createProduct(itemKind);u.scale.setScalar(.44);u.position.set(b.x-1.8+dx[0],27.02,b.z+dx[1]);root.add(u);
+   const u=createProduct(itemKind,{batch:false});u.scale.setScalar(.44);u.position.set(b.x-1.8+dx[0],27.02,b.z+dx[1]);root.add(u);
   }
   // Back-wall multi-tier grand vitrine display (背墙通顶多宝格展品)
   for(let col=-1.8;col<=1.8;col+=1.2){
-   const bUnit=createProduct(featBp.product);bUnit.scale.setScalar(.42);bUnit.position.set(b.x-.6+col,27.66,backZ+side*.38);root.add(bUnit);
-   const tUnit=createProduct(Math.abs(col)<.5?'casket':'vase');tUnit.scale.setScalar(.4);tUnit.position.set(b.x-.6+col,28.36,backZ+side*.38);root.add(tUnit);
-   const lUnit=createProduct('gift');lUnit.scale.setScalar(.4);lUnit.position.set(b.x-.6+col,26.96,backZ+side*.38);root.add(lUnit);
+   const bUnit=createProduct(featBp.product,{batch:false});bUnit.scale.setScalar(.42);bUnit.position.set(b.x-.6+col,27.66,backZ+side*.38);root.add(bUnit);
+   const tUnit=createProduct(Math.abs(col)<.5?'casket':'vase',{batch:false});tUnit.scale.setScalar(.4);tUnit.position.set(b.x-.6+col,28.36,backZ+side*.38);root.add(tUnit);
+   const lUnit=createProduct('gift',{batch:false});lUnit.scale.setScalar(.4);lUnit.position.set(b.x-.6+col,26.96,backZ+side*.38);root.add(lUnit);
   }
   // Side vitrine products (侧墙展柜陈列)
   for(const sz of [-1.2,-.4,.4,1.2]){
-   const sUnit=createProduct(featBp.product);sUnit.scale.setScalar(.42);sUnit.position.set(b.x-3.2,27.65,b.z+sz);root.add(sUnit);
+   const sUnit=createProduct(featBp.product,{batch:false});sUnit.scale.setScalar(.42);sUnit.position.set(b.x-3.2,27.65,b.z+sz);root.add(sUnit);
   }
   // Window showcase feature items (临街橱窗陈列)
   for(const sideCase of [-1,1]){
    const cx=front.x+sideCase*(1.4+sideW/2);
-   const winUnit=createProduct(featBp.product);winUnit.scale.setScalar(.46);winUnit.position.set(cx,26.95,front.z+side*.06);root.add(winUnit);
+   const winUnit=createProduct(featBp.product,{batch:false});winUnit.scale.setScalar(.46);winUnit.position.set(cx,26.95,front.z+side*.06);root.add(winUnit);
   }
   // Interior brand lacquer plaque on back wall
   board(name+' · '+(featBp.craft||'老字号品牌'),brand.border,b.x-.6,28.62,backZ+side*.22,3.2,.72,side>0?0:Math.PI,false,i,'horizontal');
@@ -180,7 +180,7 @@ export function createCityActivity({scene,world,getPos,getState,teleport,lookAt=
   for(let level=1;level<Math.min(b.h,13);level++)for(const dx of [-b.rx+1,b.rx-1]){const a=shopSignAnchor(b,26+level,dx);neons.push(cube(root,color,a.x,a.y,a.z,.09,.95,.06,true));}
   if(i%4===0){const light=new THREE.PointLight(color,7,12,1.5);light.position.set(b.x+.5,29,front.z+side*2);root.add(light);shopLights.push(light);}
  }
- function person(i,parent=root,role='visitor'){const r=new THREE.Group(),shirt=['#6cd9de','#d66c8e','#eee5d4','#8f9fc9','#dfad5b'][i%5];cube(r,shirt,0,1,0,.45,.64,.28);cube(r,'#dcb08d',0,1.52,0,.34,.35,.33);cube(r,'#40352e',0,1.72,0,.36,.08,.35);const arms=[],legs=[];for(const side of [-1,1]){const arm=cube(r,shirt,side*.29,1.02,0,.15,.55,.18);arms.push(arm);legs.push(cube(r,'#43516b',side*.13,.36,0,.17,.7,.2));}styleNpc({root:r,torso:r.children[0],head:r.children[1],hair:r.children[2],arms,legs},i,role);parent.add(r);return {root:r,arms,legs};}
+ function person(i,parent=root,role='visitor'){const r=new THREE.Group(),shirt=['#6cd9de','#d66c8e','#eee5d4','#8f9fc9','#dfad5b'][i%5];cube(r,shirt,0,1,0,.45,.64,.28);cube(r,'#dcb08d',0,1.52,0,.34,.35,.33);cube(r,'#40352e',0,1.72,0,.36,.08,.35);const arms=[],legs=[];for(const side of [-1,1]){const arm=cube(r,shirt,side*.29,1.02,0,.15,.55,.18);arms.push(arm);legs.push(cube(r,'#43516b',side*.13,.36,0,.17,.7,.2));}styleNpc({root:r,torso:r.children[0],head:r.children[1],hair:r.children[2],arms,legs},i,role);r.updateMatrixWorld(true);const movingLimbs=new Set([...arms,...legs]);for(const c of r.children)if(!movingLimbs.has(c))c.traverse(o=>{o.matrixAutoUpdate=false;});parent.add(r);return {root:r,arms,legs};}
  for(const [index,b]of fronts.entries()){const i=b.streetIndex??index;if(i%3!==0)continue;const side=b.entranceSide,indoor=i%12!==0,x=b.x+2.4,z=indoor?b.z:side>0?63.1:69.9;
   if(overlaps(world,x,26,z))continue;
   const brand=HERITAGE_BRANDS[i%HERITAGE_BRANDS.length];
@@ -202,13 +202,13 @@ export function createCityActivity({scene,world,getPos,getState,teleport,lookAt=
    let awningMat=awningMats.get(brand.color);if(!awningMat){awningMat=new THREE.MeshLambertMaterial({map:getStripedAwningTexture(brand.color,'#fefcf5')});awningMats.set(brand.color,awningMat);}const awning=cube(stall,brand.color,0,2.5,0,2.6,.16,1.5);awning.material=awningMat;
    for(const dx of [-1.1,1.1])cube(stall,'#7b8e99',dx,1.7,.6,.07,1.5,.07);
   }
-  const stock=[];for(let j=0;j<6;j++){const unit=createProduct(product);unit.scale.setScalar(.52);unit.position.set((j%3-1)*.7,1.01,(Math.floor(j/3)-.5)*.5);stall.add(unit);stock.push(unit);}
+  const stock=[];for(let j=0;j<6;j++){const unit=createProduct(product,{batch:false});unit.scale.setScalar(.52);unit.position.set((j%3-1)*.7,1.01,(Math.floor(j/3)-.5)*.5);stall.add(unit);stock.push(unit);}
   stalls.push({x,z,rx:1.5,rz:.9});
   const vendor=person(i,root,'vendor');vendor.root.position.set(x,26,z-side*.95);vendor.root.rotation.y=side>0?Math.PI:0;
   vendors.push({id:b.id,x,z,name:indoor?brand.name+' · '+bp.name:(i%2===0?'老上海生煎摊':'泰康鲜肉月饼摊'),food,product,indoor,building:b,stock,remaining:6,root:vendor.root});
   board(indoor?(brand.name+' · '+bp.craft):(i%2===0?'老上海生煎 · 非遗名点':'泰康名点 · 鲜肉月饼'),brand.border,x,indoor?28.6:28.05,z-side*.78,2.7,.68,side>0?0:Math.PI,false,i,'horizontal');
   const customer=person(i+7);customer.root.position.set(x,26,z+side*1.25);customer.root.rotation.y=side>0?0:Math.PI;
-  const parcel=createProduct(product);parcel.scale.setScalar(.5);parcel.position.set(.38,food?1.35:.6,-.1);customer.root.add(parcel);
+  const parcel=createProduct(product,{batch:false});parcel.scale.setScalar(.5);parcel.position.set(.38,food?1.35:.6,-.1);parcel.updateMatrixWorld(true);parcel.traverse(o=>{if(o!==parcel)o.matrixAutoUpdate=false;});customer.root.add(parcel);
   customer.startX=x;customer.startZ=z+side*1.25;customer.side=side;customer.cycleTime=20+(i*3)%10;
   tourists.push({...customer,kind:food?'eat':'shop',parcel,stationary:true,phase:i});
  }
@@ -231,7 +231,7 @@ export function createCityActivity({scene,world,getPos,getState,teleport,lookAt=
  }
  const ferry=new THREE.Group();ferry.name='huangpu-passenger-ferry';scene.add(ferry);cube(ferry,'#e4ebed',0,.45,0,5.4,.9,11);cube(ferry,'#3c91ba',0,.2,0,5.5,.35,11.1);cube(ferry,'#f0ece1',0,1.4,0,4.5,1.35,8.4);cube(ferry,'#d1e7ea',0,2.25,0,4.9,.18,9);cube(ferry,'#f4f3e8',0,2.8,-2.8,3.8,1.1,2.7);
  for(const side of [-1,1]){cube(ferry,'#7bb7cb',side*2.27,1.58,0,.06,.7,7);cube(ferry,'#cedcde',side*2.35,2.65,1,.09,.75,6.2);for(let z=-3;z<=3;z++)cube(ferry,'#e9f2ef',side*2.37,1.58,z,.09,.85,.1);}
- cube(ferry,'#456475',0,3.45,-2.8,4,.16,2.9);for(let i=0;i<6;i++){const guest=person(80+i,ferry);guest.root.position.set(i%2?1.2:-1.2,2.35,i%3*1.4-.4);guest.root.scale.setScalar(.65);}const ferryLamps=[cube(ferry,'#fa8c86',-2.5,1.3,-4.4,.18,.18,.2,true),cube(ferry,'#a8edca',2.5,1.3,-4.4,.18,.18,.2,true)];
+ cube(ferry,'#456475',0,3.45,-2.8,4,.16,2.9);for(let i=0;i<6;i++){const guest=person(80+i,ferry);guest.root.position.set(i%2?1.2:-1.2,2.35,i%3*1.4-.4);guest.root.scale.setScalar(.65);}const ferryLamps=[cube(ferry,'#fa8c86',-2.5,1.3,-4.4,.18,.18,.2,true),cube(ferry,'#a8edca',2.5,1.3,-4.4,.18,.18,.2,true)];ferry.updateMatrixWorld(true);for(const c of ferry.children)c.traverse(o=>{o.matrixAutoUpdate=false;});
  // The main tower has a white petal crown around an unobstructed landing pad.
  const heli=new THREE.Group();heli.name='magnolia-parked-helicopter';heli.position.set(MAGNOLIA.x-1.5,83,MAGNOLIA.z-1);root.add(heli);
  cube(heli,'#dfeaf0',0,1.4,0,2,1.55,3.4);cube(heli,'#61a9c0',0,1.55,-1.75,1.8,.9,.1);cube(heli,'#cedce2',0,1.5,3.2,.4,.45,4.2);cube(heli,'#dbad65',0,2.4,5.1,.2,1.6,1.1);for(const side of [-1,1])cube(heli,'#455966',side*1.1,.22,.3,.15,.16,4);cube(heli,'#445764',0,2.55,0,.18,.8,.18);cube(heli,'#657d88',0,2.9,0,9.5,.09,.18);cube(heli,'#657d88',0,2.9,0,.18,.09,9.5);
@@ -328,6 +328,18 @@ export function createCityActivity({scene,world,getPos,getState,teleport,lookAt=
   const v=nearestVendor(),port=landings.find(s=>Math.hypot(getPos().x-s.x,getPos().z-s.z)<3&&Math.abs(getPos().y-26)<2),cityPrompt=$('city-prompt');updateHudHidden(cityPrompt,!(v||port||ride));updateHudText(cityPrompt,ride?'轮渡过江中 · 抵达自动下船':port?'V 搭乘轮渡 · '+port.name:v?'V '+(v.indoor?'店内购物':'逛摊位')+' · '+v.name:'');
  }
  const moving=new Set([...tourists,...vendors,...bundWalkers].map(p=>p.root).concat(vendors.flatMap(v=>v.stock),heli,signs.map(s=>s.mesh),neons,shopLights));
- batchMeshes(root,staticMeshes(root,moving),'street-furniture');neons.splice(0,neons.length,...batchMeshes(root,neons,'street-neon'));
+ const furniture=staticMeshes(root,moving),solidPalette=new Set();
+ for(const m of furniture){const mat=m.material;if(mat&&!mat.transparent&&mat.opacity===1&&!mat.map&&!mat.vertexColors&&(mat.isMeshBasicMaterial||(mat.isMeshLambertMaterial&&mat.emissive.r===0&&mat.emissive.g===0&&mat.emissive.b===0)))solidPalette.add(mat);}
+ const furnitureBatches=batchMeshes(root,furniture,'street-furniture',solidPalette,false,48);
+ for(const b of furnitureBatches)if(b.geometry?.attributes?.color)b.userData.skipLightBake=true;
+ const neonPalette=new Set(neons.map(m=>m.material).filter(m=>m?.isMeshBasicMaterial&&!m.transparent&&m.opacity===1&&!m.map&&!m.vertexColors));
+ const neonBatches=batchMeshes(root,neons,'street-neon',neonPalette,false,64);
+ for(const b of neonBatches)if(b.geometry?.attributes?.color)b.userData.skipLightBake=true;
+ neons.splice(0,neons.length,...neonBatches);
+ root.updateMatrixWorld(true);
+ const movingTop=new Set([...tourists,...vendors,...bundWalkers].map(p=>p.root).concat(heli));
+ for(const c of root.children)if(!movingTop.has(c))c.traverse(o=>{o.matrixAutoUpdate=false;});
+ for(const v of vendors){v.root.updateMatrixWorld(true);for(const c of v.root.children)c.traverse(o=>{o.matrixAutoUpdate=false;});}
+ root.matrixAutoUpdate=false;
  tick(0);return {tick,profileSubjects:[[nearbyVehicles,'refresh','city-vehicle-index'],[busFlow,'tick','city-bus-passengers'],[crowd,'tick','city-nanjing-walkers'],[financialFlow,'tick','city-lujiazui-walkers'],[bundFlow,'tick','city-bund-walkers'],[shopVisitors,'tick','city-shop-visitors']],use,close,signs,neons,vendors,tourists,bundWalkers,stalls,ferry,heli,landings,goods,isPanelOpen:()=>panel,isRiding:()=>!!ride,cancelRide:()=>{if(ride){teleport(landings[ride.from]);ride=null;}},safeSavePoint:()=>ride?{...landings[ride.from]}:null,serialize:()=>({cooldown,purchases,goods:{...goods},stock:Object.fromEntries(vendors.map(v=>[v.id,v.remaining]))}),restore:d=>{ride=null;for(const id of Object.keys(SHOP_PRODUCTS))goods[id]=Math.max(0,Math.min(99999,Math.floor(Number(d?.goods?.[id])||0)));for(const v of vendors){const count=d?.stock?.[v.id];v.remaining=Number.isFinite(count)?Math.max(0,Math.min(6,Math.floor(count))):6;showStock(v);}cooldown=Math.max(0,Math.min(30,Number(d?.cooldown)||0));purchases=Math.max(0,Math.floor(Number(d?.purchases)||0));},collides:(x,y,z)=>y<28.5&&y+1.75>26&&(stalls.some(s=>Math.abs(x-s.x)<s.rx&&Math.abs(z-s.z)<s.rz)||(Math.abs(x-(-35))<.65&&Math.abs(z-66)<1.85))||!heli.userData.piloted&&y<heli.position.y+2.5&&y+1.75>heli.position.y&&Math.abs(x-heli.position.x)<1.6&&Math.abs(z-heli.position.z)<2.1};
 }

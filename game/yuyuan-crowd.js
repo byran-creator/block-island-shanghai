@@ -29,7 +29,7 @@ export function createYuyuanCrowd({scene,world,blocked,simulationInterest=null})
    styleNpc({root,torso,head,hair,arms,legs},id,'visitor');
    const lateral=firstId>=400?(((id%3)-1)*.12):(((id%5)-2)*.28);
    body.position.x=lateral;body.scale.setScalar(.94+(id%4)*.04);
-   batchMeshes(body,staticMeshes(body,new Set([...arms,...legs])),'yuyuan-street-person');
+   const limbSet=new Set([...arms,...legs]);batchMeshes(body,staticMeshes(body,limbSet),'yuyuan-street-person');body.updateMatrixWorld(true);for(const c of body.children)if(!limbSet.has(c))c.traverse(o=>{o.matrixAutoUpdate=false;});
    const d=(i+.15+(id*29%17)/24)*length/count,q=pose(d);root.position.set(q.x,26,q.z);root.rotation.y=q.yaw;people.push({root,body,person:true,d,pose,length,speed:.72+(id*13%7)*.07,travel:0,wait:0,pause:0,offset:0,phase:id*2.173,stride:4.1+(id%5)*.17,browseIn:12+(id*19%37),browseCount:0,detour:null,rerouteIn:0,arms,legs,inner:firstId>=400,npcRole:i%5===0?'逛老城的游客':undefined,guide:{intro:'外侧商街很热闹，内园安静些。月洞门旁领取游戏体验票，再检票进去看假山和锦鲤。',choices:[['哪里可以逛店？','东侧连续的木窗店面和南侧老城商街都能进去，靠近柜台按 V。']]}});
   }
  }
@@ -98,7 +98,7 @@ export function createYuyuanCrowd({scene,world,blocked,simulationInterest=null})
   for(const actor of people)crowdBounds.expandByPoint(actor.root.position);
   // Cover the entire walking pose and allow for the upcoming movement step.
   crowdBounds.expandByScalar(4);
-  return stepOffscreen(dt,simulationInterest.seesBox(crowdBounds));
+  return stepOffscreen(dt,simulationInterest.seesBox(crowdBounds,85));
  }
  return {people,get navigationError(){return navigationError;},tick(dt){dt=simulationDelta(dt);if(dt<=0)return;for(let i=0;i<people.length;i++)syncGrid(people[i]);for(const a of people){a.rerouteIn=Math.max(0,a.rerouteIn-dt);let moved=false;
   const volume=staticClear(a.root.position.x,a.root.position.z)?0:penetration(a.root.position.x,a.root.position.z);

@@ -27,10 +27,13 @@ export function createSimulationInterest(camera,getPlayer) {
   sphere.radius=radius+VIEW_BUFFER;
   return view().intersectsSphere(sphere);
  }
- function seesBox(bounds) {
+ function seesBox(bounds,maxDistance=Infinity) {
   const dx=Math.max(bounds.min.x-player.x,player.x-bounds.max.x,0);
   const dz=Math.max(bounds.min.z-player.z,player.z-bounds.max.z,0);
-  return dx*dx+dz*dz<=ACTIVE_RADIUS*ACTIVE_RADIUS||view().intersectsBox(bounds);
+  const distSq=dx*dx+dz*dz;
+  if(distSq<=ACTIVE_RADIUS*ACTIVE_RADIUS)return true;
+  if(distSq>maxDistance*maxDistance)return false;
+  return view().intersectsBox(bounds);
  }
  return {beginFrame,seesPoint,seesBox};
 }

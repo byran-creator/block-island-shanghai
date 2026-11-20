@@ -172,24 +172,45 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
   }
  }
  // Sloped escalator support is analytic; treads move while the walking surface stays smooth.
- const treads=[],treadBatch=new THREE.InstancedMesh(box,mat('#98a4ac'),METRO_RAMPS.length*72),treadPose=new THREE.Object3D();treadBatch.frustumCulled=false;root.add(treadBatch);
+ const treadRamps=[],treadBatch=new THREE.InstancedMesh(box,mat('#98a4ac'),METRO_RAMPS.length*72),treadPose=new THREE.Object3D(),treadScratch={x:0,y:0,z:0};treadBatch.frustumCulled=false;treadBatch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);let treadInitialUploaded=false;treadBatch.instanceMatrix.onUpload(()=>{treadInitialUploaded=true;treadBatch.instanceMatrix.clearUpdateRanges();});root.add(treadBatch);
  for(const r of METRO_RAMPS){const firstNode=root.children.length,frame=config?.rampFrame?.(r),angle=Math.atan2(r.to-r.from,r.length),len=Math.hypot(r.length,r.to-r.from),x=r.x+r.dir*r.length/2,y=(r.from+r.to)/2;
   cube(root,'#788892',r.x-r.dir*.7,r.from+.01,r.z,1.4,.06,r.width*2);cube(root,'#d4af37',r.x-r.dir*.1,r.from+.025,r.z,.6,.05,r.width*2);
   cube(root,'#788892',r.x+r.dir*(r.length+.7),r.to+.01,r.z,1.4,.06,r.width*2);cube(root,'#d4af37',r.x+r.dir*r.length,r.to+.02,r.z,.25,.04,r.width*2);
   const bed=cube(root,'#4b5965',x,y-.12,r.z,len,.2,r.width*2);bed.rotation.z=angle*r.dir;
   for(const side of [-1,1]){const rail=cube(root,'#151e28',x,y+.82,r.z+side*r.width,len,.1,.1);rail.rotation.z=angle*r.dir;const glass=cube(root,'#8fb9c5',x,y+.35,r.z+side*r.width,len,.7,.06,.35);glass.rotation.z=angle*r.dir;}
-  for(const side of [-1,1])for(let i=0;i<36;i++)treads.push({r,i,side,frame});
+  const mid=frame?projectMetroFrame({x,y,z:r.z},frame):{x,y,z:r.z};
+  treadRamps.push({r,frame,stationIdx:stations.findIndex(s=>s.id===r.station),startIdx:treadRamps.length*72,yaw:frame?frameYaw(frame):0,worldX:mid.x,worldZ:mid.z});
   frameNodes(firstNode,frame);
  }
- function updateTreads(){
-  for(const [index,{r,i,side,frame}]of treads.entries()){
-   const u=((i/36+clock*.026*side)%1+1)%1,hidden=u<.025||u>.975;
-   const x=r.x+r.dir*r.length*u,dip=u<.06?(.06-u)*2.5:u>.94?(u-.94)*2.5:0;
-   const p={x,y:r.from+(r.to-r.from)*u+.015-dip,z:r.z+side*r.width*.5},q=frame?projectMetroFrame(p,frame):p;
-   treadPose.position.set(q.x,q.y,q.z);treadPose.rotation.y=frame?frameYaw(frame):0;
-   treadPose.scale.set(hidden?0:r.length/36,hidden?0:.035,hidden?0:r.width*.91);treadPose.updateMatrix();treadBatch.setMatrixAt(index,treadPose.matrix);
+ function updateTreads(onlyActive=false,playerWorld=null,underground=false,canCull=false){
+  const useRange=onlyActive&&treadInitialUploaded;
+  treadBatch.instanceMatrix.clearUpdateRanges();
+  let updated=false;
+  for(let ri=0;ri<treadRamps.length;ri++){
+   const {r,frame,stationIdx,startIdx,yaw,worldX,worldZ}=treadRamps[ri];
+   if(onlyActive&&config?.pauseHiddenDynamics){
+    if(stationIdx>=0&&!stations[stationIdx].visible)continue;
+    if(r.kind==='platform'&&canCull&&!underground)continue;
+    if(r.kind==='entrance'&&canCull&&!underground&&playerWorld&&(playerWorld.x-worldX)**2+(playerWorld.z-worldZ)**2>=38*38)continue;
+   }
+   treadPose.rotation.y=yaw;
+   const sxFull=r.length/36,szFull=r.width*.91;
+   for(let sIdx=0;sIdx<2;sIdx++){
+    const side=sIdx===0?-1:1;
+    for(let i=0;i<36;i++){
+     const u=((i/36+clock*.026*side)%1+1)%1,hidden=u<.025||u>.975;
+     const dip=u<.06?(.06-u)*2.5:u>.94?(u-.94)*2.5:0;
+     treadScratch.x=r.x+r.dir*r.length*u;treadScratch.y=r.from+(r.to-r.from)*u+.015-dip;treadScratch.z=r.z+side*r.width*.5;
+     const q=frame?projectMetroFrame(treadScratch,frame):treadScratch;
+     treadPose.position.set(q.x,q.y,q.z);
+     treadPose.scale.set(hidden?0:sxFull,hidden?0:.035,hidden?0:szFull);treadPose.updateMatrix();
+     treadBatch.setMatrixAt(startIdx+sIdx*36+i,treadPose.matrix);
+    }
+   }
+   if(useRange)treadBatch.instanceMatrix.addUpdateRange(startIdx*16,72*16);
+   updated=true;
   }
-  treadBatch.instanceMatrix.needsUpdate=true;
+  if(updated)treadBatch.instanceMatrix.needsUpdate=true;
  }
  if(config?.pauseHiddenDynamics)updateTreads();
  function buildTrain(direction,parent){
@@ -219,13 +240,15 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
   return nearest;
  }
  const dynamic=new Set([...trains.filter(t=>t.root).flatMap(t=>[t.root,...t.exchanges]),...staff.map(s=>s.root),...stations.flatMap(s=>[s.gateMesh,s.bag,...s.people.map(p=>p.root),...s.doors.flatMap(d=>d.leaves.map(l=>l.mesh)),...s.routes])]);
- if(!config?.pauseHiddenDynamics)batchMeshes(root,staticMeshes(root,dynamic),'station-interior');
+ const paletteFor=meshes=>new Set(meshes.map(m=>m.material).filter(m=>m&&!m.transparent&&m.opacity===1&&!m.map&&!m.vertexColors&&m.color?.getHexString()!=='303537'&&(m.isMeshBasicMaterial||(m.isMeshLambertMaterial&&m.emissive.r===0&&m.emissive.g===0&&m.emissive.b===0))));
+ const batchSolid=(parent,meshes,name)=>batchMeshes(parent,meshes,name,config?.batchStationDetails===false?null:paletteFor(meshes),false,config?.batchStationDetails===false?24:64);
+ if(!config?.pauseHiddenDynamics)batchSolid(root,staticMeshes(root,dynamic),'station-interior');
  const visuals=createMetroVisuals(root,{getPos:worldPos,exits:config?.worldExits??METRO_STATIONS.flatMap(s=>s.exits),canCull:canCullInteriors,underground:config?.undergroundVisible});
  if(config?.pauseHiddenDynamics){
   const excludeShared=new Set(dynamic);
   for(const s of stations){
    const interiorNodes=s.rawNodes.filter(n=>n.parent===visuals.interior);
-   const batches=batchMeshes(visuals.interior,staticMeshesFrom(interiorNodes,dynamic),'station-interior');
+   const batches=batchSolid(visuals.interior,staticMeshesFrom(interiorNodes,dynamic),'station-interior');
    const batchSet=new Set(batches);
    for(const b of batches)excludeShared.add(b);
    const remaining=interiorNodes.filter(n=>n.parent===visuals.interior&&n!==s.staffRoot&&!batchSet.has(n));
@@ -242,9 +265,18 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
    }
    if(s.staffRoot){skipHiddenMatrices(s.staffRoot);excludeShared.add(s.staffRoot);}
   }
-  batchMeshes(visuals.interior,staticMeshes(visuals.interior,excludeShared),'station-interior');
-  batchMeshes(root,staticMeshes(root,new Set([...dynamic,visuals.interior])),'station-entrances');
+  batchSolid(visuals.interior,staticMeshes(visuals.interior,excludeShared),'station-interior');
+  batchSolid(root,staticMeshes(root,new Set([...dynamic,visuals.interior])),'station-entrances');
   for(const t of trains)if(t.root)skipHiddenMatrices(t.root);
+ }
+ root.updateMatrixWorld(true);
+ const keepSet=new Set([...dynamic,...trains.filter(t=>t.root).map(t=>t.root),...stations.flatMap(s=>[s.staffRoot,...s.screens.map(x=>x.screen?.mesh)].filter(Boolean)),treadBatch]);
+ const keepAuto=n=>{if(keepSet.has(n))return true;let k=false;for(const c of n.children)if(keepAuto(c))k=true;if(!k)n.matrixAutoUpdate=false;return k;};
+ for(const c of root.children)keepAuto(c);
+ if(config?.pauseHiddenDynamics){
+  root.matrixAutoUpdate=false;
+  visuals.interior.matrixAutoUpdate=false;
+  for(const s of stations)for(const n of s.visualNodes)if(n.isGroup&&n.name.startsWith('station-dynamic-'))n.matrixAutoUpdate=false;
  }
  const alighting=createMetroAlighting({parent:visuals.interior,stations,ramps:METRO_RAMPS,nearestDoor:nearestMetroDoor,stationFrame:config?.stationFrame,person});
  function timeSinceArrival(station,direction){
@@ -423,7 +455,7 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
   treadTimer+=dt;
   if(treadTimer>=0.033||dt===0){
    treadTimer=0;
-   updateTreads();
+   updateTreads(dt>0&&!!config?.pauseHiddenDynamics,playerWorld,metroNearUnderground,cullStations);
   }
   const second=Math.floor(clock);
   for(let index=0;index<stations.length;index++){
@@ -445,7 +477,9 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
  return {root,staff,stations,trains,surfaceOpenings,addSign:(lines,p,w,h,options)=>{
   const index=root.children.length,sign=stationSign(lines,p.x,p.y,p.z,w,h,options);
   frameNodes(index,config?.signFrame);
-  visuals.register(config?.signFrame?root.children.at(-1):sign.mesh);return sign;
+  const node=config?.signFrame?root.children.at(-1):sign.mesh;
+  if(node){node.updateMatrixWorld(true);node.traverse(o=>{o.matrixAutoUpdate=false;});}
+  visuals.register(node);return sign;
  },tick,use,seat,collides,floorAt,trainAtPlatform,suspend,end,isRiding:()=>!!ride,get ride(){return ride;},get clock(){return clock;},safeSavePoint,serialize:()=>({stations:stations.map(s=>({id:s.id,checked:s.checked,paid:s.paid}))}),restore(d){scan=null;ride=null;stations.forEach(s=>{const old=d?.stations?.find(a=>a.id===s.id);s.checked=!!old?.checked;s.paid=s.checked&&!!old?.paid;s.gate=0;s.gatePass=null;if(s.bag)s.bag.visible=false;});}};
 }
 
