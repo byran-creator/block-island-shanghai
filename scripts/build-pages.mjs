@@ -15,5 +15,6 @@ assert(/data-src="\.\/game\.js(?:\?[^\"]*)?"/.test(html));html=html.replace(/dat
 const styles=[...html.matchAll(/href="\.\/([^"?]+\.css)(?:\?[^\"]*)?"/g)];
 for(const match of styles){const data=await readFile(path.join('game',match[1])),hash=createHash('sha256').update(data).digest('hex').slice(0,12),name=match[1].replace(/\.css$/,`-${hash}.css`);await writeFile(path.join(output,name),data);html=html.replace(match[0],`href="./${name}"`);}
 html=html.replace('<head>','<head>\n'+worldSnapshotPreload(worker.snapshot.name)+'\n<meta name="block-island-storage" content="browser">');
-await writeFile(path.join(output,'index.html'),html);await writeFile(path.join(output,'.nojekyll'),'');
+const perfHtml=html.replace('<head>','<head>\n<script>if(!/[?&]perf=1(?:&|$)/.test(location.search))try{history.replaceState(null,"",location.pathname+"?perf=1"+location.hash)}catch{}</script>');
+await writeFile(path.join(output,'index.html'),html);await writeFile(path.join(output,'perf.html'),perfHtml);await writeFile(path.join(output,'.nojekyll'),'');
 console.log('Built Pages with a bundled content-hashed entry, styles and explicit browser-only saves.');
