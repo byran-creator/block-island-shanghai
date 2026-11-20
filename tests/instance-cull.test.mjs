@@ -56,4 +56,48 @@ for(const frozen of [false,true]){
  assert.equal(mesh.visible,false,'Re-enabling culling hides the offscreen cell again');
  shared.dispose();
 }
-console.log(JSON.stringify({passed:true,sourceCount:1000,visibleTransformChecks:10,hiddenMirrorAndShearReturn:true,cullingOptOut:true,staticCullingOptOut:true,offscreenReplacement:true}));
+for(const groupedByAncestor of [false,true]){
+ const scene=new T.Scene(),hidden=new T.Group(),visible=new T.Group(),parts=[];
+ scene.add(hidden,visible);
+ const parent=groupedByAncestor?new T.Group():hidden;
+ if(groupedByAncestor){
+  hidden.userData.skipHiddenMatrices=true;
+  hidden.add(parent);
+ }
+ for(let i=0;i<6;i++){
+  const part=new T.Mesh(geometry,new T.MeshBasicMaterial({color:0xff8800+i}));
+  part.position.x=i*.5;
+  parent.add(part);
+  parts.push(part);
+ }
+ const shared=createSceneInstances(scene,{mergeSolidColors:true});
+ const [batch]=shared.batches;
+ const refresh=()=>{scene.updateMatrixWorld(true);shared.update(camera);};
+ assert(batch.useColor&&!batch.isStatic,'The fixture exercises the dynamic palette path');
+ assert.equal(batch.ownerRuns[0].owner,hidden);
+ refresh();
+ assert.equal(batch.mesh.count,parts.length);
+ hidden.visible=false;
+ refresh();
+ assert.equal(batch.mesh.count,0);
+
+ const [unchanged,detached,reparented,transparent,replaced,reshaped]=parts;
+ detached.removeFromParent();
+ visible.add(reparented);
+ transparent.material.transparent=true;
+ replaced.material=new T.MeshBasicMaterial();
+ reshaped.geometry=new T.SphereGeometry();
+ refresh();
+ assert(detached.layers.isEnabled(0),'Detaching from a hidden owner restores the original layer');
+ assert.equal(batch.mesh.count,1,'Reparenting to a visible owner draws the instance in the same update');
+ assert(!reparented.layers.isEnabled(0),'The reparented instance is drawn only once');
+ assert(transparent.layers.isEnabled(0),'A non-first transparent palette member falls back');
+ assert(replaced.layers.isEnabled(0),'A material replacement falls back while the owner is hidden');
+ assert(reshaped.layers.isEnabled(0),'A geometry replacement falls back while the owner is hidden');
+ assert(!unchanged.layers.isEnabled(0),'Unchanged hidden entries stay in the batch');
+ hidden.visible=true;
+ refresh();
+ assert.equal(batch.mesh.count,2,'Showing the owner draws valid members and leaves replacements on the original path');
+ shared.dispose();
+}
+console.log(JSON.stringify({passed:true,sourceCount:1000,visibleTransformChecks:10,hiddenMirrorAndShearReturn:true,cullingOptOut:true,staticCullingOptOut:true,offscreenReplacement:true,dynamicHiddenOwnerChanges:true}));
