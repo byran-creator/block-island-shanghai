@@ -806,3 +806,19 @@ Node 夹具的 12 / 40 / 116 名行人各与 220 名外部行人并存，六轮�
 同机 Intel Iris Xe 无头 Edge、均衡档、1055×487、MSAA、far 270。读档只注入隔离的测试档，读取真实欢迎页，固定路线时钟。最终构建 `game-4KVYIBWT.js` 的读档样本首转约 25.0 FPS、最长 113.6 ms，复转 29.92 FPS，从点击到首帧约 8.09 秒。关闭预热的相同读档流程为 15.77 FPS、462.8 ms、复转 29.90 FPS、约 8.76 秒，单对的进场耗时差包含构建和驱动波动。新开局路线首转约 24.63 FPS、最长 101.8 ms，复转 29.92 FPS；随后南京路复转 30.05 FPS。首转仍有长帧，手机帧率未由此对照验证。启动、存档和欢迎页专项回归通过。
 
 QA 原始记录 `bund-cold-base-resources.json`、`bund-cold-base-owners.json`、`bund-restored-final-a.json`、`bund-restored-priority-b.json` 和 `bund-fresh-priority-b.json`。复跑脚本 `codex-bund-cold-bench.mjs` 使用 `--restored-bund` 检查存档入口，`--no-bund-warmup` 关闭测试预热，`--resources` 单独诊断上传归属。
+
+### 2026-11-20 南京路复转攻坚、多页牌匾图集与 1080p 夜景冷启动收敛（`codex/gemini-performance`）
+
+基于 `e7b5ecb`（线上 `098b0ac`），保持同画质、同分辨率、同人数与 `far = 270` 视距，针对 2x CPU 手机模拟下南京路复转掉帧、外滩首转尾帧及桌面 1080p 21:00 夜景冷启动/复转实施五项改进：
+
+1. **非侵入式静态牌匾多页图集（`game/street-sign-batch.js`）**：将南京路 187 块双面海派街招与豫园 105 块商铺牌匾按空间顺序聚类打包为 `<= 2048×1024`（8 MiB）二次幂图集页，按当前昼夜惰性生成并带 8px 底框防串色边带，保留源 `activity.signs` 结构与脱离/换材质即时回退契约，南京路步行绘制调用由 `336` 降至 `252`、复转朝西由 `516` 降至 `332`。
+2. **实例密封隐藏快跳、动态刚体球裁剪与跨模块 `unit-box` 贴图合批（`game/scene-instancing.js`、`game/city-media.js`）**：为内部密封隐藏容器（地铁地下分支、无人机、探照灯、烟花、公园与居民隐藏组）恢复带 `hiddenSynced` 同步的 O(1) 跳过（100% 保留未密封组的同帧脱离/换材质/换几何校验）；为动态刚体 `ownerRuns` 增加局部超集球视锥粗裁与全内免检；带贴图分支统一 `unit-box` 键合并跨模块共享 NPC 贴图批次；将上海中心 81 个变色灯带标为 `dynamicColor` 消除 18:00 后静态单元缓存击穿；冻结豫园与南京路静态陈列商品子树矩阵。
+3. **遮挡单调帧戳与地面背向地铁口快跳（`game/voxel-wall-occlusion.js`、`game/metro-panel-occlusion.js`、`game/metro-roof-occlusion.js`、`game/game.js`）**：用 `Uint16Array` 帧戳替代每帧百余 KB `.fill(0)`，增加豫园总包围盒与隐藏地铁分支快跳；玩家在地面且视锥不含任何地面地铁口时单帧临时跳过地下内部绘制并在 `onAfterRender` 恢复。
+4. **远距/背向四肢与车轮节流（`game/simulation-interest.js` 等）**：不改变路线、碰撞、红绿灯与相位，对 `> 56m` 或 `> 18m` 且处于视锥外的行人/骑手跳过四肢与车轮关节更新，靠近或入画同帧恢复。
+5. **桌面与 21:00 夜景冷启动流水线预热（`game/startup-view-warmup.js`、`game/game.js`、`game/bund.js`）**：补齐桌面端出生点附近区块就绪与首帧预绘，将 `warmBundStreet` 移至首帧着色器编译之后按流水线 `gl.flush()` 预绑定万国建筑群静态/夜景几何、天际线、街招图集与朝西地形块，夜景存档在预热窗口内临时切换夜间状态准备资源并还原；超 6.5 万顶点的不透明夜间 `facade` 批次按 128m 分格裁剪。
+
+同机无头 Edge 对称 A（`098b0ac`）→ B（候选）实测对照：
+- **2x CPU 手机模拟（`1055×487`，同机后台同工况）**：南京路复转 `12.74 → 16.92 FPS`（**+32.8%**）、P95 `128.1 → 73.7 ms`（**-42.5%**）、`>100ms` 整段 `11 → 3`（步行/复转/持续跑均为 `0`），南京路复转单机位诊断总渲染耗时 `104.20 → 62.04 ms`（**-40.5%**，`matrices -39.7%`、`onBeforeRender -42.5%`）；外滩首转 `10.21 → 14.39 FPS`（**+40.9%**，max `240.2 → 127.0 ms`）。
+- **1x 外滩首转（`--restored-bund`）**：首转 `20.63 → 25.07 FPS`、P95 `105.3 → 68.1 ms`、最慢帧 `119.9 → 80.6 ms`、`>100ms` `2 → 0`（清零），整体 `26.25 → 28.71 FPS`。
+- **1080p 桌面（`1920×1080`）+ 21:00 外滩夜景（空白配置冷启动）**：首转 `11.92 → 23.40 FPS`（最慢帧 `285.4 → 82.6 ms`，`>100ms` `8 → 0` 清零，冷加载 `11.22s → 11.10s`），复转 `20.52 / 19.64 → 27.35 / 28.44 FPS`（`GPU median` `34.65 → 14.72 ms`，延迟着色器链接清零）。
+- **画质与定向验证**：13 个昼夜/地面/地下机位截图全部 `err = 0`（`.local-data/qa/proof-final-B\`），`instance-cull`、`street-sign-batch`、`street-sign-art`、`city-activity`、`scene-instancing-city`、`metro-hidden-displays`、`metro-visual-matrices`、`bund-show-columns`、`startup-runtime`、`player-foot-contact` 全部通过。原始对照保存于 `.local-data/qa/mobile-turn-2x-baseA.json`、`mobile-turn-2x-final-B.json`、`bund-cold-final-A.json`、`bund-cold-final-B.json`，可复跑诊断脚本为 `codex-nanjing-turn-diag.mjs` 与 `codex-desktop-night-diag.mjs`。

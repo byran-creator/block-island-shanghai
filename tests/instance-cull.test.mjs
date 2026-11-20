@@ -100,4 +100,36 @@ for(const groupedByAncestor of [false,true]){
  assert.equal(batch.mesh.count,2,'Showing the owner draws valid members and leaves replacements on the original path');
  shared.dispose();
 }
-console.log(JSON.stringify({passed:true,sourceCount:1000,visibleTransformChecks:10,hiddenMirrorAndShearReturn:true,cullingOptOut:true,staticCullingOptOut:true,offscreenReplacement:true,dynamicHiddenOwnerChanges:true}));
+{
+ const scene=new T.Scene(),sealed=new T.Group(),parts=[];
+ sealed.userData.sealedHiddenInstances=true;
+ scene.add(sealed);
+ for(let i=0;i<5;i++){
+  const part=new T.Mesh(geometry,new T.MeshBasicMaterial({color:0x336600+i}));
+  part.position.x=i*.4;
+  sealed.add(part);
+  parts.push(part);
+ }
+ const shared=createSceneInstances(scene,{mergeSolidColors:true});
+ const [batch]=shared.batches;
+ let parentReads=0;
+ for(const part of parts){
+  let cur=part.parent;
+  Object.defineProperty(part,'parent',{get(){parentReads++;return cur;},set(v){cur=v;},configurable:true});
+ }
+ const refresh=()=>{scene.updateMatrixWorld(true);parentReads=0;shared.update(camera);};
+ refresh();
+ assert.equal(batch.mesh.count,5);
+ sealed.visible=false;
+ refresh();
+ assert.equal(batch.mesh.count,0);
+ assert.equal(batch.ownerRuns[0].hiddenSynced,true);
+ refresh();
+ assert.equal(parentReads,0,'Already synced sealed hidden runs skip per-entry traversal in O(1)');
+ sealed.visible=true;
+ refresh();
+ assert.equal(batch.mesh.count,5,'Showing a sealed owner immediately restores all valid instances');
+ assert.equal(batch.ownerRuns[0].hiddenSynced,false);
+ shared.dispose();
+}
+console.log(JSON.stringify({passed:true,sourceCount:1000,visibleTransformChecks:10,hiddenMirrorAndShearReturn:true,cullingOptOut:true,staticCullingOptOut:true,offscreenReplacement:true,dynamicHiddenOwnerChanges:true,sealedHiddenFastSkip:true}));
