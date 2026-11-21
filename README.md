@@ -20,6 +20,8 @@
 
 后续记录：[道路净空与加载](docs/road-clearance93.md)、[外滩构造内存及搜索缓冲](docs/scene-construction94.md)、[实例上传与完整帧诊断](docs/instance-upload95.md)、[实例裁剪与变换检查](docs/instance-cull96.md)、[手机地图与启动底图](docs/map-startup97.md)、[手机转向与资源稳定性](docs/runtime-stability98.md)、[街招复用与地下屏幕更新](docs/sign-resources100.md)。局部CPU、构造内存、完整加载和真机FPS分别计量，不互相替代。
 
+AI 协作代理（Codex / Claude / Gemini）跨会话接手时，自动读取仓库根目录 `AGENTS.md` 与 `CLAUDE.md` 中的开发与省 Token 契约，并结合 `docs/development-handoff.md` 末尾最新记录衔接进度，无需在对话中重复粘贴长背景。
+
 ## 本地启动
 
 建议安装 Node.js 24 LTS，然后在解压后的项目目录打开终端：
