@@ -565,30 +565,35 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
   root.traverse(o=>{if(!o.isMesh||o.userData.panel)return;const kind=nightSet.get(o),rawGroup=o.userData.lightGroup,group=kind==='window'?canonicalWinGroup(rawGroup):rawGroup,band=o.userData.showBand,key=o.material.uuid+':'+kind+':'+(group??'')+':'+(band??'');let batch=batches.get(key);if(!batch){batch={material:band===undefined?o.material:o.material.clone(),kind,group,rawGroup,band,sources:[]};batches.set(key,batch);}batch.sources.push(o);});scene.remove(root);
  }
  windows.length=0;facadeLights.length=0;goldSurfaces.length=0;skylineLEDs.length=0;const staticBatches=[...voxelMarkings];
- function addStaticBatch(sources,material){
-  const mesh=new THREE.Mesh(bundStaticGeometry(sources),material);
+ function addStaticBatch(sources,material,useVertexColor=false){
+  const mesh=new THREE.Mesh(bundStaticGeometry(sources,useVertexColor),material);
+  mesh.name='bund-static-batch';
   mesh.geometry.computeBoundingBox();
   mesh.matrixAutoUpdate=false;mesh.userData.range=285;scene.add(mesh);staticBatches.push(mesh);
   return mesh;
  }
- const districtCenter=new THREE.Vector3();
- function partitionBundDistricts(sources,cuts){
-  const buckets=Array.from({length:cuts.length+1},()=>[]);
-  for(const source of sources){
-   const geometry=source.geometry;
-   if(!geometry.boundingSphere)geometry.computeBoundingSphere();
-   districtCenter.copy(geometry.boundingSphere.center).applyMatrix4(source.matrixWorld);
-   let bi=0;while(bi<cuts.length&&districtCenter.x>=cuts[bi])bi++;
-   buckets[bi].push(source);
-  }
-  return buckets.filter(bucket=>bucket.length>0);
- }
  const batchVariants=batchProof?[]:null;
  const dynamicBundMats=new Set([...shoppingStone,skylineMaterial,roadMat,...lamps.map(l=>l.material)]);
+ const warmGraniteMap=getBundGraniteTexture('warm'),curtainMap=getCurtainWallTexture();
  const solidBundSources=[],solidBundPalette=new Set(),mullionSolidSources=[],mullionSolidPalette=new Set(),facadeSolidSources=[],facadeSolidPalette=new Set(),windowSolidGroups=new Map(),showBandGroups=new Map();
+ const westGraniteSources=[],curtainSources=[],shoppingGraniteSources=[];
  for(const b of batches.values()){
   // Keep small draws, translucent overlays and all lighting controls grouped as authored.
   const keepOrder=b.sources.some(source=>source.userData.keepBatchOrder);
+  if(!batchProof&&b.kind===undefined&&b.band===undefined&&!keepOrder&&!b.material.transparent&&b.material.opacity===1&&b.material.isMeshLambertMaterial&&!b.material.vertexColors){
+   if(b.material.name==='nanjing-stone-bounce'&&b.material.map===warmGraniteMap){
+    for(const s of b.sources)shoppingGraniteSources.push(s);
+    continue;
+   }
+   if(!dynamicBundMats.has(b.material)&&b.material.map===warmGraniteMap&&(!b.material.emissive||b.material.emissive.getHex()===0)){
+    for(const s of b.sources)westGraniteSources.push(s);
+    continue;
+   }
+   if(!dynamicBundMats.has(b.material)&&b.material.map===curtainMap&&(!b.material.emissive||b.material.emissive.getHex()===0)){
+    for(const s of b.sources)curtainSources.push(s);
+    continue;
+   }
+  }
   if(!batchProof&&!dynamicBundMats.has(b.material)&&!b.material.transparent&&b.material.opacity===1&&!b.material.map&&!b.material.vertexColors){
    const isPlainBasic=b.material.isMeshBasicMaterial;
    const isPlainLambert=b.material.isMeshLambertMaterial&&(!b.material.emissive||b.material.emissive.getHex()===0);
@@ -626,13 +631,15 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
   }
   const vertCount=b.sources.reduce((count,source)=>count+source.geometry.attributes.position.count,0);
   const canSplit=staticBatchCell&&b.kind===undefined&&b.band===undefined&&!b.material.transparent&&b.material.opacity===1&&!keepOrder&&vertCount>=32768;
-  const canSplitHuge=!canSplit&&!batchProof&&(b.kind===undefined||b.kind==='skyline-led')&&b.band===undefined&&!b.material.transparent&&b.material.opacity===1&&vertCount>=65536;
-  const canSplitNightFacade=b.kind==='facade'&&b.band===undefined&&!b.material.transparent&&b.material.opacity===1&&vertCount>=65536;
-  const canSplitDistrict=!canSplit&&!canSplitHuge&&!canSplitNightFacade&&b.kind===undefined&&b.band===undefined&&!keepOrder&&!b.material.transparent&&b.material.opacity===1&&vertCount>=2400;
+  const canSplitGrid=!canSplit&&!batchProof&&b.kind===undefined&&b.band===undefined&&!keepOrder&&!b.material.transparent&&b.material.opacity===1&&vertCount>=2400;
+  const canSplitSkyLed=!canSplit&&!batchProof&&b.kind==='skyline-led'&&b.band===undefined&&!b.material.transparent&&b.material.opacity===1&&vertCount>=3200;
+  const canSplitNightFacade=!batchProof&&b.kind==='facade'&&b.band===undefined&&!b.material.transparent&&b.material.opacity===1&&vertCount>=2400;
+  const canSplitNightWin=!batchProof&&b.kind==='window'&&b.band===undefined&&b.group!=='w:0'&&!b.material.transparent&&b.material.opacity===1&&vertCount>=1200;
   const groups=canSplit?partitionBundStaticSources(b.sources,staticBatchCell)
-    :canSplitHuge?partitionBundStaticSources(b.sources,128)
-    :canSplitNightFacade?partitionBundStaticSources(b.sources,128)
-    :canSplitDistrict?partitionBundDistricts(b.sources,[-105,-15,85])
+    :canSplitGrid?partitionBundStaticSources(b.sources,160)
+    :canSplitSkyLed?partitionBundStaticSources(b.sources,192)
+    :canSplitNightFacade?partitionBundStaticSources(b.sources,192)
+    :canSplitNightWin?partitionBundStaticSources(b.sources,240)
     :[b.sources];
   if(canSplit&&groups.length>1){
    const cells=groups.map(sources=>addStaticBatch(sources,b.material));
@@ -652,8 +659,25 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
   }
   for(const source of b.sources)if(source.userData.disposeAfterStaticBatch)source.geometry.dispose();
  }
+ if(westGraniteSources.length){
+  const sharedWestMat=new THREE.MeshLambertMaterial({map:warmGraniteMap,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+  for(const cell of partitionBundStaticSources(westGraniteSources,160))addStaticBatch(cell,sharedWestMat,true);
+  for(const source of westGraniteSources)if(source.userData.disposeAfterStaticBatch)source.geometry.dispose();
+ }
+ if(curtainSources.length){
+  const sharedCurtainMat=new THREE.MeshLambertMaterial({map:curtainMap,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+  for(const cell of partitionBundStaticSources(curtainSources,160))addStaticBatch(cell,sharedCurtainMat,true);
+  for(const source of curtainSources)if(source.userData.disposeAfterStaticBatch)source.geometry.dispose();
+ }
+ if(shoppingGraniteSources.length){
+  const shoppingGraniteMat=new THREE.MeshLambertMaterial({name:'nanjing-stone-bounce',map:warmGraniteMap,emissive:'#a28259',emissiveIntensity:0,emissiveMap:warmGraniteMap,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+  shoppingStone.push(shoppingGraniteMat);
+  for(const cell of partitionBundStaticSources(shoppingGraniteSources,160))addStaticBatch(cell,shoppingGraniteMat,true);
+  for(const source of shoppingGraniteSources)if(source.userData.disposeAfterStaticBatch)source.geometry.dispose();
+ }
  if(solidBundSources.length){
-  const mergedSolid=batchMeshes(scene,solidBundSources,'bund-solid-static',solidBundPalette,false,128);
+  for(const s of solidBundSources)s.userData.range=285;
+  const mergedSolid=batchMeshes(scene,solidBundSources,'bund-solid-static',solidBundPalette,false,144);
   for(const m of mergedSolid){
    if(m.parent!==scene){addStaticBatch([m],m.material);}
    else{m.geometry.computeBoundingBox();m.matrixAutoUpdate=false;m.userData.range=285;if(m.geometry?.attributes?.color)m.userData.skipLightBake=true;staticBatches.push(m);}
@@ -661,6 +685,7 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
   for(const source of solidBundSources)if(source.userData.disposeAfterStaticBatch)source.geometry.dispose();
  }
  if(facadeSolidSources.length){
+  for(const s of facadeSolidSources)s.userData.range=285;
   const mergedFacade=batchMeshes(scene,facadeSolidSources,'bund-facade-lights',facadeSolidPalette,false,192);
   for(const m of mergedFacade){
    if(m.parent!==scene){facadeLights.push(addStaticBatch([m],m.material));}
@@ -669,7 +694,8 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
   for(const source of facadeSolidSources)if(source.userData.disposeAfterStaticBatch)source.geometry.dispose();
  }
  if(mullionSolidSources.length){
-  const mergedMullions=batchMeshes(scene,mullionSolidSources,'bund-mullions-static',mullionSolidPalette,false,160);
+  for(const s of mullionSolidSources)s.userData.range=285;
+  const mergedMullions=batchMeshes(scene,mullionSolidSources,'bund-mullions-static',mullionSolidPalette,false,144);
   for(const m of mergedMullions){
    if(m.parent!==scene){addStaticBatch([m],m.material);}
    else{m.geometry.computeBoundingBox();m.matrixAutoUpdate=false;m.userData.range=285;if(m.geometry?.attributes?.color)m.userData.skipLightBake=true;staticBatches.push(m);}
@@ -678,7 +704,8 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
  }
  for(const entry of windowSolidGroups.values()){
   const darkGroup=entry.canonical==='w:0';
-  const mergedWin=batchMeshes(scene,entry.sources,'bund-windows-'+(entry.canonical??'all'),entry.palette,false,darkGroup?0:160);
+  for(const s of entry.sources)s.userData.range=285;
+  const mergedWin=batchMeshes(scene,entry.sources,'bund-windows-'+(entry.canonical??'all'),entry.palette,false,darkGroup?0:220);
   for(const m of mergedWin){
    let out;
    if(m.parent!==scene){out=addStaticBatch([m],m.material);}

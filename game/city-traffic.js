@@ -96,7 +96,7 @@ export function createCityTraffic({scene,world,getPos,routePose,cars,solids=null
      cube(v,'#192731',0,0,0,.55,1.65,.28);
      const vLamps=[];
      for(const [i,color]of ['#ff514c','#ffc85b','#51fba9'].entries()){
-      const m=new THREE.Mesh(vLampGeo,mat(color,true));
+      const m=new THREE.Mesh(vLampGeo,new THREE.MeshBasicMaterial({color}));
       m.rotation.x=Math.PI/2;
       m.position.set(0,.5-i*.5,.18);
       m.userData.range=145;
@@ -113,7 +113,7 @@ export function createCityTraffic({scene,world,getPos,routePose,cars,solids=null
      cube(p,'#192731',0,0,0,.45,1.4,.24);
      const pLamps=[];
      for(const [i,color]of ['#ff514c','#ffc85b','#51fba9'].entries()){
-      const m=new THREE.Mesh(pLampGeo,mat(color,true));
+      const m=new THREE.Mesh(pLampGeo,new THREE.MeshBasicMaterial({color}));
       m.rotation.x=Math.PI/2;
       m.position.set(0,.42-i*.42,.15);
       m.userData.range=145;
@@ -134,7 +134,7 @@ export function createCityTraffic({scene,world,getPos,routePose,cars,solids=null
     cube(r,'#192731',0,4.9,0,.55,1.65,.28);
     const lamps=[];
     for(const [i,color]of ['#ff514c','#ffc85b','#51fba9'].entries()){
-     const m=new THREE.Mesh(vLampGeo,mat(color,true));
+     const m=new THREE.Mesh(vLampGeo,new THREE.MeshBasicMaterial({color}));
      m.rotation.x=Math.PI/2;
      m.position.set(0,5.4-i*.5,.18);
      m.userData.range=145;
@@ -437,7 +437,7 @@ export function createCityTraffic({scene,world,getPos,routePose,cars,solids=null
    for(let i=0;i<agents.length;i++)agents[i].travelSpeed=travelled[i]/effDt;
   }
  const sigPos=getPos?.();
- for(const s of signals){const phase=signalPhase(clock,s.offset),nearSig=!sigPos||(s.x-sigPos.x)**2+(s.z-sigPos.z)**2<=11025;for(const head of s.heads){const status=phase[head.axis];if(head.lastStatus!==status){head.lastStatus=status;const idx=SIGNAL_INDEX[status];for(let i=0;i<head.lamps.length;i++)head.lamps[i].material=mat(i===idx?SIGNAL_COLORS[i]:'#263638',true);}if(!nearSig)continue;const value=String(phase.remaining);if(head.counter.value!==value){const {ctx,texture}=head.counter;ctx.fillStyle='#112332';ctx.fillRect(0,0,256,64);ctx.fillStyle=status==='red'?'#ff6b61':'#a7edc5';ctx.fillText(value,128,43);texture.needsUpdate=true;head.counter.value=value;}}}
+ for(const s of signals){const phase=signalPhase(clock,s.offset),nearSig=!sigPos||(s.x-sigPos.x)**2+(s.z-sigPos.z)**2<=11025;for(const head of s.heads){const status=phase[head.axis];if(head.lastStatus!==status){head.lastStatus=status;const idx=SIGNAL_INDEX[status];for(let i=0;i<head.lamps.length;i++)head.lamps[i].material.color.set(i===idx?SIGNAL_COLORS[i]:'#263638');}if(!nearSig)continue;const value=String(phase.remaining);if(head.counter.value!==value){const {ctx,texture}=head.counter;ctx.fillStyle='#112332';ctx.fillRect(0,0,256,64);ctx.fillStyle=status==='red'?'#ff6b61':'#a7edc5';ctx.fillText(value,128,43);texture.needsUpdate=true;head.counter.value=value;}}}
   const lightsOn=night||rain>.2;if(lightsOn!==lastTrafficLights){lastTrafficLights=lightsOn;for(const c of agents)for(const light of c.lights??[])light.visible=lightsOn;}
   for(const o of officers){o.arm.rotation.x=signalPhase(clock,o.signal.offset).ns==='green'?-Math.PI/2:-.15;o.root.rotation.y=Math.PI/2;}
  }
