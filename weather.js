@@ -100,12 +100,12 @@ export function createWeather({scene,camera,world,sunBlock,clouds,cloudMat,belly
  scene.add(moon);moon.children.forEach(m=>m.userData.range=320);
 
  // Clean, realistic sun core and broad radiant sunset bloom rays (matching Reference 2)
- sunBlock.scale.setScalar(0.60);sunBlock.material.fog=false;sunBlock.userData.range=280;
+ sunBlock.scale.setScalar(0.60);sunBlock.material.fog=false;sunBlock.material.depthWrite=false;sunBlock.renderOrder=11;sunBlock.userData.range=280;
  const sunGlowTex=createSunBloomTexture();
  let flareMesh=null;
  if(sunGlowTex){
   const flareMat=new THREE.MeshBasicMaterial({map:sunGlowTex,transparent:true,opacity:.85,depthWrite:false,fog:false,blending:THREE.AdditiveBlending});
-  flareMesh=new THREE.Mesh(new THREE.PlaneGeometry(108,108),flareMat);flareMesh.userData.range=280;sunBlock.add(flareMesh);
+  flareMesh=new THREE.Mesh(new THREE.PlaneGeometry(108,108),flareMat);flareMesh.renderOrder=12;flareMesh.userData.range=280;sunBlock.add(flareMesh);
  }
 
  const starGeo=new THREE.BoxGeometry(.32,.32,.32),starMat=new THREE.MeshBasicMaterial({color:'#d9e9ff',fog:false}),stars=new THREE.Group();for(let i=0;i<38;i++){const m=new THREE.Mesh(starGeo,starMat);const a=i*2.399,y=30+(i*37%115),r=Math.sqrt(180*180-y*y);m.position.set(Math.cos(a)*r,y,Math.sin(a)*r);m.userData.range=280;m.updateMatrix();m.matrixAutoUpdate=false;stars.add(m);}{const u=stars.updateMatrixWorld;let sk=false;stars.updateMatrixWorld=function(f){if(!this.visible){sk=true;return;}u.call(this,f||sk);sk=false;};}scene.add(stars);

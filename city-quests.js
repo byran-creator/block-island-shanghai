@@ -1,5 +1,5 @@
 export const CITY_QUESTS=[
- {id:'hello',title:'认识岛上的朋友',description:'靠近奶龙，按 G 打招呼。',target:1,reward:{blocks:{7:8}}},
+ {id:'hello',title:'认识岛上的朋友',description:'靠近沪宝龙，按 G 打招呼。',target:1,reward:{blocks:{7:8}}},
  {id:'build',title:'给新家添砖加瓦',description:'成功放置10块方块，受保护区域和失败放置不计数。',target:10,reward:{blocks:{4:8,7:16}}},
  {id:'security',title:'第一次地铁安检',description:'在南京东路、陆家嘴或豫园站放包，等待完整安检结束。',target:1,reward:{food:2}},
  {id:'metro',title:'2号线过江通勤',description:'乘车从南京东路到陆家嘴，或反方向完整到站下车。列车开门后靠近车门按 V 上车；传送不计。',target:1,reward:{blocks:{9:12},food:2}},
