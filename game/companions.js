@@ -27,19 +27,31 @@ function makeDragon(){
  const arms=[];for(const side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.81,1.83,.03);body.add(arm);round(arm,'#f9cd3c',0,-.32,.03,.22,.46,.23);round(arm,'#ffd744',0,-.61,.13,.23,.2,.23);arm.rotation.z=side*.15;arms.push(arm)}
  const legs=[];for(const x of [-.44,.44]){const leg=new THREE.Group();leg.position.set(x,.53,.04);root.add(leg);round(leg,'#edbc30',0,-.14,0,.28,.4,.29);round(leg,'#ffcf39',0,-.39,.13,.32,.16,.39);legs.push(leg)}
  const tail=round(body,'#edbc30',0,.76,-.8,.4,.35,.66);round(tail,'#ffce38',0,.05,-.65,.65,.75,.7);
+ // Cozy coral-red knit scarf with warm gold trim around the neck.
+ const scarfMat=c=>{let m=materials.get(c);if(!matOrNull(m)){m=new THREE.MeshLambertMaterial({color:c});materials.set(c,m);}return m;};
+ function matOrNull(m){return m||null;}
+ const scarfGeo=new THREE.TorusGeometry(.70,.125,10,24);
+ const scarfRing=new THREE.Mesh(scarfGeo,scarfMat('#e24b4b'));scarfRing.position.set(0,1.72,.14);scarfRing.rotation.x=Math.PI/2;scarfRing.scale.set(.95,.90,1.05);body.add(scarfRing);
+ const trimGeo=new THREE.TorusGeometry(.70,.045,8,24);
+ const scarfTrim=new THREE.Mesh(trimGeo,scarfMat('#ffe28a'));scarfTrim.position.set(0,1.74,.15);scarfTrim.rotation.x=Math.PI/2;scarfTrim.scale.set(1.06,1.01,1.0);body.add(scarfTrim);
+ const knot=block(body,'#d93838',.22,1.62,.86,.22,.16,.16);knot.rotation.set(-.15,.22,.12);
+ const tailL=block(body,'#e24b4b',.18,1.38,.90,.16,.38,.09);tailL.rotation.set(-.14,.18,.18);
+ block(tailL,'#ffe28a',0,-.42,.06,1.05,.22,1.08);
+ const tailR=block(body,'#e24b4b',.37,1.43,.81,.15,.30,.09);tailR.rotation.set(-.12,-.10,.34);
+ block(tailR,'#ffe28a',0,-.42,.06,1.05,.22,1.08);
  return {root,body,head,arms,legs,tail,height:3.35};
 }
 export function createCompanions(scene,world,notify,onInteraction){
- const npcs=[{kind:'dragon',name:'奶龙',home:{x:LANDMARKS.village.x-1,z:LANDMARKS.village.z-4},...makeDragon()}];
+ const npcs=[{kind:'dragon',name:'沪宝龙',home:{x:LANDMARKS.village.x-1,z:LANDMARKS.village.z-4},...makeDragon()}];
  const particles=[];let nextTalk=0;
  function floorAt(x,z,reference){for(let y=Math.min(HEIGHT-2,Math.floor(reference+1));y>=0;y--)if(world.get(Math.floor(x),y,Math.floor(z)))return y+1;return 1}
  function clear(n,x,y,z){for(let ix=Math.floor(x-.65);ix<=Math.floor(x+.65);ix++)for(let iy=Math.floor(y+.01);iy<=Math.floor(y+(2.85));iy++)for(let iz=Math.floor(z-.7);iz<=Math.floor(z+.7);iz++)if(world.get(ix,iy,iz))return false;return true}
  for(const n of npcs){n.root.position.set(n.home.x,world.ground(n.home.x,n.home.z),n.home.z);n.root.rotation.y=n.kind==='dragon'?.2:-.5;n.follow=false;n.heading=0;n.timer=5;n.phase=0;n.happy=0;n.line=0;const tag=label(n.name,'#ffe776');tag.position.y=n.height;n.root.add(tag);n.tag=tag;scene.add(n.root);}
  function burst(at,color,count=9){for(let i=0;i<count;i++){const m=block(scene,color,at.x,at.y,at.z,.08,.08,.08);particles.push({mesh:m,vx:(Math.random()-.5)*2,vy:1+Math.random()*2,vz:(Math.random()-.5)*2,life:.7+Math.random()*.4})}}
  function nearest(pos,camera){let best=null,dist=4.8;for(const n of npcs){const d=Math.hypot(pos.x-n.root.position.x,pos.z-n.root.position.z,pos.y-n.root.position.y);if(d>=dist)continue;const delta=new THREE.Vector3(n.root.position.x,n.root.position.y+1.4,n.root.position.z).sub(camera.position);const hit=trace(world,camera.position,delta.clone().normalize(),delta.length());if(hit)continue;best=n;dist=d}return best}
- function interact(pos,camera,follow=false){const n=nearest(pos,camera);if(!n){notify('走近奶龙，再按 G 打招呼');return}if(follow){n.follow=!n.follow;notify(n.follow?`${n.name}开始跟着你散步啦`:`${n.name}留在这里自由活动`);return}
+ function interact(pos,camera,follow=false){const n=nearest(pos,camera);if(!n){notify('走近沪宝龙，再按 G 打招呼');return}if(follow){n.follow=!n.follow;notify(n.follow?`${n.name}开始跟着你散步啦`:`${n.name}留在这里自由活动`);return}
   const now=performance.now();if(now<nextTalk)return;nextTalk=now+650;n.happy=2.5;
-  const lines=['我是奶龙！这座岛以后就是我们的秘密基地啦！','这里是生活岛！涂鸦就在东边，走跨海桥去外滩看三件套吧。','墙边按 B 涂鸦、塔下按 V 登顶，别忘了带上我！','一起跳个舞吧！今天也要开开心心的。'];
+  const lines=['我是沪宝龙！这座岛以后就是我们的秘密基地啦！','这里是生活岛！涂鸦就在东边，走跨海桥去外滩看三件套吧。','墙边按 B 涂鸦、塔下按 V 登顶，别忘了带上我！','一起跳个舞吧！今天也要开开心心的。'];
   notify(lines[n.line++%lines.length]);burst({x:n.root.position.x,y:n.root.position.y+2.4,z:n.root.position.z},'#ffe985',12);onInteraction(n.kind);
  }
  function update(dt,pos,camera,time){
@@ -62,6 +74,6 @@ export function createCompanions(scene,world,notify,onInteraction){
   for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.life-=dt;p.vy-=dt*3;p.mesh.position.x+=p.vx*dt;p.mesh.position.y+=p.vy*dt;p.mesh.position.z+=p.vz*dt;p.mesh.rotation.x+=dt*4;if(p.life<=0){scene.remove(p.mesh);particles.splice(i,1)}}
  }
  function occupied(p){return npcs.some(n=>p.x+1>n.root.position.x-.65&&p.x<n.root.position.x+.65&&p.z+1>n.root.position.z-.7&&p.z<n.root.position.z+.7&&p.y+1>n.root.position.y&&p.y<n.root.position.y+2.85)}
- function recall(pos){for(const n of npcs){let found=false;for(const [dx,dz] of [[2,2],[-2,2],[2,-2],[-2,-2],[3,0]]){const x=pos.x+dx,z=pos.z+dz,y=floorAt(x,z,pos.y);if(y>6&&Math.abs(y-pos.y)<5&&clear(n,x,y,z)){n.root.position.set(x,y,z);n.follow=true;n.happy=2;found=true;break}}notify(found?'奶龙：我来啦！一起去找灵感晶体吧。':'这里不方便落脚，到平地上再召唤奶龙吧。')}}
+ function recall(pos){for(const n of npcs){let found=false;for(const [dx,dz] of [[2,2],[-2,2],[2,-2],[-2,-2],[3,0]]){const x=pos.x+dx,z=pos.z+dz,y=floorAt(x,z,pos.y);if(y>6&&Math.abs(y-pos.y)<5&&clear(n,x,y,z)){n.root.position.set(x,y,z);n.follow=true;n.happy=2;found=true;break}}notify(found?'沪宝龙：我来啦！一起去找灵感晶体吧。':'这里不方便落脚，到平地上再召唤沪宝龙吧。')}}
  return {update,nearest,interact,burst,occupied,npcs,recall};
 }
