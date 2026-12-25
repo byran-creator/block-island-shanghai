@@ -28,11 +28,11 @@ function koiGeometry(tail=false){
   triangle([0,-.001,.02,-.08,-.001,-.24,0,-.001,-.15,0,-.001,.02,0,-.001,-.15,.08,-.001,-.24],'#d93822');
  }else{
   // Main sleek torpedo body
-  append(new THREE.SphereGeometry(1,10,6),'#fdfbf7',0,0,0,.16,.055,.45);
+  append(new THREE.SphereGeometry(1,7,5),'#fdfbf7',0,0,0,.16,.055,.45);
   // Head taper & snout
-  append(new THREE.SphereGeometry(1,8,5),'#fbeee0',0,-.002,.33,.125,.048,.16);
+  append(new THREE.SphereGeometry(1,6,4),'#fbeee0',0,-.002,.33,.125,.048,.16);
   // Tancho crimson crown circle on head (丹顶朱砂圆斑)
-  append(new THREE.SphereGeometry(1,7,4),'#d9261e',0,.048,.31,.075,.012,.075);
+  append(new THREE.SphereGeometry(1,5,3),'#d9261e',0,.048,.31,.075,.012,.075);
   // Bold Hi/Sumi markings for Kohaku and Taisho Sanshoku (绯盘与墨斑)
   for(const [x,z,sx,sz,c]of [
    [-.055,-.15,.09,.12,'#e64d25'],
@@ -40,11 +40,11 @@ function koiGeometry(tail=false){
    [.07,-.02,.058,.07,'#1c1e22'],
    [-.06,.05,.05,.065,'#202328'],
    [-.028,.30,.062,.055,'#ec7528']
-  ])append(new THREE.SphereGeometry(1,7,4),c,x,.046,z,sx,.012,sz);
+  ])append(new THREE.SphereGeometry(1,5,3),c,x,.046,z,sx,.012,sz);
   // Prominent paired black eyes with gold orbital rims (黑晶点目带金圈)
   for(const x of [-.102,.102]){
-   append(new THREE.SphereGeometry(1,5,4),'#e5b958',x,.02,.35,.022,.02,.024);
-   append(new THREE.SphereGeometry(1,5,4),'#111518',x*1.04,.02,.35,.015,.015,.018);
+   append(new THREE.SphereGeometry(1,4,3),'#e5b958',x,.02,.35,.022,.02,.024);
+   append(new THREE.SphereGeometry(1,4,3),'#111518',x*1.04,.02,.35,.015,.015,.018);
   }
   // Delicate pectoral fins (一对宽大舒展的半透明胸鳍)
   triangle([-.11,-.01,.14,-.32,-.02,-.04,-.12,-.015,-.06],'#fdf2de');

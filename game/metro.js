@@ -213,6 +213,8 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
    if(useRange)treadBatch.instanceMatrix.addUpdateRange(startIdx*16,72*16);
    updated=true;
   }
+  if(onlyActive&&canCull&&!underground)treadBatch.visible=updated;
+  else treadBatch.visible=true;
   if(updated)treadBatch.instanceMatrix.needsUpdate=true;
  }
  if(config?.pauseHiddenDynamics)updateTreads();
@@ -246,9 +248,9 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
  const paletteFor=meshes=>new Set(meshes.map(m=>m.material).filter(m=>m&&!m.transparent&&m.opacity===1&&!m.map&&!m.vertexColors&&m.color?.getHexString()!=='303537'&&(m.isMeshBasicMaterial||(m.isMeshLambertMaterial&&m.emissive.r===0&&m.emissive.g===0&&m.emissive.b===0))));
  const batchSolid=(parent,meshes,name)=>batchMeshes(parent,meshes,name,config?.batchStationDetails===false?null:paletteFor(meshes),false,config?.batchStationDetails===false?24:64);
  if(!config?.pauseHiddenDynamics)batchSolid(root,staticMeshes(root,dynamic),'station-interior');
- const visuals=createMetroVisuals(root,{getPos:worldPos,exits:config?.worldExits??METRO_STATIONS.flatMap(s=>s.exits),canCull:canCullInteriors,underground:config?.undergroundVisible});
+ const visuals=createMetroVisuals(root,{getPos:worldPos,exits:config?.worldExits??METRO_STATIONS.flatMap(s=>s.exits),radius:config?.pauseHiddenDynamics?22:45,canCull:canCullInteriors,underground:config?.undergroundVisible});
  if(config?.pauseHiddenDynamics){
-  const excludeShared=new Set(dynamic);
+  const excludeShared=new Set(dynamic),nodeBox=new THREE.Box3();
   for(const s of stations){
    const interiorNodes=s.rawNodes.filter(n=>n.parent===visuals.interior);
    const batches=batchSolid(visuals.interior,staticMeshesFrom(interiorNodes,dynamic),'station-interior');
@@ -265,6 +267,12 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
     skipHiddenMatrices(dynGroup);
     excludeShared.add(dynGroup);
     s.visualNodes=[...batches,dynGroup];
+   }
+   visuals.interior.updateWorldMatrix(true,true);
+   s.deepNodes=new Set();
+   for(const n of s.visualNodes){
+    nodeBox.setFromObject(n);
+    if(!nodeBox.isEmpty()&&nodeBox.max.y<12.5)s.deepNodes.add(n);
    }
    if(s.staffRoot){skipHiddenMatrices(s.staffRoot);excludeShared.add(s.staffRoot);}
   }
@@ -385,6 +393,7 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
    p.position.set(q.x,q.y,q.z);p.rotation.y=(frame?frameYaw(frame):0)+(side===1?Math.PI:0);
   }
  }
+ let lastInMetroState=null;
  function tick(dt,{playing=false,sound=true,keys=new Set()}={}){
   visuals.update();
   if(playing&&!ride&&!(config?.networkInterior??networkInterior)(getPos())){for(const station of stations){station.checked=false;station.paid=false;station.gate=0;station.gatePass=null;}if(scan){scan.s.bag.visible=false;scan=null;notify('已离开站内，背包已取回；再次进站请重新安检。');}}
@@ -415,12 +424,14 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
     const dx=playerWorld.x-s.worldCenter.x,dz=playerWorld.z-s.worldCenter.z,d2=dx*dx+dz*dz;
     if(rideTrainState)vis=rideTrainState.station===idx||rideTrainState.next===idx||d2<160*160;
     else if(metroNearUnderground)vis=observerIndex===idx||d2<82*82;
-    else vis=playerWorld.y<34&&s.worldExits.some(e=>(playerWorld.x-e.x)**2+(playerWorld.z-e.z)**2<45*45);
+    else vis=playerWorld.y<34&&s.worldExits.some(e=>(playerWorld.x-e.x)**2+(playerWorld.z-e.z)**2<22*22);
    }
    s.visible=vis;
-   for(const n of s.visualNodes)n.visible=vis;
+   const showDeep=vis&&showPlatformDoors;
+   for(const n of s.visualNodes)n.visible=s.deepNodes?.has(n)?showDeep:vis;
+   for(const {screen}of s.screens)if(screen?.mesh)screen.mesh.visible=showDeep;
    if(s.staffRoot)s.staffRoot.visible=vis;
-   for(const d of s.doors)for(const leaf of d.leaves)leaf.mesh.visible=vis&&showPlatformDoors;
+   for(const d of s.doors)for(const leaf of d.leaves)leaf.mesh.visible=showDeep;
   }
   for(const t of trains){
    const previous=t.state,st=nextState(clock,t.offset,t.direction),riding=ride?.index===t.index;
@@ -455,7 +466,7 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
    if(ride?.index===t.index&&st.phase==='dwell'&&(service?isTerminal(st):st.station!==ride.from)&&st.remaining<3){st.open?end():end(true);notify('已到 '+METRO_STATIONS[st.station].name+' · 请从对面站台返程，或沿扶梯出站。');}
   }
   const alightingStation=observerIndex>=0&&playerLocal.y<23?observerIndex
-   :(playerWorld.y<29?stations.findIndex(s=>s.worldExits?.some(e=>(playerWorld.x-e.x)**2+(playerWorld.z-e.z)**2<65*65)||(s.visible&&playerWorld.y<23&&(playerWorld.x-s.worldCenter.x)**2+(playerWorld.z-s.worldCenter.z)**2<72*72)):-1);
+   :(playerWorld.y<29?stations.findIndex(s=>s.worldExits?.some(e=>(playerWorld.x-e.x)**2+(playerWorld.z-e.z)**2<34*34)||(s.visible&&playerWorld.y<23&&(playerWorld.x-s.worldCenter.x)**2+(playerWorld.z-s.worldCenter.z)**2<72*72)):-1);
   if(alightingStation>=0)alighting.tick(alightingStation,timeSinceArrival(alightingStation,1),timeSinceArrival(alightingStation,-1),{dt,player:playerWorld,interiorVisible:visuals.interior.visible});
   else alighting.clear();
   if(playing)walkRider(dt,keys);positionRider();const p=getPos(),r=metroRampAt(p.x,p.z),h=metroRampFloor(p.x,p.z);if(!ride&&canCarry()&&r&&Math.abs(p.y-h)<.13){const d=(p.x-r.x)*r.dir;if(d>.05&&d<r.length-.05){const step=(p.z>=r.z?1:-1)*r.dir*dt*.7,x=p.x+step;place({x,y:metroRampFloor(x,p.z),z:p.z},r);}}
@@ -476,9 +487,14 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
    for(const {screen}of s.screens)screen.flushPaint();
   }
   subtitleTime=Math.max(0,subtitleTime-dt);updateHudHidden(caption,!playing||subtitleTime===0);
-  const pos=getPos(),s=metroStationAt(pos),state=s&&stations[stationIndex(s)];updateHudHidden(hud,!playing||!metroInterior(pos));document.body.classList?.toggle('in-metro',!hud.hidden);
-  const hall=state&&(state.sharedConcourse?'换乘站厅 · 沿绿色2号线 / 黄色出口牌返回原站厅，刷出站闸机后上地面；这里没有独立出站闸机':scan?.s===state?'背包正在安检，请等 3 秒':state.gatePass?'闸机已开 · 沿绿色箭头走过通道':metroPaidHall(state,pos.x,pos.z)?'付费区 · 下扶梯去 '+(state.platformLabel??'B2')+'；出站先到闸机按 V 刷出站票':!state.checked?'① 非付费区 · 到「背包安检」机器旁 V 放包':!state.paid?'② 沿青色地面线到绿色箭头闸机 · V 刷票':'沿绿色箭头通道进闸，再下扶梯去 B2');
-  updateHudText(hud,ride?lineNumber+'号线 · '+(trains[ride.index].state.phase==='travel'?'下一站 '+METRO_STATIONS[trains[ride.index].state.next].name:'本站 '+METRO_STATIONS[trains[ride.index].state.station].name)+' · '+(ride.seated?'已坐下 · F 起身':'WASD 走动 · 靠近空座 F 坐下')+' · V 到站下车':s?lineNumber+'号线 '+s.name+' · '+(pos.y>12?'B1站厅\n'+hall:(s.platformLabel??'B2')+'站台 · 开门后靠近车门按 V / 点互动上车'):lineNumber+'号线 · 自动扶梯');
+  const pos=getPos(),inMetroNow=playing&&metroInterior(pos);
+  updateHudHidden(hud,!inMetroNow);
+  if(inMetroNow!==lastInMetroState){lastInMetroState=inMetroNow;document.body.classList?.toggle('in-metro',inMetroNow);}
+  if(inMetroNow){
+   const s=metroStationAt(pos),state=s&&stations[stationIndex(s)];
+   const hall=state&&(state.sharedConcourse?'换乘站厅 · 沿绿色2号线 / 黄色出口牌返回原站厅，刷出站闸机后上地面；这里没有独立出站闸机':scan?.s===state?'背包正在安检，请等 3 秒':state.gatePass?'闸机已开 · 沿绿色箭头走过通道':metroPaidHall(state,pos.x,pos.z)?'付费区 · 下扶梯去 '+(state.platformLabel??'B2')+'；出站先到闸机按 V 刷出站票':!state.checked?'① 非付费区 · 到「背包安检」机器旁 V 放包':!state.paid?'② 沿青色地面线到绿色箭头闸机 · V 刷票':'沿绿色箭头通道进闸，再下扶梯去 B2');
+   updateHudText(hud,ride?lineNumber+'号线 · '+(trains[ride.index].state.phase==='travel'?'下一站 '+METRO_STATIONS[trains[ride.index].state.next].name:'本站 '+METRO_STATIONS[trains[ride.index].state.station].name)+' · '+(ride.seated?'已坐下 · F 起身':'WASD 走动 · 靠近空座 F 坐下')+' · V 到站下车':s?lineNumber+'号线 '+s.name+' · '+(pos.y>12?'B1站厅\n'+hall:(s.platformLabel??'B2')+'站台 · 开门后靠近车门按 V / 点互动上车'):lineNumber+'号线 · 自动扶梯');
+  }
  }
  function safeSavePoint(){if(!ride)return null;const t=trains[ride.index],s=METRO_STATIONS[t.state.phase==='dwell'?t.state.station:ride.from];return {x:s.x+3,y:6,z:s.z-3.5};}
  return {root,staff,stations,trains,surfaceOpenings,addSign:(lines,p,w,h,options)=>{

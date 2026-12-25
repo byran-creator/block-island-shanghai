@@ -40,25 +40,39 @@ export function createJunctionControl(points=JUNCTION_POINTS,{getPose}={}){
   const index=indexPath(bp),axis=index.axis,points=index.points;let clear=true;
   check:for(const p of ap){let low=0,high=points.length;while(low<high){const mid=(low+high)>>1;if(points[mid][axis]<p[axis]-6)low=mid+1;else high=mid;}for(let i=low;i<points.length&&points[i][axis]<=p[axis]+6;i++){const q=points[i];if(Math.abs(p.y-q.y)>1.5||(p.x-q.x)**2+(p.z-q.z)**2>36||!strict&&Math.cos(p.yaw-q.yaw)>.5)continue;other.root.position=q;other.root.rotation.y=q.yaw;if(vehicleContact(probe,p.x,p.y,p.z,p.yaw,other)){clear=false;break check;}}}row.set(b,{ap,bp,clear});return clear;
  }
- function update(agents){for(const g of groups){
+ const tmpHolders=[],arrivals=[];
+ function allHoldersCompatible(candidate,g){for(const b of g.holders)if(!compatible(candidate,b,g))return false;return true;}
+ function update(agents){for(let gi=0;gi<groups.length;gi++){
+  const g=groups[gi];
   const bund=g.zones.every(j=>j.x<160),sharedBund=bund&&g.zones.length>1,bridgeEnd=g.zones.some(j=>j.x===282&&j.z===206);
   // Bund cyclists already have independent curb-lane admission. They must not
   // inherit a motor-vehicle reservation while stopping for a delivery.
   if(bund)for(const a of g.holders)if(rider(a))g.holders.delete(a);
   // A reservation held by a queue follower must never exclude its leader.
   // Otherwise the owner waits for a front vehicle that is waiting for its ticket.
-  for(const a of [...g.holders]){const front=a.following;if(front&&!front.yielding&&!(bund&&rider(front))&&front.waitTime>1&&margin(front.root.position,g,'range')<0){g.holders.delete(a);if(!sharedBund||[...g.holders].every(b=>compatible(front,b,g)))g.holders.add(front);g.owner=g.holders.values().next().value??null;for(const j of g.zones)j.owner=g.owner;}}
+  tmpHolders.length=0;for(const a of g.holders)tmpHolders.push(a);
+  for(let i=0;i<tmpHolders.length;i++){const a=tmpHolders[i],front=a.following;if(front&&!front.yielding&&!(bund&&rider(front))&&front.waitTime>1&&margin(front.root.position,g,'range')<0){g.holders.delete(a);if(!sharedBund||allHoldersCompatible(front,g))g.holders.add(front);g.owner=g.holders.values().next().value??null;for(let zi=0;zi<g.zones.length;zi++)g.zones[zi].owner=g.owner;}}
   // The bridge loop doubles back at its eastern end. Opposite approaches
   // briefly face along the same curve before splitting into their lanes, so
   // parallel-path admission is unsafe here. Reserve the complete bend.
-  if(bridgeEnd||bund&&(!sharedBund||!getPose)){const j=g.zones[0];if(j.owner&&nearest(j.owner,g)>j.range)j.owner=null;if(!j.owner)j.owner=agents.filter(a=>!a.yielding&&!a.detour&&(!bund||!rider(a))&&nearest(a,g)<j.range).sort((a,b)=>(b.waitTime>1||a.waitTime>1?b.waitTime-a.waitTime:0)||nearest(a,g)-nearest(b,g)||a.trafficId-b.trafficId)[0]??null;g.holders=new Set(j.owner?[j.owner]:[]);g.owner=j.owner;continue;}
+  if(bridgeEnd||bund&&(!sharedBund||!getPose)){
+   const j=g.zones[0];if(j.owner&&nearest(j.owner,g)>j.range)j.owner=null;
+   if(!j.owner){
+    arrivals.length=0;
+    for(let i=0;i<agents.length;i++){const a=agents[i];if(!a.yielding&&!a.detour&&(!bund||!rider(a))&&nearest(a,g)<j.range)arrivals.push(a);}
+    if(arrivals.length>1)arrivals.sort((a,b)=>(b.waitTime>1||a.waitTime>1?b.waitTime-a.waitTime:0)||nearest(a,g)-nearest(b,g)||a.trafficId-b.trafficId);
+    j.owner=arrivals[0]??null;
+   }
+   g.holders.clear();if(j.owner)g.holders.add(j.owner);g.owner=j.owner;continue;
+  }
   for(const a of g.holders)if(margin(a.root.position,g,'range')>0)g.holders.delete(a);
-  const arrivals=agents.filter(a=>!a.yielding&&!(bund&&rider(a))&&!g.holders.has(a)&&margin(a.root.position,g,'range')<0);
-  arrivals.sort((a,b)=>(b.waitTime>1||a.waitTime>1?b.waitTime-a.waitTime:0)||(margin(a.root.position,g,'stop')<0?0:1)-(margin(b.root.position,g,'stop')<0?0:1)||nearest(a,g)-nearest(b,g)||a.trafficId-b.trafficId);
+  arrivals.length=0;
+  for(let i=0;i<agents.length;i++){const a=agents[i];if(!a.yielding&&!(bund&&rider(a))&&!g.holders.has(a)&&margin(a.root.position,g,'range')<0)arrivals.push(a);}
+  if(arrivals.length>1)arrivals.sort((a,b)=>(b.waitTime>1||a.waitTime>1?b.waitTime-a.waitTime:0)||(margin(a.root.position,g,'stop')<0?0:1)-(margin(b.root.position,g,'stop')<0?0:1)||nearest(a,g)-nearest(b,g)||a.trafficId-b.trafficId);
   // Every admitted path must be compatible with EVERY path already admitted.
   // Checking only one owner admits two turns that are mutually conflicting.
-  for(const a of arrivals)if([...g.holders].every(b=>compatible(a,b,g)))g.holders.add(a);
-  g.owner=g.holders.values().next().value??null;for(const j of g.zones)j.owner=g.owner;
+  for(let i=0;i<arrivals.length;i++){const a=arrivals[i];if(allHoldersCompatible(a,g))g.holders.add(a);}
+  g.owner=g.holders.values().next().value??null;for(let zi=0;zi<g.zones.length;zi++)g.zones[zi].owner=g.owner;
  }}
  function permits(a,p){
   for(const group of groups){

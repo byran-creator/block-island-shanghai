@@ -822,3 +822,31 @@ QA 原始记录 `bund-cold-base-resources.json`、`bund-cold-base-owners.json`�
 - **1x 外滩首转（`--restored-bund`）**：首转 `20.63 → 25.07 FPS`、P95 `105.3 → 68.1 ms`、最慢帧 `119.9 → 80.6 ms`、`>100ms` `2 → 0`（清零），整体 `26.25 → 28.71 FPS`。
 - **1080p 桌面（`1920×1080`）+ 21:00 外滩夜景（空白配置冷启动）**：首转 `11.92 → 23.40 FPS`（最慢帧 `285.4 → 82.6 ms`，`>100ms` `8 → 0` 清零，冷加载 `11.22s → 11.10s`），复转 `20.52 / 19.64 → 27.35 / 28.44 FPS`（`GPU median` `34.65 → 14.72 ms`，延迟着色器链接清零）。
 - **画质与定向验证**：13 个昼夜/地面/地下机位截图全部 `err = 0`（`.local-data/qa/proof-final-B\`），`instance-cull`、`street-sign-batch`、`street-sign-art`、`city-activity`、`scene-instancing-city`、`metro-hidden-displays`、`metro-visual-matrices`、`bund-show-columns`、`startup-runtime`、`player-foot-contact` 全部通过。原始对照保存于 `.local-data/qa/mobile-turn-2x-baseA.json`、`mobile-turn-2x-final-B.json`、`bund-cold-final-A.json`、`bund-cold-final-B.json`，可复跑诊断脚本为 `codex-nanjing-turn-diag.mjs` 与 `codex-desktop-night-diag.mjs`。
+
+### 2026-12-26 正式发布前最终全面优化与修复冲刺（`codex/gemini-performance`）
+
+基于 `f5499a1`（线上对照 `2787b01` / `game-ZG5LPNJD.js`），在不降低清晰度、抗锯齿、人群数量与 `far = 270` 视距的前提下，实施全栈架构级绘制合批、地下/地面双向遮挡、零分配热路径与真 Bug 修复，候选构建入口 `game-MHGOWMBM.js`：
+
+1. **全城 NPC 纹理图集实例化合批（`game/npc-appearance.js`、`game/scene-instancing.js`）**：将全城 `4,140` 个 NPC 肢体分散的 `128` 个独立 `96×64` 材质合并打包至单张带 16px 像素级边缘拉伸防渗色边带的 `2048×1024` 纹理图集（WebGL 模式，`onBeforeCompile` 在 `#include <uv_vertex>` 后注入 `aNpcAtlasOff` 前缀增量上传属性），全部动态行人肢体合入 `1` 个 `scene-shared-npc` `InstancedMesh`（同时保留原独立 `96×64` 材质以兼容 Node 单测与 Canvas2D 回退）；各街区 `gl.bufferSubData` 次数下降 `53%–86%`（如南京路 `25.9 → 4.1`/帧），已上传 GPU 纹理数由 `244` 降至 `178`（`-66`）。
+2. **修复豫园商铺牌匾图集静默失效并收紧分格（`game/street-sign-batch.js`、`game/yuyuan.js`）**：修复 `batchSingleMaterialSigns` 仅扫描一级子节点导致 `yuyuan-interior-details` 内 60+ 块商铺牌匾在线上未入图集的历史缺陷，`yuyuan-sign-batch` 恢复生效并随 `farCull` 同步隐藏；`yuyuan-static-details` 分格由 `48m` 调整为 `96m`，豫园湖心亭视图绘制调用由 `331` 降至 `212`（`-36.0%`）。
+3. **外滩灯光秀 54→1 探照灯实例化与 108 LED 共享材质（`game/lujiazui-show.js`、`game/pearl-show.js`、`game/harbour-fireworks.js`）**：利用加法混合恒等式将 54 束透明探照灯锥合入单次 `InstancedMesh`（`instanceColor = color * opacity`、`heightSegments 6→1`），东方明珠 108 颗 LED 合并为单材质并冻结矩阵，烟花粒子改写为零分配标量写入 + 前缀范围上传 + O(1) 交换删除；外滩灯光秀绘制调用由 `452` 降至 `345`（`-107`），桌面 `p95` 由 `50.4ms` 降至 `30.2ms`（`-40.1%`）。
+4. **地铁 B2 深度遮挡、地面 B2 剔除与列车色盘合批（`game/game.js`、`game/metro.js`、`game/metro-train.js`）**：深层地下（`camY < 14 && metroInterior`）在 `onBeforeRender` 临时隐藏全部地表批次与高程区块并在 `onAfterRender` 恢复，地铁列车与乘客启用 `solidPalette` 顶点色合批；地面街景下收紧地铁入口可视半径（`45m → 22m`）并对严格 B2 节点（`max.y < 12.5`）在地面免绘，陆家嘴地面视角消除 115 个多余地下网格，地铁 B2 绘制调用由 `275` 降至 `109`（`-60.4%`）、三角形由 `529k` 降至 `81k`（`-84.7%`）、GPU 耗时由 `11.1ms` 降至 `6.4ms`（`-42.3%`）。
+5. **热路径零分配、静态矩阵冻结与真实 Bug 修复（`game/bund.js`、`game/city-traffic.js`、`game/traffic-junctions.js`、`game/weather.js`、`game/sky-gradient.js`、`game/clouds.js`、`game/rain-crowd.js`、`game/private-suites.js`、`game/npc-guides.js`、`game/yuyuan-visitors.js`、`game/yuyuan-water.js`、`game/life.js`、`game/commute.js`、`game/customs-clock.js`、`game/city-activity.js`、`game/shanghai-journey-targets.js`、`game/adventure.js`、`game/index.html`）**：重写 `routePose` 与 `trafficTravel` 消除每帧千余次堆对象分配；清理雨天/天空/路口/引导/烟花每帧临时 `THREE.Color`/`Vector3`/数组分配；冻结停放载具、直升机、海关大钟、远距生活岛动物与隐藏云/伞矩阵并在 `frozenLeafUMW` 增加 `matrixAutoUpdate` 运行时解冻保护；修复豫园龙墙路线 50 个穿墙阻断坐标（改道龙墙门洞 `x = -54.7`）、`ensureChunks` 防御性 `camera` 判空（`tests/tomson-chunks.test.mjs` 转绿）及遗留 `data-preset="nailong"` 统一为 `hubaolong`。
+
+同机无头 Edge 对称 A（线上 `game-ZG5LPNJD.js`）→ B（候选 `game-MHGOWMBM.js`）实测对照（`ERR = 0/0/0/0`，原始数据 `.local-data/qa/final-sprint-ab.json`，代表性高清验收截图 `.local-data/qa/final-sprint-proof/`）：
+- **桌面冷启动**：`20,460 ms → 14,935 ms`（**-5.53 s / -27.0%**）。
+- **桌面高分（`2400×1350`，`4×MSAA`）**：
+  - `YY_WestSt_Night`：work `30.3 → 17.4 ms`（**-42.6%**）、p95 `48.3 → 30.9 ms`（**-36.0%**）、calls `258 → 206`、inst `2.6 → 1.3 ms`；
+  - `YY_Lake_Day`：work `21.3 → 15.3 ms`（**-28.2%**）、p95 `40.5 → 30.2 ms`、calls `331 → 212`（**-36.0%**）；
+  - `Sky_River_Night`：work `23.0 → 17.0 ms`（**-26.1%**）、p95 `34.5 → 25.9 ms`、GPU `11.0 → 9.4 ms`、calls `264 → 217`；
+  - `Bund_Show_Night`：work `25.0 → 19.3 ms`（**-22.8%**）、p95 `50.4 → 30.2 ms`（**-40.1%**）、calls `452 → 345`；
+  - `Metro_B2`：work `24.0 → 18.8 ms`（**-21.7%**）、GPU `11.1 → 6.4 ms`（**-42.3%**）、calls `275 → 109`（**-60.4%**）、tris `529k → 81k`（**-84.7%**）；
+  - `LJZ_Night`：GPU `10.2 → 7.6 ms`（**-25.5%**）、mw `2.3 → 0.9 ms`（**-60.9%**）、calls `206 → 191`；
+  - `NJ_East_Night`：GPU `10.6 → 9.4 ms`（**-11.3%**）、calls `158 → 108`（**-31.6%**）、tris `372k → 299k`；
+  - `NJ_Rain_Day`：calls `176 → 136`（**-22.7%**）。
+- **手机模拟（`844×390`，`DPR = 3`，`2×CPU`）**：
+  - `M_LJZ_Gnd`：work `26.7 → 21.4 ms`（**-19.9%**）、p95 `60.6 → 38.5 ms`（**-36.5%**）、GPU `5.7 → 2.2 ms`（**-61.4%**）、calls `247 → 193`；
+  - `M_River_Air`：work `41.7 → 28.0 ms`（**-32.9%**）、GPU `3.8 → 2.9 ms`（**-23.7%**）、calls `227 → 171`、inst `4.3 → 2.1 ms`；
+  - `M_YY_St`：GPU `4.6 → 2.1 ms`（**-54.3%**）、calls `230 → 175`；
+  - `M_NJ_Gnd`：GPU `3.2 → 2.4 ms`（**-25.0%**）、calls `165 → 126`。
+- **验证回归**：27 个修改模块 `node --check` 全部通过，`game/game.js` 保持纯 CRLF（`LF-only = 0`），32/32 项核心单测（含 `player-foot-contact`、`tomson-chunks`、`npc-appearance`、`instance-cull`、`instance-upload`、`static-batch-transforms`、`street-sign-batch`、`show-bridge`、`metro-hidden-displays`、`metro-visual-matrices`、`commute-travel` 等）100% 通过，6 张核心昼夜/雨天/灯光秀/地铁截图目视验收通过。

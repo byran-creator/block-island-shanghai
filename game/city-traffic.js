@@ -24,6 +24,7 @@ export function pedestrianCrossingOccupied(point,signalId){
  // still protect cyclists and walkers on the outer approaches.
  return !!c&&Math.abs(point.z-c.z)<=c.halfZ&&point.x>=c.roadWest&&point.x<=c.roadEast;
 }
+const _ttProbe={root:null,halfLength:0,halfWidth:0},_ttPose={x:0,y:0,z:0,yaw:0},_ttPX=new Float64Array(13),_ttPY=new Float64Array(13),_ttPZ=new Float64Array(13),_ttPA=new Float64Array(13),_ttValid=new Uint8Array(13);
 export function trafficTravel(agent,dt,time,agents=[],getPose,onFollow=()=>{},crosswalkOccupied=false){let distance=(agent.currentSpeed??agent.speed)*dt;const length=agent.route.lengthMeters,half=agent.halfLength??1.25,gapBuffer=Math.max(2.8,(agent.speed??0)*1.7);
  for(const crossing of agent.crossings??[]){
   const isBund=crossing.signal?.id==='bund-66'||crossing.signal?.id==='stele-66';
@@ -38,14 +39,19 @@ export function trafficTravel(agent,dt,time,agents=[],getPose,onFollow=()=>{},cr
  for(const other of agents){if(other===agent||other.route!==agent.route||other.dir!==agent.dir||Math.abs(other.lane-agent.lane)>.5)continue;const gap=forwardDistance(agent.t,other.t,length,agent.dir);if(gap<length/2){const limit=Math.max(0,gap-half-(other.halfLength??1.25)-gapBuffer);if(limit<1e-6)onFollow(other);distance=Math.min(distance,limit);}}
  // Route IDs do not define a lane: buses and cars from different loops share
  // the same carriageway. Follow the vehicle ahead in physical space as well.
- let predicted=null;const probe={root:agent.root,halfLength:half+gapBuffer,halfWidth:(agent.halfWidth??.72)+.1};
- if(getPose)for(const other of agents){
+ let hasPred=false;_ttProbe.root=agent.root;_ttProbe.halfLength=half+gapBuffer;_ttProbe.halfWidth=(agent.halfWidth??.72)+.1;
+ if(getPose)for(let i=0;i<agents.length;i++){
+  const other=agents[i];
   if(other===agent)continue;
   const a=agent.root.rotation.y,b=other.root.rotation.y,p=agent.root.position,q=other.root.position,dx=q.x-p.x,dz=q.z-p.z;
   // A side-by-side rider is not a leader. Curved-lane interpolation and tiny
   // lane shifts otherwise make both padded following probes reserve each other.
   if(dx*dx+dz*dz>144||Math.abs(p.y-q.y)>1.5||Math.cos(a-b)<.92||Math.abs(dx*(Math.cos(a)+Math.cos(b))-dz*(Math.sin(a)+Math.sin(b)))/2>agent.halfWidth+other.halfWidth+.3||-(dx*(Math.sin(a)+Math.sin(b))+dz*(Math.cos(a)+Math.cos(b)))<=.5)continue;
-  for(let d=0;d<=6;d+=.5){predicted??=new Map();let at=predicted.get(d);if(!at){at=getPose(agent,agent.t+agent.dir*d);predicted.set(d,at);}if(vehicleContact(probe,at.x,at.y,at.z,at.yaw,other)){if(d<=.5)onFollow(other);distance=Math.min(distance,Math.max(0,d-.5));break;}}
+  if(!hasPred){_ttValid.fill(0);hasPred=true;}
+  for(let k=0;k<=12;k++){
+   if(!_ttValid[k]){const at=getPose(agent,agent.t+agent.dir*(k*.5),_ttPose);_ttPX[k]=at.x;_ttPY[k]=at.y;_ttPZ[k]=at.z;_ttPA[k]=at.yaw;_ttValid[k]=1;}
+   if(vehicleContact(_ttProbe,_ttPX[k],_ttPY[k],_ttPZ[k],_ttPA[k],other)){if(k<=1)onFollow(other);distance=Math.min(distance,Math.max(0,k*.5-.5));break;}
+  }
  }
  return Math.max(0,distance);
 }
@@ -239,13 +245,14 @@ export function createCityTraffic({scene,world,getPos,routePose,cars,solids=null
  let clock=0,first=0,junctionClock=-1,junctions=createJunctionControl(undefined,{getPose:junctionPose});
  // The active list can shrink on player takeover. Only the active prefix is used.
  const travelled=new Float64Array(agents.length);
- function pose(c,t){const at=routePose(c.route,t,c.lane);at.x+=.5;at.z+=.5;if(c.kind==='bridge')at.y=nanpuFloor(world,at.x,at.z)??at.y;at.yaw+=c.dir<0?Math.PI:0;return at;}
+ const poseScratchA={x:0,y:0,z:0,yaw:0},poseScratchB={x:0,y:0,z:0,yaw:0},poseScratchC={x:0,y:0,z:0,yaw:0};
+ function pose(c,t,out=null){const at=routePose(c.route,t,c.lane,out);at.x+=.5;at.z+=.5;if(c.kind==='bridge')at.y=nanpuFloor(world,at.x,at.z)??at.y;at.yaw+=c.dir<0?Math.PI:0;return at;}
  function junctionPose(c,d){
-  if(!c.detour)return pose(c,c.t+c.dir*d);
+  if(!c.detour)return pose(c,c.t+c.dir*d,poseScratchC);
   let p={...c.root.position,yaw:c.root.rotation.y};if(d<=0)return p;
   for(const q of c.detour.path){const length=Math.hypot(q.x-p.x,q.z-p.z),yaw=length>.001?Math.atan2(q.x-p.x,q.z-p.z)+Math.PI:p.yaw;if(d<=length)return {x:p.x+(q.x-p.x)*d/length,y:p.y,z:p.z+(q.z-p.z)*d/length,yaw};d-=length;p={...q,yaw};}return p;
  }
- function worldClear(c,p){const cos=Math.cos(p.yaw),sin=Math.sin(p.yaw);for(const dx of [-c.halfWidth,0,c.halfWidth])for(const dz of [-c.halfLength,0,c.halfLength]){const x=p.x+dx*cos+dz*sin,z=p.z-dx*sin+dz*cos,h=nanpuFloor(world,x,z),y=h!==null&&Math.abs(h-p.y)<1.5?Math.ceil(h):p.y;if(world.get(Math.floor(x),Math.floor(y),Math.floor(z))||world.get(Math.floor(x),Math.floor(y)+1,Math.floor(z)))return false;}return true;}
+ function worldClear(c,p){const cos=Math.cos(p.yaw),sin=Math.sin(p.yaw),hw=c.halfWidth,hl=c.halfLength;for(let ix=-1;ix<=1;ix++){const dx=ix*hw;for(let iz=-1;iz<=1;iz++){const dz=iz*hl,x=p.x+dx*cos+dz*sin,z=p.z-dx*sin+dz*cos,h=nanpuFloor(world,x,z),y=h!==null&&Math.abs(h-p.y)<1.5?Math.ceil(h):p.y;if(world.get(Math.floor(x),Math.floor(y),Math.floor(z))||world.get(Math.floor(x),Math.floor(y)+1,Math.floor(z)))return false;}}return true;}
  let contactGrid=null;
  function contact(c,p,obstacles,includePlayer=false){
   if(contactGrid)return contactGrid.test(c,p,includePlayer);
@@ -325,7 +332,7 @@ export function createCityTraffic({scene,world,getPos,routePose,cars,solids=null
      const nextSpd=targetSpd===0&&maxStepDist===0?0:THREE.MathUtils.damp(c.currentSpeed??targetSpd,targetSpd,4.5,step);
      let fastTravel=Math.min(nextSpd*step,maxStepDist);
      if(fastTravel>1e-5){
-      const nt=(c.t+c.dir*fastTravel+c.route.lengthMeters)%c.route.lengthMeters,nat=pose(c,nt);
+      const nt=(c.t+c.dir*fastTravel+c.route.lengthMeters)%c.route.lengthMeters,nat=pose(c,nt,poseScratchA);
       if(junctions.permits(c,nat)){c.t=nt;setPose(c,nat);}else fastTravel=0;
      }else fastTravel=0;
      c.currentSpeed=fastTravel/step;c.travelSpeed=c.currentSpeed;
@@ -334,35 +341,36 @@ export function createCityTraffic({scene,world,getPos,routePose,cars,solids=null
     }
    }
    if(c.yielding){reverseYield(c,step,obstacles);continue;}
+   const isRider=c.kind==='delivery'||c.kind==='bicycle';
    // If two different turns have already met, one driver backs up physically
    // and hands over its junction ticket. Collision guards still apply while
    // reversing; queues and red lights alone never trigger this recovery.
-   if(!['delivery','bicycle'].includes(c.kind)&&['obstacle','traffic','junction'].includes(c.waitReason)&&c.waitTime>8){const p=pose(c,c.t+c.dir*.15),other=agents.find(o=>vehicleContact(c,p.x,p.y,p.z,p.yaw,o)&&o.waitTime>2);if(other&&(['delivery','bicycle'].includes(other.kind)||c.trafficId>other.trafficId)){c.yielding={other,remaining:3,age:0,start:other.root.position.clone(),anchor:pose(c,c.t)};c.yieldCount=(c.yieldCount??0)+1;junctions.yieldTo(c,other);reverseYield(c,step,obstacles);continue;}}
+   if(!isRider&&(c.waitReason==='obstacle'||c.waitReason==='traffic'||c.waitReason==='junction')&&c.waitTime>8){const p=pose(c,c.t+c.dir*.15,poseScratchA),other=agents.find(o=>vehicleContact(c,p.x,p.y,p.z,p.yaw,o)&&o.waitTime>2);if(other&&(other.kind==='delivery'||other.kind==='bicycle'||c.trafficId>other.trafficId)){c.yielding={other,remaining:3,age:0,start:other.root.position.clone(),anchor:pose(c,c.t)};c.yieldCount=(c.yieldCount??0)+1;junctions.yieldTo(c,other);reverseYield(c,step,obstacles);continue;}}
    if(c.detour){followDetour(c,step,obstacles);continue;}
    c.detourCooldown=Math.max(0,(c.detourCooldown??0)-step);
-   if(['delivery','bicycle'].includes(c.kind)&&c.waitTime>6&&!c.detourCooldown&&['obstacle','traffic'].includes(c.waitReason)){
+   if(isRider&&c.waitTime>6&&!c.detourCooldown&&(c.waitReason==='obstacle'||c.waitReason==='traffic')){
     const red=(c.crossings??[]).some(cross=>signalPhase(clock,cross.signal.offset)[cross.axis]!=='green'&&Math.abs(forwardDistance(c.t,cross.d,c.route.lengthMeters,c.dir)-6-c.halfLength)<1);
     if(!red){c.detourCooldown=8;requestDetour(c);if(c.detour){followDetour(c,step,obstacles);continue;}}
    }
-   if(['delivery','bicycle'].includes(c.kind)){
+   if(isRider){
     const stopAhead=c.kind==='delivery'&&!c.deliveryCooldown&&forwardDistance(c.t,c.deliveryD,c.route.lengthMeters,c.dir)<4;
     if(stopAhead||c.deliveryDwell>0)shiftLane(c,c.baseLane+.7,step,obstacles);
     else if(c.avoidLane!==undefined&&forwardDistance(c.avoidStart,c.t,c.route.lengthMeters,c.dir)<8){const shifted=shiftLane(c,c.avoidLane,step,obstacles);if(shifted&&!(c.waitTime>3&&Math.abs(c.lane-c.avoidLane)<.02))c.avoidBlocked=0;else{c.avoidBlocked=(c.avoidBlocked??0)+step;if(c.avoidBlocked>2){c.avoidLane=c.baseLane-(c.avoidLane-c.baseLane);c.avoidBlocked=0;}}}
-    else if(c.waitTime>3&&['obstacle','traffic'].includes(c.waitReason)&&!(c.crossings??[]).some(cross=>signalPhase(clock,cross.signal.offset)[cross.axis]!=='green'&&forwardDistance(c.t,cross.d,c.route.lengthMeters,c.dir)>=6+c.halfLength-.1&&forwardDistance(c.t,cross.d,c.route.lengthMeters,c.dir)<7+c.halfLength)){
-     for(const delta of [1.3,-1.3]){const old=c.lane;c.lane=c.baseLane+delta;const ahead=pose(c,c.t+c.dir*3);c.lane=old;if(worldClear(c,ahead)&&!contact(c,ahead,obstacles)){c.avoidLane=c.baseLane+delta;c.avoidStart=c.t;shiftLane(c,c.avoidLane,step,obstacles);break;}}
+    else if(c.waitTime>3&&(c.waitReason==='obstacle'||c.waitReason==='traffic')&&!(c.crossings??[]).some(cross=>signalPhase(clock,cross.signal.offset)[cross.axis]!=='green'&&forwardDistance(c.t,cross.d,c.route.lengthMeters,c.dir)>=6+c.halfLength-.1&&forwardDistance(c.t,cross.d,c.route.lengthMeters,c.dir)<7+c.halfLength)){
+     for(const delta of [1.3,-1.3]){const old=c.lane;c.lane=c.baseLane+delta;const ahead=pose(c,c.t+c.dir*3,poseScratchA);c.lane=old;if(worldClear(c,ahead)&&!contact(c,ahead,obstacles)){c.avoidLane=c.baseLane+delta;c.avoidStart=c.t;shiftLane(c,c.avoidLane,step,obstacles);break;}}
     }else if(c.waitTime<.1&&Math.abs(c.lane-c.baseLane)>.02)shiftLane(c,c.baseLane,step,obstacles);
    }
-   const ahead=pose(c,c.t+c.dir*3),bend=Math.abs(Math.atan2(Math.sin(ahead.yaw-c.root.rotation.y),Math.cos(ahead.yaw-c.root.rotation.y))),target=c.speed*(.91+.09*Math.sin(clock*.19+c.phase))*(bend>.35?.65:1);c.currentSpeed=THREE.MathUtils.damp(c.currentSpeed,target,2,step);c.following=null;let travel=trafficTravel(c,step,clock,agents,pose,o=>{c.following=o;},crosswalkOccupied);if(travel<1e-6){travel=0;c.waitReason='traffic';}
+   const ahead=pose(c,c.t+c.dir*3,poseScratchA),bend=Math.abs(Math.atan2(Math.sin(ahead.yaw-c.root.rotation.y),Math.cos(ahead.yaw-c.root.rotation.y))),target=c.speed*(.91+.09*Math.sin(clock*.19+c.phase))*(bend>.35?.65:1);c.currentSpeed=THREE.MathUtils.damp(c.currentSpeed,target,2,step);c.following=null;let travel=trafficTravel(c,step,clock,agents,pose,o=>{c.following=o;},crosswalkOccupied);if(travel<1e-6){travel=0;c.waitReason='traffic';}
    if(c.kind==='bus'){c.stopCooldown=Math.max(0,c.stopCooldown-step);if(c.dwell>0){c.dwell=Math.max(0,c.dwell-step);travel=0;}else if(!c.stopCooldown){if(c.stopDs)c.stopD=c.stopDs.reduce((a,b)=>forwardDistance(c.t,b,c.route.lengthMeters,c.dir)<forwardDistance(c.t,a,c.route.lengthMeters,c.dir)?b:a);const gap=forwardDistance(c.t,c.stopD,c.route.lengthMeters,c.dir);if(gap<=travel+.03){travel=gap;c.dwell=6+(c.phase%1)*1.5;c.stopCooldown=14;}}}
    if(c.kind==='delivery'){
     c.deliveryCooldown=Math.max(0,c.deliveryCooldown-step);
     if(c.deliveryDwell>0){c.deliveryDwell=Math.max(0,c.deliveryDwell-step);travel=0;c.waitReason='delivery';}
     else if(!c.deliveryCooldown){const gap=forwardDistance(c.t,c.deliveryD,c.route.lengthMeters,c.dir);if(gap<=travel+.03){if(c.lane-c.baseLane>.5){travel=gap;c.deliveryDwell=3.5+(c.phase%1)*5;c.waitReason='delivery';}c.deliveryCooldown=c.route.lengthMeters/c.speed*.65;}}
    }
-   let t=(c.t+c.dir*travel+c.route.lengthMeters)%c.route.lengthMeters,at=pose(c,t);
+   let t=(c.t+c.dir*travel+c.route.lengthMeters)%c.route.lengthMeters,at=pose(c,t,poseScratchB);
    // A lane offset travels a longer arc than the centreline on tight bends.
    // Limit the rider's actual displacement instead of jumping around that arc.
-   if(['delivery','bicycle'].includes(c.kind)&&travel>0){const p=c.root.position,budget=c.currentSpeed*step*1.15;if(Math.hypot(at.x-p.x,at.z-p.z)>budget){let low=0,high=travel;for(let k=0;k<10;k++){const mid=(low+high)/2,q=pose(c,c.t+c.dir*mid);if(Math.hypot(q.x-p.x,q.z-p.z)<=budget)low=mid;else high=mid;}travel=low;t=(c.t+c.dir*travel+c.route.lengthMeters)%c.route.lengthMeters;at=pose(c,t);}}
+   if(isRider&&travel>0){const p=c.root.position,budget=c.currentSpeed*step*1.15;if(Math.hypot(at.x-p.x,at.z-p.z)>budget){let low=0,high=travel;for(let k=0;k<10;k++){const mid=(low+high)/2,q=pose(c,c.t+c.dir*mid,poseScratchA);if(Math.hypot(q.x-p.x,q.z-p.z)<=budget)low=mid;else high=mid;}travel=low;t=(c.t+c.dir*travel+c.route.lengthMeters)%c.route.lengthMeters;at=pose(c,t,poseScratchB);}}
    const permitted=junctions.permits(c,at);if(travel>0&&(!permitted||!worldClear(c,at)||contact(c,at,obstacles,includePlayer))){travel=0;c.waitReason=permitted?'obstacle':'junction';c.currentSpeed=THREE.MathUtils.damp(c.currentSpeed,0,12,step);}else{c.t=t;setPose(c,at);}c.waitTime+=step;c.progressSinceWait=(c.progressSinceWait??0)+travel;if(c.progressSinceWait>.5){c.waitTime=0;c.progressSinceWait=0;c.waitReason='';}c.travelSpeed=travel/step;
    if(c.wheels||c.pedaling){
     const rp=c.root.position;
@@ -388,8 +396,8 @@ export function createCityTraffic({scene,world,getPos,routePose,cars,solids=null
  function tick(dt,{night=false,rain=0}={}){
   if(dt>0){
    const playerPos=getPos?.();
-   const farFromRoads=Boolean(interest&&!interest.highAltitude?.()&&playerPos&&playerPos.x<-95&&playerPos.y<31);
-   const lightTrafficMode=Boolean(interest&&(interest.highAltitude?.()||(playerPos&&playerPos.y<32&&((playerPos.x<-22&&playerPos.z>=50&&playerPos.z<=82)||(playerPos.x>=-125&&playerPos.x<=32&&playerPos.z>=212&&playerPos.z<=345)))));
+   const farFromRoads=Boolean(interest&&!interest.highAltitude?.()&&playerPos&&((playerPos.x<-95&&playerPos.y<31)||playerPos.y<14));
+   const lightTrafficMode=Boolean(interest&&(interest.highAltitude?.()||(playerPos&&playerPos.y<14)||(playerPos&&playerPos.y<32&&((playerPos.x<-22&&playerPos.z>=50&&playerPos.z<=82)||(playerPos.x>=-125&&playerPos.x<=32&&playerPos.z>=212&&playerPos.z<=345)))));
    let effDt=dt,runStep=true;
    if(farFromRoads){
     trafficAccum+=dt;trafficSkip=!trafficSkip;

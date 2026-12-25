@@ -343,7 +343,8 @@ export function createCityActivity({scene,world,getPos,getState,teleport,lookAt=
    }
   }
  }};
- let highCrowdAccum=0,highCrowdSkip=false,lastSkipCrowdMatrix=false;
+ const nanjingDistrictPeople=[...tourists.filter(p=>p.district!=='lujiazui'),...sharedWalkers];
+ let highCrowdAccum=0,highCrowdSkip=false,lastSkipNJ=false,lastSkipLJZ=false,lastSkipBund=false;
  function tick(dt,{night=false,dayClock}={}){if(getTrafficTime)clock=getTrafficTime();else clock+=dt;cooldown=Math.max(0,cooldown-dt);if(night!==lastSignNight){lastSignNight=night;for(const s of signs)s.mesh.material=night?s.night:s.day;}if(night!==lastLightNight){lastLightNight=night;for(const m of neons)m.visible=night;for(const m of ferryLamps)m.visible=night;}
   const bPhase=signalPhase(clock,0),ewGreen=bPhase.ew==='green';
   const f=ferryPosition(clock);ferry.position.set(f.x,f.y,f.z);ferry.rotation.y=f.yaw;
@@ -360,7 +361,10 @@ export function createCityActivity({scene,world,getPos,getState,teleport,lookAt=
   if(highAlt){highCrowdAccum+=dt;highCrowdSkip=!highCrowdSkip;if(highCrowdSkip)runCrowd=false;else{crowdDt=highCrowdAccum;highCrowdAccum=0;}}
   else if(highCrowdAccum>0){crowdDt=dt+highCrowdAccum;highCrowdAccum=0;highCrowdSkip=false;}
   if(runCrowd)busFlow?.tick(crowdDt);
-  const skipM=!runCrowd;if(skipM!==lastSkipCrowdMatrix){lastSkipCrowdMatrix=skipM;for(const p of throttledPeople)p.root.userData.skipMatrixFrame=skipM;}
+  const skipNJ=!runCrowd||!nanjingActive,skipLJZ=!runCrowd||!lujiazuiActive,skipBund=!runCrowd||!bundActive;
+  if(skipNJ!==lastSkipNJ){lastSkipNJ=skipNJ;for(let i=0;i<nanjingDistrictPeople.length;i++)nanjingDistrictPeople[i].root.userData.skipMatrixFrame=skipNJ;}
+  if(skipLJZ!==lastSkipLJZ){lastSkipLJZ=skipLJZ;for(let i=0;i<financialPeople.length;i++)financialPeople[i].root.userData.skipMatrixFrame=skipLJZ;}
+  if(skipBund!==lastSkipBund){lastSkipBund=skipBund;for(let i=0;i<bundWalkers.length;i++)bundWalkers[i].root.userData.skipMatrixFrame=skipBund;}
   if(runCrowd){
    const vehicles=(nanjingActive||lujiazuiActive||bundActive)?getVehicles():[];
    if(nanjingActive||lujiazuiActive||bundActive)nearbyVehicles.refresh(vehicles);

@@ -221,7 +221,8 @@ let nearSuperCx=Math.floor(LANDMARKS.bund.x/CHUNK),nearSuperCz=Math.floor(LANDMA
 const isNearSuperChunk=()=>false;
 const superGroupKey=(cx,cz)=>Math.floor(cx/SUPER_GRID)+','+Math.floor(cz/SUPER_GRID);
 const origUMW=THREE.Object3D.prototype.updateMatrixWorld;
-function freezeStaticLeaf(m){m.matrixAutoUpdate=false;m.updateMatrixWorld=function(force){if(force||this.matrixWorldNeedsUpdate)origUMW.call(this,force);};}
+function frozenLeafUMW(force){if(force||this.matrixAutoUpdate||this.matrixWorldNeedsUpdate)origUMW.call(this,force);}
+function freezeStaticLeaf(m){m.matrixAutoUpdate=false;m.updateMatrixWorld=frozenLeafUMW;}
 function isSealedDryChunk(cx,cz){
  const x0=cx*CHUNK,z0=cz*CHUNK;
  for(let z=z0;z<z0+CHUNK;z++)for(let x=x0;x<x0+CHUNK;x++){
@@ -436,7 +437,7 @@ function updateRegionalSigns(point){
   if(entry.group&&entry.group.visible!==near){entry.group.visible=near;entry.setNear?.(near);}
  }
 }
-function ensureChunks(point,force=false,immediate=false){if(isMobile&&!needsChunkPlan(lastChunkPlan,point,force,immediate))return;lastChunkPlan={x:point.x,y:point.y,z:point.z};updateRegionalSigns(point);const cx=Math.floor(point.x/CHUNK),cz=Math.floor(point.z/CHUNK),needed=new Set();const lookRadius=isMobile?mobileChunkDistances.nearRadius:5,maxDist=isMobile?mobileChunkDistances.buildingRange:360;for(let x=cx-lookRadius;x<=cx+lookRadius;x++)for(let z=cz-lookRadius;z<=cz+lookRadius;z++)if(x>=WORLD_MIN/CHUNK&&z>=WORLD_MIN_Z/CHUNK&&x<WORLD_MAX/CHUNK&&z<WORLD_MAX/CHUNK)needed.add(x+','+z);for(const p of Object.values(CITY))if(Math.hypot(point.x-p.x,point.z-p.z)<(isMobile?mobileChunkDistances.landmarkRange:maxDist))for(let x=Math.floor((p.x-14)/CHUNK);x<=Math.floor((p.x+14)/CHUNK);x++)for(let z=Math.floor((p.z-14)/CHUNK);z<=Math.floor((p.z+14)/CHUNK);z++)needed.add(x+','+z);if(Math.hypot(point.x-LANDMARKS.tower.x,point.z-42)<(isMobile?240:340))for(let x=7;x<=8;x++)for(let z=1;z<=4;z++)needed.add(x+','+z);for(const b of ALL_BUILDINGS)if(Math.hypot(point.x-b.x,point.z-b.z)<(isMobile&&b.id==='pudong-infill-southeast-2'?260:maxDist))for(let x=Math.floor((b.x-9)/CHUNK);x<=Math.floor((b.x+9)/CHUNK);x++)for(let z=Math.floor((b.z-8)/CHUNK);z<=Math.floor((b.z+8)/CHUNK);z++)needed.add(x+','+z);const riverSpanDist=(point.y>=32||camera.position.y>=32)?(isMobile?150:280):(isMobile?105:140);for(let z=-144;z<=240;z+=16){for(const x of [riverWestEdge(z)-12,riverEastEdge(z)+12])if(Math.hypot(point.x-x,point.z-z)<maxDist){const sx=Math.floor(x/CHUNK),sz=Math.floor(z/CHUNK);for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)if(sx+dx>=WORLD_MIN/CHUNK&&sx+dx<WORLD_MAX/CHUNK&&sz+dz>=WORLD_MIN_Z/CHUNK&&sz+dz<WORLD_MAX/CHUNK)needed.add((sx+dx)+','+(sz+dz));}const rw=Math.min(riverWestEdge(z),riverWestEdge(z+15)),re=Math.max(riverEastEdge(z),riverEastEdge(z+15)),sz=Math.floor(z/CHUNK);if(sz>=WORLD_MIN_Z/CHUNK&&sz<WORLD_MAX/CHUNK&&Math.hypot(point.x-(rw+re)/2,point.z-z)<riverSpanDist){const sxMin=Math.max(WORLD_MIN/CHUNK,Math.floor(rw/CHUNK)),sxMax=Math.min(WORLD_MAX/CHUNK-1,Math.floor(re/CHUNK));for(let sx=sxMin;sx<=sxMax;sx++)needed.add(sx+','+sz);}}addExpoLandmarkChunks(needed,point,CHUNK);addCenturyParkApproachChunks(needed,point,CHUNK,lookRadius);addJinganBackdropChunks(needed,point,CHUNK,lookRadius);const scenicPriority=point.y>=60?new Set():null;addScenicLandmarkChunks(needed,point,CHUNK,scenicPriority);const nearbyBuildings=ALL_BUILDINGS.filter(b=>Math.hypot(point.x-b.x,point.z-b.z)<(isMobile?260:380));for(const [key,mesh] of chunks)if(!needed.has(key)&&!retainChunk(key,point,cx,cz,nearbyBuildings)){const [dx,dz]=key.split(',').map(Number),sgKey=superGroupKey(dx,dz);dissolveSuperGroup(sgKey);scene.remove(mesh);mesh.geometry.dispose();chunks.delete(key);chunksByNum.delete(chunkNum(dx,dz));distantGround.update(key);if(!editedSuperGroups.has(sgKey))dirtySuperGroups.add(sgKey);}chunkWork.setDesired(needed,point,CHUNK,force);
+function ensureChunks(point,force=false,immediate=false){if(isMobile&&!needsChunkPlan(lastChunkPlan,point,force,immediate))return;lastChunkPlan={x:point.x,y:point.y,z:point.z};updateRegionalSigns(point);const cx=Math.floor(point.x/CHUNK),cz=Math.floor(point.z/CHUNK),needed=new Set();const lookRadius=isMobile?mobileChunkDistances.nearRadius:5,maxDist=isMobile?mobileChunkDistances.buildingRange:360;for(let x=cx-lookRadius;x<=cx+lookRadius;x++)for(let z=cz-lookRadius;z<=cz+lookRadius;z++)if(x>=WORLD_MIN/CHUNK&&z>=WORLD_MIN_Z/CHUNK&&x<WORLD_MAX/CHUNK&&z<WORLD_MAX/CHUNK)needed.add(x+','+z);for(const p of Object.values(CITY))if(Math.hypot(point.x-p.x,point.z-p.z)<(isMobile?mobileChunkDistances.landmarkRange:maxDist))for(let x=Math.floor((p.x-14)/CHUNK);x<=Math.floor((p.x+14)/CHUNK);x++)for(let z=Math.floor((p.z-14)/CHUNK);z<=Math.floor((p.z+14)/CHUNK);z++)needed.add(x+','+z);if(Math.hypot(point.x-LANDMARKS.tower.x,point.z-42)<(isMobile?240:340))for(let x=7;x<=8;x++)for(let z=1;z<=4;z++)needed.add(x+','+z);for(const b of ALL_BUILDINGS)if(Math.hypot(point.x-b.x,point.z-b.z)<(isMobile&&b.id==='pudong-infill-southeast-2'?260:maxDist))for(let x=Math.floor((b.x-9)/CHUNK);x<=Math.floor((b.x+9)/CHUNK);x++)for(let z=Math.floor((b.z-8)/CHUNK);z<=Math.floor((b.z+8)/CHUNK);z++)needed.add(x+','+z);const riverSpanDist=(point.y>=32||(typeof camera!=='undefined'&&camera?.position?.y>=32))?(isMobile?150:280):(isMobile?105:140);for(let z=-144;z<=240;z+=16){for(const x of [riverWestEdge(z)-12,riverEastEdge(z)+12])if(Math.hypot(point.x-x,point.z-z)<maxDist){const sx=Math.floor(x/CHUNK),sz=Math.floor(z/CHUNK);for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)if(sx+dx>=WORLD_MIN/CHUNK&&sx+dx<WORLD_MAX/CHUNK&&sz+dz>=WORLD_MIN_Z/CHUNK&&sz+dz<WORLD_MAX/CHUNK)needed.add((sx+dx)+','+(sz+dz));}const rw=Math.min(riverWestEdge(z),riverWestEdge(z+15)),re=Math.max(riverEastEdge(z),riverEastEdge(z+15)),sz=Math.floor(z/CHUNK);if(sz>=WORLD_MIN_Z/CHUNK&&sz<WORLD_MAX/CHUNK&&Math.hypot(point.x-(rw+re)/2,point.z-z)<riverSpanDist){const sxMin=Math.max(WORLD_MIN/CHUNK,Math.floor(rw/CHUNK)),sxMax=Math.min(WORLD_MAX/CHUNK-1,Math.floor(re/CHUNK));for(let sx=sxMin;sx<=sxMax;sx++)needed.add(sx+','+sz);}}addExpoLandmarkChunks(needed,point,CHUNK);addCenturyParkApproachChunks(needed,point,CHUNK,lookRadius);addJinganBackdropChunks(needed,point,CHUNK,lookRadius);const scenicPriority=point.y>=60?new Set():null;addScenicLandmarkChunks(needed,point,CHUNK,scenicPriority);const nearbyBuildings=ALL_BUILDINGS.filter(b=>Math.hypot(point.x-b.x,point.z-b.z)<(isMobile?260:380));for(const [key,mesh] of chunks)if(!needed.has(key)&&!retainChunk(key,point,cx,cz,nearbyBuildings)){const [dx,dz]=key.split(',').map(Number),sgKey=superGroupKey(dx,dz);dissolveSuperGroup(sgKey);scene.remove(mesh);mesh.geometry.dispose();chunks.delete(key);chunksByNum.delete(chunkNum(dx,dz));distantGround.update(key);if(!editedSuperGroups.has(sgKey))dirtySuperGroups.add(sgKey);}chunkWork.setDesired(needed,point,CHUNK,force);
  if(scenicPriority?.size&&[...scenicPriority].some(key=>!chunks.has(key))){
   for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++)scenicPriority.add(x+','+z);
   chunkWork.prioritize(scenicPriority);
@@ -499,11 +500,12 @@ function syncCameraClip(cam=camera){
  }
  return highView;
 }
+const SKY_NIGHT_COL=new THREE.Color('#14233f'),SKY_DAY_COL=new THREE.Color('#9fd4e8'),SKY_DUSK_COL=new THREE.Color('#eaae8c'),SKY_WATER_COL=new THREE.Color('#3296a7'),skyTmpCol=new THREE.Color();
 function updateSky(dt){
  dayClock=advanceDay(dayClock,dt,timeOptions);
  const night=dayClock>=120;
  streetBounce?.setNight(night);jinganWash.setNight(night);beijingEastWash.setNight(night);jiujiangHankouWash.setNight(night);if(jinganNight)jinganNight.visible=night;
- const label=clockLabel(dayClock);if(label!==lastClockLabel){$('clock-quick').textContent=label+' · 调整时间';lastClockLabel=label;}const phase=dayClock/240,alt=Math.sin(phase*Math.PI*2),day=Math.max(0,alt);sun.intensity=.15+day*1.7;ambient.intensity=.48+day*1.2;sun.position.set(40+Math.cos(phase*Math.PI*2)*50,10+alt*65,30);sunBlock.position.copy(sun.position);scene.userData.softwareLight=.38+day*.62;const sky=new THREE.Color('#14233f').lerp(new THREE.Color('#9fd4e8'),Math.max(.08,day));if(alt>0&&alt<.3)sky.lerp(new THREE.Color('#eaae8c'),.3);const underground=metroInterior(pos)&&started;const underwater=!underground&&camera.position.y<WATER_LEVEL&&active;const scenic=started&&(privateSuites?.scenicView()||towerInteriors?.scenicView());scene.fog.near=underwater?0:scenic?64:48;scene.fog.far=underwater?(life?.state.equipped?55:20):(scenic?300:isMobile?150:250);scene.fog.color.copy(underwater?new THREE.Color('#3296a7'):sky);if(underground){scene.fog.near=8;scene.fog.far=105;scene.fog.color.set('#202c36');}water.visible=!underground;scene.background.copy(scene.fog.color);const segment=Math.floor(dayClock/60);if(segment!==lastSky){const skyTxt=['晴朗 · 上午','暖阳 · 午后','宁静 · 夜晚','夜色 · 深夜'][segment];$('daytime').textContent=skyTxt;const sDay=$('settings-daytime');if(sDay)sDay.textContent=skyTxt;lastSky=segment;}syncCameraClip();}
+ const label=clockLabel(dayClock);if(label!==lastClockLabel){$('clock-quick').textContent=label+' · 调整时间';lastClockLabel=label;}const phase=dayClock/240,alt=Math.sin(phase*Math.PI*2),day=Math.max(0,alt);sun.intensity=.15+day*1.7;ambient.intensity=.48+day*1.2;sun.position.set(40+Math.cos(phase*Math.PI*2)*50,10+alt*65,30);sunBlock.position.copy(sun.position);scene.userData.softwareLight=.38+day*.62;skyTmpCol.copy(SKY_NIGHT_COL).lerp(SKY_DAY_COL,Math.max(.08,day));if(alt>0&&alt<.3)skyTmpCol.lerp(SKY_DUSK_COL,.3);const underground=metroInterior(pos)&&started;const underwater=!underground&&camera.position.y<WATER_LEVEL&&active;const scenic=started&&(privateSuites?.scenicView()||towerInteriors?.scenicView());scene.fog.near=underwater?0:scenic?64:48;scene.fog.far=underwater?(life?.state.equipped?55:20):(scenic?300:isMobile?150:250);scene.fog.color.copy(underwater?SKY_WATER_COL:skyTmpCol);if(underground){scene.fog.near=8;scene.fog.far=105;scene.fog.color.set('#202c36');}water.visible=!underground;scene.background.copy(scene.fog.color);const segment=Math.floor(dayClock/60);if(segment!==lastSky){const skyTxt=['晴朗 · 上午','暖阳 · 午后','宁静 · 夜晚','夜色 · 深夜'][segment];$('daytime').textContent=skyTxt;const sDay=$('settings-daytime');if(sDay)sDay.textContent=skyTxt;lastSky=segment;}syncCameraClip();}
 
 function notify(msg){$('toast').textContent=msg;$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),2400)}
 function getAudio(){
@@ -536,7 +538,7 @@ const music=createMusic(getAudio);
 $('sound').textContent=sound?'声音：开':'声音：关';
 $('sound').setAttribute('aria-pressed',String(sound));
 const sceneAudio=createSceneAudio(getAudio,{getPeople:()=>npcGuides?.actors??[],surfaceAt:p=>world.get(Math.floor(p.x),Math.floor(p.y-.05),Math.floor(p.z))});
-let trafficHitUntil=0;
+let trafficHitUntil=0;const EMPTY_KEYS=new Set(),sharedAudioVendors=[];function getAudioVendors(){sharedAudioVendors.length=0;const av=activity?.vendors;if(av)for(let i=0;i<av.length;i++)sharedAudioVendors.push(av[i]);const yv=yuyuan?.vendors;if(yv)for(let i=0;i<yv.length;i++)sharedAudioVendors.push(yv[i]);return sharedAudioVendors;}
 const trafficFlash=document.createElement('div');trafficFlash.className='traffic-hit';document.body.appendChild(trafficFlash);
 let residents,privateSuites,towerInteriors,vesselQueries=createBoatSurfaceQueries([]);
 function refreshMusic(){for(const id of ['music-toggle']){$(id).setAttribute('aria-pressed',String(music.enabled));$(id).title=music.enabled?'关闭背景音乐':'开启背景音乐'}$('music-toggle').textContent='音乐：'+(music.enabled?'开':'关');$('music-quick').textContent='下一首配乐';$('music-volume').value=Math.round(music.volume*100);$('music-percent').textContent=Math.round(music.volume*100)+'%';$('music-choice').value=music.track.id;$('music-quick').title='下一首：当前 '+music.track.name;}
@@ -728,7 +730,7 @@ function frame(now){
  lastIdleFrame=now;const frameWorkStart=performance.now(),probeStart=performanceProbe?frameWorkStart:0;performanceProbe?.beginFrame(active||story?.filming);
  footContact=grounded;const walkStartX=pos.x,walkStartZ=pos.z;let footTravel=0;
  const support=active&&!flying&&!gliding&&!activity?.isRiding()&&!commute?.isRiding()&&!yuyuan?.isRiding()?vesselQueries.support(pos.x,pos.y,pos.z):null,carried=support&&Math.abs(pos.y-support.y)<.2?{...support,old:boatWorld(support.root,support.local)}:null;
- requestAnimationFrame(frame);const storyDt=Math.min((now-prev)/1000,1);let dt=Math.min((now-prev)/1000,.1);prev=now;elapsed+=dt;for(const [key,until]of releaseAt)if(now>=until){keys.delete(key);releaseAt.delete(key);}if(active||story?.filming){camera.position.set(pos.x,pos.y+1.62,pos.z);camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld();simulationInterest.beginFrame();}npcGuides?.beginTick();rainCrowd?.beginTick();towerInteriors?.beginTick();activity?.tick(active?dt:0,{night:dayClock>=120,dayClock});metro?.tick(active?dt:0,{playing:active,sound:sound&&sceneAudio.enabled,keys:active?inputKeys:new Set()});
+ requestAnimationFrame(frame);const storyDt=Math.min((now-prev)/1000,1);let dt=Math.min((now-prev)/1000,.1);prev=now;elapsed+=dt;for(const [key,until]of releaseAt)if(now>=until){keys.delete(key);releaseAt.delete(key);}if(active||story?.filming){camera.position.set(pos.x,pos.y+1.62,pos.z);camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld();simulationInterest.beginFrame();}npcGuides?.beginTick();rainCrowd?.beginTick();towerInteriors?.beginTick();activity?.tick(active?dt:0,{night:dayClock>=120,dayClock});metro?.tick(active?dt:0,{playing:active,sound:sound&&sceneAudio.enabled,keys:active?inputKeys:EMPTY_KEYS});
  if(active){chunkClock+=dt;if(chunkClock>.6){ensureChunks(pos);chunkClock=0;}const curChunkKey=Math.floor(pos.x/CHUNK)+','+Math.floor(pos.z/CHUNK);if(dt<0.035&&lastFrameWorkMs<16){const cwDeadline=performance.now()+(isMobile?.55:.95);let cwSteps=0;while(chunkWork.pending&&cwSteps<(isMobile?1:2)&&performance.now()<cwDeadline){chunkWork.process(1);cwSteps++;}}else if(chunkWork.pending&&(!chunks.has(curChunkKey)||(++chunkStarveTick&3)===0)){chunkWork.process(1);}if(dirtySuperGroups.size&&(dt<0.035||(chunkStarveTick&3)===0))flushSuperGroups(1);stepDistrictTextureWarmup(dt);saves?.tick(dt);let remaining=dt;while(remaining>0&&!activity?.isRiding()&&!commute?.isRiding()&&!metro?.isRiding()&&!yuyuan?.isRiding()){const step=Math.min(remaining,1/120);physics(step);remaining-=step;}
   footTravel=Math.hypot(pos.x-walkStartX,pos.z-walkStartZ);
   camera.position.set(pos.x,pos.y+1.62,pos.z);camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld();camera.getWorldDirection(direction);target=trace(world,camera.position,direction);outline.visible=!!target;if(target)outline.position.set(target.x+.5,target.y+.5,target.z+.5);
@@ -744,8 +746,8 @@ function frame(now){
  updateSky(active?dt:0);const climate=weather.tick(active?dt:0,dayClock);const hts=hudEls.hudTimeSlider??$('hud-time-slider');if(hts&&!isScrubbingTime&&document.activeElement!==hts){const mins=String(clockMinutes(dayClock));if(hts.value!==mins)hts.value=mins;}civil.tick(active?dt:0,{night:dayClock>=120,rain:climate.rain,dayClock,festival,showTime});if(carried){const q=boatWorld(carried.root,carried.local);pos.x+=q.x-carried.old.x;pos.z+=q.z-carried.old.z;pos.y+=carried.root.position.y+carried.top-carried.y;camera.position.set(pos.x,pos.y+1.62,pos.z);}hudText('weather-status',climate.name+' · 湿度 '+climate.humidity+'%');const sWeather=hudEls.settingsWeather??$('settings-weather-status');if(sWeather)hudText('settings-weather-status',(hudEls.weatherStatus??$('weather-status'))?.textContent??'');const sRender=hudEls.settingsRender??$('settings-render-mode'),rMode=hudEls.renderMode??$('render-mode');if(sRender&&rMode)hudText('settings-render-mode',rMode.textContent);if(clouds.tick)clouds.tick(active?dt:0,elapsed,climate);
  if(active&&!activity?.isRiding()&&!yuyuan?.isRiding()&&(commute?.ride?.vehicle||(pos.y<=28.5&&pos.x>=-40))&&!metroInterior(pos)){const hit=trafficContact({agents:civil.traffic.agents,player:pos,vehicle:commute?.ride?.vehicle,world,blocked:(x,y,z)=>staticCollides(x,y,z)});if(hit){const v=commute?.ride?.vehicle;if(v){v.root.position.set(hit.point.x,hit.point.y,hit.point.z);v.speed=0;v.throttle=0;v.shock=.8;v.impactCooldown=.4;}else{Object.assign(pos,hit.point);camera.position.set(pos.x,pos.y+1.62,pos.z);vy=0;}if(hit.speed>.2&&elapsed>trafficHitUntil){trafficHitUntil=elapsed+1.2;const damage=Math.min(6,Math.max(1,Math.ceil(hit.speed*.8)));life.state.hurt(damage);sceneAudio.horn();notify(life.state.survival?'被来车撞到 · 生命 -'+damage:'被来车碰到，已退到车旁。');}}}
  const flashOp=active?String(Math.max(0,(trafficHitUntil-elapsed-.6)*.6)):'0';if(flashOp!==lastFlashOpacity){trafficFlash.style.opacity=flashOp;lastFlashOpacity=flashOp;}
- sceneAudio.update(active?dt:0,{playing:active,hidden:document.hidden,sound,volume:music.volume,pos,yaw,agents:civil.traffic.agents,vendors:()=>[...(activity?.vendors??[]),...(yuyuan?.vendors??[])],riding:commute?.isRiding()||activity?.isRiding()||yuyuan?.isRiding()||metro?.isRiding(),walking:footContact&&Math.abs(vy)<.6&&!flying&&!gliding&&!story?.filming&&!isSwimming({feet:pos.y,dry:metroInterior(pos)}),travel:footTravel,dialogue:npcGuides?.isPanelOpen(),night:dayClock>=120,rain:climate.rain,weatherType:climate.type,rainExposure:climate.rain>.01?rainExposure(world,pos):0});
- yuyuan?.tick(active?dt:0,{night:dayClock>=120,keys:active?inputKeys:new Set(),camera,highView:isHighView(),isMobile});privateSuites?.tick(active,active?dt:0);towerInteriors?.tick(active);restaurant?.tick(active?dt:0);if(towerInteriors?.getPrompt())updateHudHidden(hudEls.skylinePrompt??$('skyline-prompt'),true);if(privateSuites?.getPrompt())updateHudHidden(hudEls.peacePrompt??$('peace-prompt'),true);cityMedia.tick(active?dt:0,{dayClock,festival,showTime});lujiazuiShow.tick(active?dt:0,{active:festival,time:showTime});residents?.tick(active?dt:0);parkLife.tick(active?dt:0);npcGuides?.tick(active?dt:0);rainCrowd?.tick(active?dt:0,climate.rain);quests?.tick(active?dt:0,active&&!document.hidden&&!npcGuides?.isPanelOpen());const commuteText=commute?.tick(active?dt:0,active?inputKeys:new Set());updateHudHidden(hudEls.commuteStatus??$('commute-status'),!active||!commuteText);hudText('commute-label',commuteText||'');const drive=commute?.ride?.vehicle;updateHudHidden(hudEls.driveMeter??$('drive-meter'),!drive||!['bicycle','car'].includes(drive.kind));const power=Math.round(Math.abs(drive?.throttle??0)*100),dtEl=hudEls.driveThrottle??$('drive-throttle');if(dtEl&&Number(dtEl.value)!==power)dtEl.value=power;hudText('drive-power',drive?.brake?'刹车':power+'%');const civilPrompt=civil?.getPrompt?.(),guideEl=hudEls.guidePrompt??$('guide-prompt');if(civilPrompt&&active&&!commute?.isRiding()&&!yuyuan?.isRiding()){updateHudHidden(guideEl,false);updateHudText(guideEl,civilPrompt);}else if(!active||commute?.isRiding()||yuyuan?.isRiding())updateHudHidden(guideEl,true);updateHudHidden(hudEls.runStatus??$('run-status'),!active||isMobile||touch||commute?.isRiding()||metro?.isRiding()||yuyuan?.isRiding()||flying||gliding);if(!isMobile&&!touch)hudText('run-status',isSwimming({feet:pos.y,dry:metroInterior(pos)})?'游泳 · 空格上浮 · Shift 下潜':runLocked?'持续跑步 · CapsLock 切回步行':'Shift 跑步 · CapsLock 持续跑步');const rideCamera=commute?.cameraPose(yaw,pitch)??yuyuan?.cameraPose(yaw,pitch)??privateSuites?.cameraPose(yaw,pitch)??towerInteriors?.cameraPose(yaw,pitch);if(rideCamera&&active){camera.position.set(rideCamera.position.x,rideCamera.position.y,rideCamera.position.z);camera.lookAt(rideCamera.focus.x,rideCamera.focus.y,rideCamera.focus.z);}const inConv=Boolean(document.body.classList?.contains?.('in-conversation'));const highW=isHighView();for(const label of wayfindingLabels){const d2=label.position.distanceToSquared(camera.position);label.visible=!inConv&&d2>16&&(highW?d2<(isMobile?16900:32400):d2<9025);}story?.tick(active?dt:0,active&&!document.hidden);contextGuideClock+=dt;if(contextGuideClock>=.25||(!active||document.hidden||story?.filming)&&contextGuide.current){contextGuide.tick(Math.min(contextGuideClock,.25),{playing:active&&!document.hidden,journey:story?.state,pos,touch:isMobile||touch,creative:!life?.state.survival,nearCar:commuteText==='V 接管汽车',night:dayClock>=120,nearBund:Math.hypot(pos.x-LANDMARKS.bund.x,pos.z-LANDMARKS.bund.z)<45,quiet:!!story?.filming||inConv||Boolean(document.body.classList?.contains?.('quest-intro-showing'))});contextGuideClock=0;}if(story?.filming){chunkWork.process(isMobile?2:3);story.filmFrame(storyDt);}photo?.update();renderScene();lastFrameWorkMs=performance.now()-frameWorkStart;performanceProbe?.frame(now,lastFrameWorkMs,active||story?.filming);
+ sceneAudio.update(active?dt:0,{playing:active,hidden:document.hidden,sound,volume:music.volume,pos,yaw,agents:civil.traffic.agents,vendors:getAudioVendors,riding:commute?.isRiding()||activity?.isRiding()||yuyuan?.isRiding()||metro?.isRiding(),walking:footContact&&Math.abs(vy)<.6&&!flying&&!gliding&&!story?.filming&&!isSwimming({feet:pos.y,dry:metroInterior(pos)}),travel:footTravel,dialogue:npcGuides?.isPanelOpen(),night:dayClock>=120,rain:climate.rain,weatherType:climate.type,rainExposure:climate.rain>.01?rainExposure(world,pos):0});
+ yuyuan?.tick(active?dt:0,{night:dayClock>=120,keys:active?inputKeys:EMPTY_KEYS,camera,highView:isHighView(),isMobile});privateSuites?.tick(active,active?dt:0);towerInteriors?.tick(active);restaurant?.tick(active?dt:0);if(towerInteriors?.getPrompt())updateHudHidden(hudEls.skylinePrompt??$('skyline-prompt'),true);if(privateSuites?.getPrompt())updateHudHidden(hudEls.peacePrompt??$('peace-prompt'),true);cityMedia.tick(active?dt:0,{dayClock,festival,showTime});lujiazuiShow.tick(active?dt:0,{active:festival,time:showTime});residents?.tick(active?dt:0);parkLife.tick(active?dt:0);npcGuides?.tick(active?dt:0);rainCrowd?.tick(active?dt:0,climate.rain);quests?.tick(active?dt:0,active&&!document.hidden&&!npcGuides?.isPanelOpen());const commuteText=commute?.tick(active?dt:0,active?inputKeys:EMPTY_KEYS);updateHudHidden(hudEls.commuteStatus??$('commute-status'),!active||!commuteText);hudText('commute-label',commuteText||'');const drive=commute?.ride?.vehicle;updateHudHidden(hudEls.driveMeter??$('drive-meter'),!drive||!['bicycle','car'].includes(drive.kind));const power=Math.round(Math.abs(drive?.throttle??0)*100),dtEl=hudEls.driveThrottle??$('drive-throttle');if(dtEl&&Number(dtEl.value)!==power)dtEl.value=power;hudText('drive-power',drive?.brake?'刹车':power+'%');const civilPrompt=civil?.getPrompt?.(),guideEl=hudEls.guidePrompt??$('guide-prompt');if(civilPrompt&&active&&!commute?.isRiding()&&!yuyuan?.isRiding()){updateHudHidden(guideEl,false);updateHudText(guideEl,civilPrompt);}else if(!active||commute?.isRiding()||yuyuan?.isRiding())updateHudHidden(guideEl,true);updateHudHidden(hudEls.runStatus??$('run-status'),!active||isMobile||touch||commute?.isRiding()||metro?.isRiding()||yuyuan?.isRiding()||flying||gliding);if(!isMobile&&!touch)hudText('run-status',isSwimming({feet:pos.y,dry:metroInterior(pos)})?'游泳 · 空格上浮 · Shift 下潜':runLocked?'持续跑步 · CapsLock 切回步行':'Shift 跑步 · CapsLock 持续跑步');const rideCamera=commute?.cameraPose(yaw,pitch)??yuyuan?.cameraPose(yaw,pitch)??privateSuites?.cameraPose(yaw,pitch)??towerInteriors?.cameraPose(yaw,pitch);if(rideCamera&&active){camera.position.set(rideCamera.position.x,rideCamera.position.y,rideCamera.position.z);camera.lookAt(rideCamera.focus.x,rideCamera.focus.y,rideCamera.focus.z);}const inConv=Boolean(document.body.classList?.contains?.('in-conversation'));const highW=isHighView();for(const label of wayfindingLabels){const d2=label.position.distanceToSquared(camera.position);label.visible=!inConv&&d2>16&&(highW?d2<(isMobile?16900:32400):d2<9025);}story?.tick(active?dt:0,active&&!document.hidden);contextGuideClock+=dt;if(contextGuideClock>=.25||(!active||document.hidden||story?.filming)&&contextGuide.current){contextGuide.tick(Math.min(contextGuideClock,.25),{playing:active&&!document.hidden,journey:story?.state,pos,touch:isMobile||touch,creative:!life?.state.survival,nearCar:commuteText==='V 接管汽车',night:dayClock>=120,nearBund:Math.hypot(pos.x-LANDMARKS.bund.x,pos.z-LANDMARKS.bund.z)<45,quiet:!!story?.filming||inConv||Boolean(document.body.classList?.contains?.('quest-intro-showing'))});contextGuideClock=0;}if(story?.filming){chunkWork.process(isMobile?2:3);story.filmFrame(storyDt);}photo?.update();renderScene();lastFrameWorkMs=performance.now()-frameWorkStart;performanceProbe?.frame(now,lastFrameWorkMs,active||story?.filming);
 }
 function onResize(){
  mobileLayout?.apply();touchMovement?.reset();mobilePacer.reset();
@@ -898,14 +900,18 @@ if(renderer.isWebGLRenderer){
 function queueRemainingSceneTextures(){
  if(!renderer.isWebGLRenderer)return;
  const seen=new Set(districtWarmupTextures);
- scene.traverse(obj=>{
-  const mats=Array.isArray(obj.material)?obj.material:(obj.material?[obj.material]:null);
-  if(!mats)return;
-  for(const m of mats){
-   const tex=m?.map;
-   if(tex&&tex.image&&!tex.isRenderTargetTexture&&!seen.has(tex)){seen.add(tex);districtWarmupTextures.push(tex);}
+ const walk=obj=>{
+  if(obj.name==='occluded-metro-interior')return;
+  if((obj.layers.mask&1)&&obj.material){
+   const mats=Array.isArray(obj.material)?obj.material:[obj.material];
+   for(let i=0;i<mats.length;i++){
+    const tex=mats[i]?.map;
+    if(tex&&tex.image&&!tex.isRenderTargetTexture&&!seen.has(tex)){seen.add(tex);districtWarmupTextures.push(tex);}
+   }
   }
- });
+  const ch=obj.children;for(let i=0;i<ch.length;i++)walk(ch[i]);
+ };
+ walk(scene);
 }
 function stepDistrictTextureWarmup(dt){
  if(!renderer.isWebGLRenderer||document.hidden||districtWarmupCursor>=districtWarmupTextures.length)return;
@@ -1277,6 +1283,15 @@ if(renderer.isWebGLRenderer){
  for(const interior of metroInteriors)skipHiddenMatrices(interior);
  const yuyuanInteriorDetails=yuyuan?.root?.getObjectByName('yuyuan-interior-details');
  const riverfrontSuites=scene.getObjectByName('my-riverfront-suites');
+ const deepSurfaceGroups=[
+  water,skyDome,clouds,nanjingStreetLife,yuyuan?.root,
+  scene.getObjectByName('city-traffic-details'),
+  scene.getObjectByName('photo-referenced-led-media'),
+  scene.getObjectByName('lujiazui-rhythmic-searchlights'),
+  scene.getObjectByName('customs-four-sided-clock'),
+  scene.getObjectByName('pearl-show-leds'),
+  peaceRestaurantInterior,riverfrontSuites
+ ].filter(Boolean);
  const suitesBox=riverfrontSuites?new THREE.Box3().setFromObject(riverfrontSuites):null;
  const origSceneUpdateMW=scene.updateMatrixWorld;
  scene.updateMatrixWorld=function(force){
@@ -1316,64 +1331,75 @@ if(renderer.isWebGLRenderer){
    const camX=camera.position.x,camY=camera.position.y,camZ=camera.position.z,camMask=camera.layers.mask;
    const hasFrustum=Boolean(camera.isPerspectiveCamera);
    if(hasFrustum)metroGateFrustum.setFromProjectionMatrix(metroGateProj.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+   const footNow=story?.filming?camera.position:(camera===startupPreview?startupPreviewFoot:pos);
+   const deepUnderground=!savedEdits.size&&!photo?.opened&&camY<14&&metroInterior(footNow);
    const highView=isHighView(camera),highInteriorCull=camY>=38,highMobileMicroCull=isMobile&&camY>=42,shortScale=isMobile&&highView?(camY>=38?.55:.7):1;
    const inYuyuanStreet=!highView&&camY<32&&camX>=-125&&camX<=38&&camZ>=205&&camZ<=345;
    const inDenseStreet=inYuyuanStreet||(!highView&&camY<32&&camX>=-250&&camX<=5&&camZ>=45&&camZ<=100);
    const farSq=camera.far*camera.far,lowFarSq=inYuyuanStreet?108*108:inDenseStreet?140*140:farSq,lowCapY=inDenseStreet?72:58;
-   if(water.visible&&!savedEdits.size&&!highView&&camY>=25.8&&camY<31&&((camX<=-36&&camZ>=22&&camZ<=205)||(camX>=-125&&camX<=16&&camZ>=212&&camZ<=335))){water.visible=false;tempShortRangeHidden.push(water);}
-   if(!highView&&camY<32&&civil?.boats){
-    const boatLimSq=inYuyuanStreet?110*110:inDenseStreet?125*125:farSq;
-    for(let i=0;i<civil.boats.length;i++){
-     const br=civil.boats[i]?.root;
-     if(!br?.visible)continue;
-     const bdx=br.position.x-camX,bdz=br.position.z-camZ;
-     if(bdx*bdx+bdz*bdz>boatLimSq){br.visible=false;tempShortRangeHidden.push(br);}
+   if(deepUnderground){
+    for(let i=0;i<deepSurfaceGroups.length;i++){const g=deepSurfaceGroups[i];if(g.visible){g.visible=false;tempShortRangeHidden.push(g);}}
+    if(civil?.boats)for(let i=0;i<civil.boats.length;i++){const br=civil.boats[i]?.root;if(br?.visible){br.visible=false;tempShortRangeHidden.push(br);}}
+    if(civil?.goldSurfaces)for(let i=0;i<civil.goldSurfaces.length;i++){const w=civil.goldSurfaces[i];if(w.visible){w.visible=false;tempShortRangeHidden.push(w);}}
+    if(civil?.staticBatches)for(let i=0;i<civil.staticBatches.length;i++){const m=civil.staticBatches[i];if(m.visible){m.visible=false;tempShortRangeHidden.push(m);}}
+    for(let i=0;i<wayfindingLabels.length;i++){const l=wayfindingLabels[i];if(l.visible){l.visible=false;tempShortRangeHidden.push(l);}}
+    if(distantGround?.sectors)for(let i=0;i<distantGround.sectors.length;i++){const dm=distantGround.sectors[i].mesh;if(dm?.visible){dm.visible=false;tempShortRangeHidden.push(dm);}}
+   }else{
+    if(water.visible&&!savedEdits.size&&!highView&&camY>=25.8&&camY<31&&((camX<=-36&&camZ>=22&&camZ<=205)||(camX>=-125&&camX<=16&&camZ>=212&&camZ<=335))){water.visible=false;tempShortRangeHidden.push(water);}
+    if(!highView&&camY<32&&civil?.boats){
+     const boatLimSq=inYuyuanStreet?110*110:inDenseStreet?125*125:farSq;
+     for(let i=0;i<civil.boats.length;i++){
+      const br=civil.boats[i]?.root;
+      if(!br?.visible)continue;
+      const bdx=br.position.x-camX,bdz=br.position.z-camZ;
+      if(bdx*bdx+bdz*bdz>boatLimSq){br.visible=false;tempShortRangeHidden.push(br);}
+     }
     }
-   }
-   if(shouldHidePeace(camX,camY,camZ)){peaceRestaurantInterior.visible=false;tempShortRangeHidden.push(peaceRestaurantInterior);}
-   if(shouldHideNanjingLife(camY,camZ)){nanjingStreetLife.visible=false;tempShortRangeHidden.push(nanjingStreetLife);}
-   if(riverfrontSuites?.visible&&suitesBox){
-    const sdx=Math.max(suitesBox.min.x-camX,0,camX-suitesBox.max.x),sdy=Math.max(suitesBox.min.y-camY,0,camY-suitesBox.max.y),sdz=Math.max(suitesBox.min.z-camZ,0,camZ-suitesBox.max.z);
-    const sLim=highInteriorCull?45:65;
-    if(sdx*sdx+sdy*sdy+sdz*sdz>sLim*sLim){riverfrontSuites.visible=false;tempShortRangeHidden.push(riverfrontSuites);}
-   }
-   for(let i=0;i<shortRangeEntries.length;i++){
-    const entry=shortRangeEntries[i],o=entry.o;
-    if(!o.visible||!(o.layers.mask&camMask)||o.parent?.visible===false)continue;
-    if((highInteriorCull&&entry.highHide)||(highMobileMicroCull&&entry.highMobileHide)){o.visible=false;tempShortRangeHidden.push(o);continue;}
-    const useDense=entry.denseStreetRange&&(entry.yuyuanOnlyDense?inYuyuanStreet:inDenseStreet);
-    const baseR=useDense?Math.min(entry.r,entry.denseStreetRange):entry.r;
-    const effR=baseR*shortScale;
-    if(entry.box){
-     const b=entry.box,dx=Math.max(b.min.x-camX,0,camX-b.max.x),dy=Math.max(b.min.y-camY,0,camY-b.max.y),dz=Math.max(b.min.z-camZ,0,camZ-b.max.z);
-     if(dx*dx+dy*dy+dz*dz>effR*effR||(hasFrustum&&!metroGateFrustum.intersectsBox(b))){o.visible=false;tempShortRangeHidden.push(o);}
-    }else{
-     shortRangeSphere.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
-     const c=shortRangeSphere.center,dx=c.x-camX,dy=c.y-camY,dz=c.z-camZ,maxD=effR+shortRangeSphere.radius;
-     if(dx*dx+dy*dy+dz*dz>maxD*maxD){o.visible=false;tempShortRangeHidden.push(o);}
+    if(shouldHidePeace(camX,camY,camZ)){peaceRestaurantInterior.visible=false;tempShortRangeHidden.push(peaceRestaurantInterior);}
+    if(shouldHideNanjingLife(camY,camZ)){nanjingStreetLife.visible=false;tempShortRangeHidden.push(nanjingStreetLife);}
+    if(riverfrontSuites?.visible&&suitesBox){
+     const sdx=Math.max(suitesBox.min.x-camX,0,camX-suitesBox.max.x),sdy=Math.max(suitesBox.min.y-camY,0,camY-suitesBox.max.y),sdz=Math.max(suitesBox.min.z-camZ,0,camZ-suitesBox.max.z);
+     const sLim=highInteriorCull?45:65;
+     if(sdx*sdx+sdy*sdy+sdz*sdz>sLim*sLim){riverfrontSuites.visible=false;tempShortRangeHidden.push(riverfrontSuites);}
     }
-   }
-   if(civil?.goldSurfaces){
-    for(let i=0;i<civil.goldSurfaces.length;i++){
-     const wash=civil.goldSurfaces[i],range=wash.userData?.washRange,box=wash.geometry?.boundingBox;
-     if(!wash.visible||!range||!box)continue;
-     const effRange=highView?range*1.15:range;
-     const dx=Math.max(box.min.x-camX,0,camX-box.max.x),dy=Math.max(box.min.y-camY,0,camY-box.max.y),dz=Math.max(box.min.z-camZ,0,camZ-box.max.z);
-     if(dx*dx+dy*dy+dz*dz>effRange*effRange||(hasFrustum&&!metroGateFrustum.intersectsBox(box))){wash.visible=false;tempShortRangeHidden.push(wash);}
+    for(let i=0;i<shortRangeEntries.length;i++){
+     const entry=shortRangeEntries[i],o=entry.o;
+     if(!o.visible||!(o.layers.mask&camMask)||o.parent?.visible===false)continue;
+     if((highInteriorCull&&entry.highHide)||(highMobileMicroCull&&entry.highMobileHide)){o.visible=false;tempShortRangeHidden.push(o);continue;}
+     const useDense=entry.denseStreetRange&&(entry.yuyuanOnlyDense?inYuyuanStreet:inDenseStreet);
+     const baseR=useDense?Math.min(entry.r,entry.denseStreetRange):entry.r;
+     const effR=baseR*shortScale;
+     if(entry.box){
+      const b=entry.box,dx=Math.max(b.min.x-camX,0,camX-b.max.x),dy=Math.max(b.min.y-camY,0,camY-b.max.y),dz=Math.max(b.min.z-camZ,0,camZ-b.max.z);
+      if(dx*dx+dy*dy+dz*dz>effR*effR||(hasFrustum&&!metroGateFrustum.intersectsBox(b))){o.visible=false;tempShortRangeHidden.push(o);}
+     }else{
+      shortRangeSphere.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+      const c=shortRangeSphere.center,dx=c.x-camX,dy=c.y-camY,dz=c.z-camZ,maxD=effR+shortRangeSphere.radius;
+      if(dx*dx+dy*dy+dz*dz>maxD*maxD){o.visible=false;tempShortRangeHidden.push(o);}
+     }
     }
-   }
-   if(civil?.staticBatches){
-    const mulMaxSq=isMobile?4900:(inDenseStreet?5625:11025);
-    for(let i=0;i<civil.staticBatches.length;i++){
-     const m=civil.staticBatches[i],box=m.geometry?.boundingBox;
-     if(!m.visible||!box)continue;
-     const maxSq=m.name==='bund-mullions-static'?mulMaxSq:(box.max.y<=lowCapY?lowFarSq:farSq);
-     const dx=Math.max(box.min.x-camX,0,camX-box.max.x),dy=Math.max(box.min.y-camY,0,camY-box.max.y),dz=Math.max(box.min.z-camZ,0,camZ-box.max.z),d2=dx*dx+dy*dy+dz*dz;
-     if(d2>maxSq||(hasFrustum&&!metroGateFrustum.intersectsBox(box))){m.visible=false;tempShortRangeHidden.push(m);}
-     else if(!m.material?.transparent)m.renderOrder=d2<1600?-4:d2<7225?-3:d2<22500?-2:-1;
+    if(civil?.goldSurfaces){
+     for(let i=0;i<civil.goldSurfaces.length;i++){
+      const wash=civil.goldSurfaces[i],range=wash.userData?.washRange,box=wash.geometry?.boundingBox;
+      if(!wash.visible||!range||!box)continue;
+      const effRange=highView?range*1.15:range;
+      const dx=Math.max(box.min.x-camX,0,camX-box.max.x),dy=Math.max(box.min.y-camY,0,camY-box.max.y),dz=Math.max(box.min.z-camZ,0,camZ-box.max.z);
+      if(dx*dx+dy*dy+dz*dz>effRange*effRange||(hasFrustum&&!metroGateFrustum.intersectsBox(box))){wash.visible=false;tempShortRangeHidden.push(wash);}
+     }
     }
+    if(civil?.staticBatches){
+     const mulMaxSq=isMobile?4900:(inDenseStreet?5625:11025);
+     for(let i=0;i<civil.staticBatches.length;i++){
+      const m=civil.staticBatches[i],box=m.geometry?.boundingBox;
+      if(!m.visible||!box)continue;
+      const maxSq=m.name==='bund-mullions-static'?mulMaxSq:(box.max.y<=lowCapY?lowFarSq:farSq);
+      const dx=Math.max(box.min.x-camX,0,camX-box.max.x),dy=Math.max(box.min.y-camY,0,camY-box.max.y),dz=Math.max(box.min.z-camZ,0,camZ-box.max.z),d2=dx*dx+dy*dy+dz*dz;
+      if(d2>maxSq||(hasFrustum&&!metroGateFrustum.intersectsBox(box))){m.visible=false;tempShortRangeHidden.push(m);}
+      else if(!m.material?.transparent)m.renderOrder=d2<1600?-4:d2<7225?-3:d2<22500?-2:-1;
+     }
+    }
+    if(yuyuanInteriorDetails?.visible!==false)wallCull.prepare(camera);
    }
-   if(yuyuanInteriorDetails?.visible!==false)wallCull.prepare(camera);
    let hidMetroInteriors=false;
    if(!savedEdits.size&&!photo?.opened){
     const foot=story?.filming?camera.position:(camera===startupPreview?startupPreviewFoot:pos);
@@ -1407,7 +1433,8 @@ if(renderer.isWebGLRenderer){
      }
      const box=m.geometry?.boundingBox;
      if(!m.visible||!box)continue;
-     const maxSq=box.max.y<=lowCapY?lowFarSq:farSq;
+     if(deepUnderground&&box.min.y>=23.5){m.visible=false;tempShortRangeHidden.push(m);continue;}
+     const maxSq=deepUnderground?11025:(box.max.y<=lowCapY?lowFarSq:farSq);
      const dx=Math.max(box.min.x-camX,0,camX-box.max.x),dy=Math.max(box.min.y-camY,0,camY-box.max.y),dz=Math.max(box.min.z-camZ,0,camZ-box.max.z),d2=dx*dx+dy*dy+dz*dz;
      if(d2>maxSq||(hasFrustum&&!metroGateFrustum.intersectsBox(box))){m.visible=false;tempShortRangeHidden.push(m);}
      else if(!m.material?.transparent)m.renderOrder=d2<1600?-4:d2<7225?-3:d2<22500?-2:-1;
@@ -1416,7 +1443,8 @@ if(renderer.isWebGLRenderer){
      if(m.layers.mask!==1||!m.visible)continue;
      const box=m.geometry?.boundingBox;
      if(!box)continue;
-     const maxSq=box.max.y<=lowCapY?lowFarSq:farSq;
+     if(deepUnderground&&box.min.y>=23.5){m.visible=false;tempShortRangeHidden.push(m);continue;}
+     const maxSq=deepUnderground?11025:(box.max.y<=lowCapY?lowFarSq:farSq);
      const dx=Math.max(box.min.x-camX,0,camX-box.max.x),dy=Math.max(box.min.y-camY,0,camY-box.max.y),dz=Math.max(box.min.z-camZ,0,camZ-box.max.z),d2=dx*dx+dy*dy+dz*dz;
      if(d2>maxSq||(hasFrustum&&!metroGateFrustum.intersectsBox(box))){m.visible=false;tempShortRangeHidden.push(m);}
      else if(!m.material?.transparent)m.renderOrder=d2<1600?-4:d2<7225?-3:d2<22500?-2:-1;
@@ -1512,7 +1540,7 @@ if(renderer.isWebGLRenderer&&bundWarmFoot&&!document.hidden){
    nanjingSignBatch?.sync();
   };
  }
- const signMaps=new Map(activity.signs.map(({mesh,day,night:afterDark})=>[mesh,(night?afterDark:day).map]));
+ const signMaps=new Map(nanjingSignBatch?activity.signs.filter(({mesh})=>mesh.layers.isEnabled(0)).map(({mesh,day,night:afterDark})=>[mesh,(night?afterDark:day).map]):activity.signs.map(({mesh,day,night:afterDark})=>[mesh,(night?afterDark:day).map]));
  if(nanjingSignBatch){
   const atlasPages=nanjingSignBatch.activeTextures(night);
   for(const mesh of nanjingSignBatch.meshes)signMaps.set(mesh,atlasPages[mesh.userData.atlasPage]);

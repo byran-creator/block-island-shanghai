@@ -337,9 +337,10 @@ export function batchSingleMaterialSigns(parent,{cellSize=96,name='yuyuan-sign-b
  if(!parent)return null;
  const probe=makeCanvas(16,16);
  if(!probe)return null;
+ const host=parent.getObjectByName?.('yuyuan-interior-details')||parent;
  const candidates=[];
- for(let i=0;i<parent.children.length;i++){
-  const mesh=parent.children[i],mat=mesh?.material;
+ for(let i=0;i<host.children.length;i++){
+  const mesh=host.children[i],mat=mesh?.material;
   if(!mesh?.isMesh||mesh.isInstancedMesh||mesh.matrixAutoUpdate||!mesh.visible||mesh.layers.mask!==1)continue;
   if(!mesh.userData.panel||!mat?.isMeshBasicMaterial||mat.side!==THREE.DoubleSide)continue;
   if(mat.transparent||mat.opacity!==1||mat.polygonOffset)continue;
@@ -400,7 +401,7 @@ export function batchSingleMaterialSigns(parent,{cellSize=96,name='yuyuan-sign-b
   batchMesh.userData.skipLightBake=true;
   if(wallTarget)batchMesh.userData.yuyuanWallTarget=true;
   batchMesh.matrixAutoUpdate=false;
-  parent.add(batchMesh);
+  host.add(batchMesh);
   meshes.push(batchMesh);
   for(let i=0;i<records.length;i++){
    const item=records[i];
@@ -408,7 +409,7 @@ export function batchSingleMaterialSigns(parent,{cellSize=96,name='yuyuan-sign-b
    batchedEntries.push(item);
   }
  }
- parent.updateMatrixWorld(true);
+ host.updateMatrixWorld(true);
  let fallenBack=false;
  function fallbackToSources(){
   if(fallenBack)return;
@@ -423,7 +424,7 @@ export function batchSingleMaterialSigns(parent,{cellSize=96,name='yuyuan-sign-b
   if(fallenBack||!batchedEntries.length)return;
   for(let i=0;i<batchedEntries.length;i++){
    const e=batchedEntries[i],m=e.mesh;
-   if(m.parent!==parent||!m.visible||m.matrixAutoUpdate||m.geometry!==e.origGeo||m.material!==e.origMat){
+   if(m.parent!==host||!m.visible||m.matrixAutoUpdate||m.geometry!==e.origGeo||m.material!==e.origMat){
     fallbackToSources();
     return;
    }

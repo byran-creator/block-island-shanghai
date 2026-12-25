@@ -42,9 +42,9 @@ export function createLife({scene,world,notify,pause,resume,getPos,getDirection,
  }
  // Fish, turtles and luminous jellyfish inhabit the deep-water garden.
  for(let i=0;i<32;i++){const root=new THREE.Group(),type=i%8===0?'turtle':i%7===0?'jelly':'fish';if(type==='fish'){cube(root,['#ffd877','#f4a6b6','#78dadd'][i%3],0,0,0,.18,.25,.7);cube(root,'#fcf2bb',0,0,.45,.38,.33,.16);for(const x of [-.1,.1])cube(root,'#17333b',x,.05,-.2,.05,.05,.06);}if(type==='turtle'){cube(root,'#4b947b',0,0,0,.75,.3,.95);cube(root,'#8dd1a0',0,0,-.61,.3,.24,.36);for(const x of [-.5,.5])for(const z of [-.3,.3])cube(root,'#89bfa0',x,-.06,z,.43,.1,.3);}if(type==='jelly'){cube(root,'#9bc7fa',0,0,0,.5,.25,.5,true);for(const x of [-.16,.16])for(const z of [-.16,.16])cube(root,'#bbbeff',x,-.45,z,.05,.65,.05,true);}scene.add(root);marine.push({root,type,cx:263+i*7%26,cz:275+i*11%42,y:12+i%7,phase:i});}
- for(const [id,p] of Object.entries({reef:{x:284.5,y:10,z:287.5},temple:{x:273.5,y:10,z:301.5},wreck:{x:241.5,y:8,z:276.5}})){const root=new THREE.Group();root.position.set(p.x,p.y,p.z);cube(root,'#b67e43',0,.3,0,.75,.6,.65);cube(root,'#e9ffa6',0,.68,0,.33,.14,.33,true);label(root,'G 海底宝箱',1.5);scene.add(root);treasureMeshes.set(id,{root,p});}
- const dock=new THREE.Group();dock.position.set(LANDMARKS.dock.x,LANDMARKS.dock.y,LANDMARKS.dock.z);cube(dock,'#f6cf72',0,.55,0,1.2,1.1,.8);cube(dock,'#657d8d',-.25,1.4,0,.3,.75,.3);cube(dock,'#8ae1ed',.3,1.3,0,.48,.3,.15,true);label(dock,'V 领取潜水套装',2.5);scene.add(dock);
- for(const [x,z] of [[66,328],[81,336],[120,331],[134,331],[124,307],[134,311]]){const root=new THREE.Group(),y=ground(x,z);if(y<WATER_LEVEL)continue;root.position.set(x+.5,y,z+.5);cube(root,'#4d874c',0,.4,0,.8,.8,.8);for(let i=0;i<4;i++)cube(root,'#ee8491',i%2*.5-.25,.5+Math.floor(i/2)*.25,-.45,.17,.17,.17);scene.add(root);berries.push({root,ready:0});}
+ for(const [id,p] of Object.entries({reef:{x:284.5,y:10,z:287.5},temple:{x:273.5,y:10,z:301.5},wreck:{x:241.5,y:8,z:276.5}})){const root=new THREE.Group();root.position.set(p.x,p.y,p.z);cube(root,'#b67e43',0,.3,0,.75,.6,.65);cube(root,'#e9ffa6',0,.68,0,.33,.14,.33,true);label(root,'G 海底宝箱',1.5);root.updateMatrixWorld(true);root.traverse(o=>{o.matrixAutoUpdate=false;});scene.add(root);treasureMeshes.set(id,{root,p});}
+ const dock=new THREE.Group();dock.position.set(LANDMARKS.dock.x,LANDMARKS.dock.y,LANDMARKS.dock.z);cube(dock,'#f6cf72',0,.55,0,1.2,1.1,.8);cube(dock,'#657d8d',-.25,1.4,0,.3,.75,.3);cube(dock,'#8ae1ed',.3,1.3,0,.48,.3,.15,true);label(dock,'V 领取潜水套装',2.5);dock.updateMatrixWorld(true);dock.traverse(o=>{o.matrixAutoUpdate=false;});scene.add(dock);
+ for(const [x,z] of [[66,328],[81,336],[120,331],[134,331],[124,307],[134,311]]){const root=new THREE.Group(),y=ground(x,z);if(y<WATER_LEVEL)continue;root.position.set(x+.5,y,z+.5);cube(root,'#4d874c',0,.4,0,.8,.8,.8);for(let i=0;i<4;i++)cube(root,'#ee8491',i%2*.5-.25,.5+Math.floor(i/2)*.25,-.45,.17,.17,.17);root.updateMatrixWorld(true);root.traverse(o=>{o.matrixAutoUpdate=false;});scene.add(root);berries.push({root,ready:0});}
  function distance(point){const p=getPos();return Math.hypot(point.x-p.x,point.y+.6-(p.y+1),point.z-p.z)}
  function visiblePoint(point,ignore=null){const p=getPos(),origin={x:p.x,y:p.y+1.62,z:p.z},v=new THREE.Vector3(point.x-origin.x,point.y+.65-origin.y,point.z-origin.z),length=v.length();v.normalize();if(trace(world,origin,v,Math.max(0,length-.2)))return false;for(let d=.45;d<length-.3;d+=.2)if(interactionBlocked(origin.x+v.x*d,origin.y+v.y*d-.65,origin.z+v.z*d,ignore))return false;return true;}
  function lit(point){return furnMeshes.some(m=>['lamp','campfire'].includes(m.f.type)&&Math.hypot(m.f.x-point.x,m.f.y-point.y,m.f.z-point.z)<8);}
@@ -117,10 +117,22 @@ C 制作 · G 采食 / 用床 · Z 进食 · Q 反击`);
   m.root.rotation.y=-a;
  }
  for(const m of marine)setMarinePose(m);
+ const landCenter={x:95,y:28,z:315},marineGroupCenter={x:275,y:15,z:295};
+ let landSleeping=false,waterSleeping=false;
+ function setGroupAuto(list,on){for(let i=0;i<list.length;i++){const r=list[i].root;r.matrixAutoUpdate=on;if(on)r.updateMatrixWorld(true);if(list[i].legs)for(let j=0;j<list[i].legs.length;j++)list[i].legs[j].matrixAutoUpdate=on;}}
+ for(const a of animals){a.root.updateMatrixWorld(true);for(const c of a.root.children)if(!a.legs.includes(c))c.matrixAutoUpdate=false;}
+ for(const m of marine){m.root.updateMatrixWorld(true);for(const c of m.root.children)c.matrixAutoUpdate=false;}
  const motion={
   land(dt){
    const p=getPos?.();
-   if(p&&p.z<210&&(!simulationInterest||!simulationInterest.seesPoint({x:95,y:28,z:315},45,160)))return;
+   if(p){
+    const dx=Math.max(60-p.x,p.x-150,0),dz=Math.max(295-p.z,p.z-355,0);
+    if(dx*dx+dz*dz>82*82&&(!simulationInterest||!simulationInterest.seesPoint(landCenter,32,95))){
+     if(!landSleeping){landSleeping=true;setGroupAuto(animals,false);}
+     return;
+    }
+   }
+   if(landSleeping){landSleeping=false;setGroupAuto(animals,true);}
    for(const a of animals){
     a.timer-=dt;a.cooldown=Math.max(0,a.cooldown-dt);
     if(a.timer<=0){a.heading+=(Math.random()-.5)*2.5;a.timer=1.5+Math.random()*4;}
@@ -131,6 +143,12 @@ C 制作 · G 采食 / 用床 · Z 进食 · Q 反击`);
    }
   },
   water(){
+   const p=getPos?.();
+   if(p&&(p.x-275)**2+(p.z-295)**2>130*130&&(!simulationInterest||!simulationInterest.seesPoint(marineGroupCenter,35,150))){
+    if(!waterSleeping){waterSleeping=true;setGroupAuto(marine,false);}
+    return;
+   }
+   if(waterSleeping){waterSleeping=false;setGroupAuto(marine,true);}
    for(const m of marine){
     if(simulationInterest&&!simulationInterest.seesPoint(marineCenter.set(m.cx,m.y,m.cz),6))continue;
     setMarinePose(m);
