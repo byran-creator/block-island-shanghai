@@ -850,3 +850,12 @@ QA 原始记录 `bund-cold-base-resources.json`、`bund-cold-base-owners.json`�
   - `M_YY_St`：GPU `4.6 → 2.1 ms`（**-54.3%**）、calls `230 → 175`；
   - `M_NJ_Gnd`：GPU `3.2 → 2.4 ms`（**-25.0%**）、calls `165 → 126`。
 - **验证回归**：27 个修改模块 `node --check` 全部通过，`game/game.js` 保持纯 CRLF（`LF-only = 0`），32/32 项核心单测（含 `player-foot-contact`、`tomson-chunks`、`npc-appearance`、`instance-cull`、`instance-upload`、`static-batch-transforms`、`street-sign-batch`、`show-bridge`、`metro-hidden-displays`、`metro-visual-matrices`、`commute-travel` 等）100% 通过，6 张核心昼夜/雨天/灯光秀/地铁截图目视验收通过。
+
+## 2026-12-26 收尾：全线地铁入口加宽与高空无跳变视野恢复（`game-DSAULXY2.js`）
+
+基于 `b038f41`，响应用户实测反馈完成两项上线前最终修复（构建入口 `game-DSAULXY2.js`、Worker `world-worker-2f7e910c71c8.js`、快照 `world-snapshot-329e9cdef993.bin.gz`）：
+
+1. **全线地铁入口加宽与对称净空修复（`game/metro-layout.js`、`game/metro-line10-layout.js`、`game/metro.js`）**：南京东路 #1/#4 出口向内侧拓宽至完整 2 体素通道（`z=61.95` / `70.95`，`width=1`，保留北侧 `z=60` 与南侧 `z=72` 建筑立面完好），实测步行净空由 `0.40m` 拓宽 3.5× 至 `1.40m`；同步修复全城其余 16 条地铁斜坡/扶梯（含 10 号线 `-Z` 镜像对称与陆家嘴地表 `z=22` 路面保护）的 1 体素偏壁截断，对称净空达 `3.35–3.40m`；放宽开启闸机通过半宽 `0.65 → 0.85m` 并收紧入口玻璃护栏碰撞内边距 `0.35 → 0.31m`。
+2. **高空无跳变视野恢复与合批防积压（`game/game.js`、`game/yuyuan.js`）**：撤销所有中距离高空建筑/立面/窗框（原 105m）、洗墙光（原 115–145m）、实例化装饰（原 145/190m）、豫园屋顶与内园（原 140/190m 及 `y=31.5` 切换）裁剪，对齐旧版 `lookRadius=5` / `maxRetain=6` 与恒定 `camera.far=270`（移动端 `175`）视野判定，同时恢复高速高空区块流式加载与 `flushSuperGroups` 及时合并（每帧合并 2–3 组），并仅在低空围墙内（`!highView && camY < 30.5`，位于屋檐 `y=36` 之下）保留不可见墙后遮挡。
+
+验证结果：231 个源码文件语法通过，16/16 核心单测通过（含 `player-foot-contact`、`metro-clearance`、`metro-west`、`yuyuan-access`、`city-design`、`tomson-chunks`、`street-sign-batch`），配对 A/B（`game-ZG5LPNJD.js` vs 候选）`ERR=0/0/0/0`，桌面与移动端街景/地铁/灯光秀整体全面优于线上旧版（移动端 4 场景均降 3%–45%，`M_YY_St` `84.7→46.8ms`、`M_NJ_Gnd` `56.0→43.1ms`、`M_LJZ_Gnd` `61.8→48.1ms`、`Bund_Show_Night` `48.8→39.8ms`、`Metro_B2` `37.0→32.1ms`）；实测高空连续飞掠（`x=140→80→55→-10`）全程 `far=270` 恒定、`Sky_River_Night` 绘制调用降至 `224`（低于旧版 `250`）、窗框与建筑无任何中距离跳变。

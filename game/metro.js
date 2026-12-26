@@ -370,7 +370,7 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
   for(const s of stations){if(Math.abs(x-s.x)<35&&Math.abs(z-s.z)<=5.1)return 6;}return null;
  }
  function collides(x,y,z){const floor=floorAt(x,z);if(floor!==null&&y<floor-.015&&y>floor-2)return true;const h=metroRampFloor(x,z);if(h!==null&&y<h-.015&&y>h-2)return true;for(const s of stations){if(Math.abs(x-s.x)>35)continue;
-  if(!s.sharedConcourse&&y+1.75>16&&y<19.5&&Math.abs(x-s.x-METRO_HALL.gateX)<.42&&Math.abs(z-s.z-METRO_HALL.gateZ)<1.1&&(!s.gatePass||Math.abs(z-s.z-METRO_HALL.gateZ)>.65))return true;
+  if(!s.sharedConcourse&&y+1.75>16&&y<19.5&&Math.abs(x-s.x-METRO_HALL.gateX)<.42&&Math.abs(z-s.z-METRO_HALL.gateZ)<1.1&&(!s.gatePass||Math.abs(z-s.z-METRO_HALL.gateZ)>.85))return true;
   // Boarding is explicit; retain track-edge protection while the doors are open.
   const distance=Math.abs(z-s.z);
   if(distance>5.15&&distance<7.4&&y>=5.4&&y<10)return true;
@@ -379,8 +379,8 @@ export function createMetro({scene,getPos,place,setView,notify,getAudio,getSound
   const entrances=y>=24.5&&y<=31.5?entranceRows.get(entranceRow(z)):null;
   if(entrances)for(const a of entrances){
    const dx=(x-a.x)*a.dir,dz=Math.abs(z-a.z);
-   if(dx>=-a.length/2-.2&&dx<=a.length/2+.2&&Math.abs(dz-a.width/2)<=.35)return true;
-   if(dx>a.length/2-.2&&dx<=a.length/2+4.8&&Math.abs(dz-a.railHalf)<=.35)return true;
+   if(dx>=-a.length/2-.2&&dx<=a.length/2+.2&&Math.abs(dz-a.width/2)<=.31)return true;
+   if(dx>a.length/2-.2&&dx<=a.length/2+4.8&&Math.abs(dz-a.railHalf)<=.31)return true;
    if(y>=a.roofY-.4&&y<=a.roofY+.5&&Math.abs(x-a.x)<=a.length/2+.38&&dz<=a.width/2+.38)return true;
   }
   return false;}

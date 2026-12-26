@@ -423,7 +423,8 @@ const regionalSigns=[[EXPO,28,4.6],[CENTURY_PARK,20,5,addCenturyParkDetails],[XI
  .map(([region,margin,width,decorate,setNear])=>({region,margin,width,decorate,setNear,group:null}));
 function updateRegionalSigns(point){
  for(const entry of regionalSigns){
-  const {minX,maxX,minZ,maxZ}=entry.region.bounds,margin=entry.margin;
+  const {minX,maxX,minZ,maxZ}=entry.region.bounds;
+  const margin=(entry.region===JINGAN||entry.region===NANJING_WEST)?Math.max(entry.margin,isMobile?75:110):entry.margin;
   const near=point.x>=minX-margin&&point.x<=maxX+margin&&point.z>=minZ-margin&&point.z<=maxZ+margin;
   if(near&&!entry.group){
    entry.group=new THREE.Group();skipHiddenMatrices(entry.group);
@@ -491,10 +492,10 @@ function syncCameraClip(cam=camera){
  const scenic=started&&(privateSuites?.scenicView()||towerInteriors?.scenicView());
  const highView=Boolean(scenic||cam.position.y>=32||((flying||gliding)&&cam.position.y>=29.5));
  if(underground){scene.fog.near=8;scene.fog.far=105;}
- else if(!underwater){const maxFog=highView?300:(isMobile?150:250);if(scene.fog.far>maxFog)scene.fog.far=maxFog;}
+ else if(!underwater){const maxFog=scenic?300:(isMobile?150:250);if(scene.fog.far>maxFog)scene.fog.far=maxFog;}
  const inDialogue=Boolean(document.body?.classList?.contains?.('in-conversation'));
- const targetNear=(cam.position.y>=32||((flying||gliding)&&cam.position.y>=29.5))?0.42:(underground||underwater||cam.position.y<25.8||inDialogue?0.08:0.15);
- const targetFar=!highView?Math.max(90,(scene.fog?.far||150)+18):(scenic?300:285);
+ const targetNear=highView?0.35:(underground||underwater||cam.position.y<25.8||inDialogue?0.08:0.15);
+ const targetFar=scenic?320:(isMobile?175:270);
  if(Math.abs(cam.near-targetNear)>1e-4||Math.abs(cam.far-targetFar)>1e-2){
   cam.near=targetNear;cam.far=targetFar;cam.updateProjectionMatrix();
  }
@@ -731,7 +732,7 @@ function frame(now){
  footContact=grounded;const walkStartX=pos.x,walkStartZ=pos.z;let footTravel=0;
  const support=active&&!flying&&!gliding&&!activity?.isRiding()&&!commute?.isRiding()&&!yuyuan?.isRiding()?vesselQueries.support(pos.x,pos.y,pos.z):null,carried=support&&Math.abs(pos.y-support.y)<.2?{...support,old:boatWorld(support.root,support.local)}:null;
  requestAnimationFrame(frame);const storyDt=Math.min((now-prev)/1000,1);let dt=Math.min((now-prev)/1000,.1);prev=now;elapsed+=dt;for(const [key,until]of releaseAt)if(now>=until){keys.delete(key);releaseAt.delete(key);}if(active||story?.filming){camera.position.set(pos.x,pos.y+1.62,pos.z);camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld();simulationInterest.beginFrame();}npcGuides?.beginTick();rainCrowd?.beginTick();towerInteriors?.beginTick();activity?.tick(active?dt:0,{night:dayClock>=120,dayClock});metro?.tick(active?dt:0,{playing:active,sound:sound&&sceneAudio.enabled,keys:active?inputKeys:EMPTY_KEYS});
- if(active){chunkClock+=dt;if(chunkClock>.6){ensureChunks(pos);chunkClock=0;}const curChunkKey=Math.floor(pos.x/CHUNK)+','+Math.floor(pos.z/CHUNK);if(dt<0.035&&lastFrameWorkMs<16){const cwDeadline=performance.now()+(isMobile?.55:.95);let cwSteps=0;while(chunkWork.pending&&cwSteps<(isMobile?1:2)&&performance.now()<cwDeadline){chunkWork.process(1);cwSteps++;}}else if(chunkWork.pending&&(!chunks.has(curChunkKey)||(++chunkStarveTick&3)===0)){chunkWork.process(1);}if(dirtySuperGroups.size&&(dt<0.035||(chunkStarveTick&3)===0))flushSuperGroups(1);stepDistrictTextureWarmup(dt);saves?.tick(dt);let remaining=dt;while(remaining>0&&!activity?.isRiding()&&!commute?.isRiding()&&!metro?.isRiding()&&!yuyuan?.isRiding()){const step=Math.min(remaining,1/120);physics(step);remaining-=step;}
+ if(active){chunkClock+=dt;if(chunkClock>.6){ensureChunks(pos);chunkClock=0;}const curChunkKey=Math.floor(pos.x/CHUNK)+','+Math.floor(pos.z/CHUNK);if(chunkWork.pending){const wantSteps=flying||gliding?(isMobile?2:3):(dt<0.035&&lastFrameWorkMs<16?(isMobile?1:2):(!chunks.has(curChunkKey)||(++chunkStarveTick&1)===0?1:0));if(wantSteps>0)chunkWork.process(wantSteps);}if(dirtySuperGroups.size&&(dt<0.035||dirtySuperGroups.size>=3||(chunkStarveTick&1)===0))flushSuperGroups(dirtySuperGroups.size>=6?3:2);stepDistrictTextureWarmup(dt);saves?.tick(dt);let remaining=dt;while(remaining>0&&!activity?.isRiding()&&!commute?.isRiding()&&!metro?.isRiding()&&!yuyuan?.isRiding()){const step=Math.min(remaining,1/120);physics(step);remaining-=step;}
   footTravel=Math.hypot(pos.x-walkStartX,pos.z-walkStartZ);
   camera.position.set(pos.x,pos.y+1.62,pos.z);camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld();camera.getWorldDirection(direction);target=trace(world,camera.position,direction);outline.visible=!!target;if(target)outline.position.set(target.x+.5,target.y+.5,target.z+.5);
   if((mouseHeld!==-1||inputKeys.has('KeyQ'))&&now-lastAction>260)edit(mouseHeld===2);tickMining(dt);
@@ -1274,10 +1275,10 @@ if(renderer.isWebGLRenderer){
  collectShortRange(scene.getObjectByName('customs-four-sided-clock'),{defaultRange:220,denseRange:115,highHide:false});
  const peaceRestaurantInterior=skipHiddenMatrices(scene.getObjectByName('peace-restaurant-interior'));
  const peaceBox=peaceRestaurantInterior?new THREE.Box3().setFromObject(peaceRestaurantInterior):null;
- const shouldHidePeace=(x,y,z)=>Boolean(peaceRestaurantInterior?.visible&&(y>=38||(peaceBox&&Math.max(peaceBox.min.x-x,0,x-peaceBox.max.x)**2+Math.max(peaceBox.min.y-y,0,y-peaceBox.max.y)**2+Math.max(peaceBox.min.z-z,0,z-peaceBox.max.z)**2>3025)));
+ const shouldHidePeace=(x,y,z)=>Boolean(peaceRestaurantInterior?.visible&&peaceBox&&(Math.max(peaceBox.min.x-x,0,x-peaceBox.max.x)**2+Math.max(peaceBox.min.y-y,0,y-peaceBox.max.y)**2+Math.max(peaceBox.min.z-z,0,z-peaceBox.max.z)**2>3025));
  const nanjingStreetLife=skipHiddenMatrices(scene.getObjectByName('nanjing-street-life'));
  if(nanjingStreetLife)nanjingStreetLife.userData.sealedHiddenInstances=true;
- const shouldHideNanjingLife=(y,z)=>Boolean(nanjingStreetLife?.visible&&y<32&&z>=205&&!savedEdits.size);
+ const shouldHideNanjingLife=(y,z)=>Boolean(nanjingStreetLife?.visible&&!isHighView(camera)&&y<30.5&&z>=205);
  const skyDome=scene.children.find(o=>o.isMesh&&!o.material?.transparent&&o.geometry?.type==='SphereGeometry'&&o.geometry.parameters?.radius>=100);
  if(skyDome)skyDome.renderOrder=10;
  for(const interior of metroInteriors)skipHiddenMatrices(interior);
@@ -1333,10 +1334,10 @@ if(renderer.isWebGLRenderer){
    if(hasFrustum)metroGateFrustum.setFromProjectionMatrix(metroGateProj.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
    const footNow=story?.filming?camera.position:(camera===startupPreview?startupPreviewFoot:pos);
    const deepUnderground=!savedEdits.size&&!photo?.opened&&camY<14&&metroInterior(footNow);
-   const highView=isHighView(camera),highInteriorCull=camY>=38,highMobileMicroCull=isMobile&&camY>=42,shortScale=isMobile&&highView?(camY>=38?.55:.7):1;
-   const inYuyuanStreet=!highView&&camY<32&&camX>=-125&&camX<=38&&camZ>=205&&camZ<=345;
-   const inDenseStreet=inYuyuanStreet||(!highView&&camY<32&&camX>=-250&&camX<=5&&camZ>=45&&camZ<=100);
-   const farSq=camera.far*camera.far,lowFarSq=inYuyuanStreet?108*108:inDenseStreet?140*140:farSq,lowCapY=inDenseStreet?72:58;
+   const highView=isHighView(camera),highMicroCull=camY>=38;
+   const inYuyuanStreet=!highView&&camY<30.5&&camX>=-125&&camX<=38&&camZ>=205&&camZ<=345;
+   const inDenseStreet=inYuyuanStreet||(!highView&&camY<30.5&&camX>=-250&&camX<=5&&camZ>=45&&camZ<=100);
+   const farSq=camera.far*camera.far,lowFarSq=inYuyuanStreet?112*112:inDenseStreet?145*145:farSq,lowCapY=inDenseStreet?68:0;
    if(deepUnderground){
     for(let i=0;i<deepSurfaceGroups.length;i++){const g=deepSurfaceGroups[i];if(g.visible){g.visible=false;tempShortRangeHidden.push(g);}}
     if(civil?.boats)for(let i=0;i<civil.boats.length;i++){const br=civil.boats[i]?.root;if(br?.visible){br.visible=false;tempShortRangeHidden.push(br);}}
@@ -1345,9 +1346,9 @@ if(renderer.isWebGLRenderer){
     for(let i=0;i<wayfindingLabels.length;i++){const l=wayfindingLabels[i];if(l.visible){l.visible=false;tempShortRangeHidden.push(l);}}
     if(distantGround?.sectors)for(let i=0;i<distantGround.sectors.length;i++){const dm=distantGround.sectors[i].mesh;if(dm?.visible){dm.visible=false;tempShortRangeHidden.push(dm);}}
    }else{
-    if(water.visible&&!savedEdits.size&&!highView&&camY>=25.8&&camY<31&&((camX<=-36&&camZ>=22&&camZ<=205)||(camX>=-125&&camX<=16&&camZ>=212&&camZ<=335))){water.visible=false;tempShortRangeHidden.push(water);}
-    if(!highView&&camY<32&&civil?.boats){
-     const boatLimSq=inYuyuanStreet?110*110:inDenseStreet?125*125:farSq;
+    if(water.visible&&!savedEdits.size&&!highView&&camY>=25.8&&camY<30.5&&((camX<=-36&&camZ>=22&&camZ<=205)||(camX>=-125&&camX<=16&&camZ>=212&&camZ<=335))){water.visible=false;tempShortRangeHidden.push(water);}
+    if(inDenseStreet&&civil?.boats){
+     const boatLimSq=inYuyuanStreet?110*110:125*125;
      for(let i=0;i<civil.boats.length;i++){
       const br=civil.boats[i]?.root;
       if(!br?.visible)continue;
@@ -1356,19 +1357,18 @@ if(renderer.isWebGLRenderer){
      }
     }
     if(shouldHidePeace(camX,camY,camZ)){peaceRestaurantInterior.visible=false;tempShortRangeHidden.push(peaceRestaurantInterior);}
-    if(shouldHideNanjingLife(camY,camZ)){nanjingStreetLife.visible=false;tempShortRangeHidden.push(nanjingStreetLife);}
     if(riverfrontSuites?.visible&&suitesBox){
      const sdx=Math.max(suitesBox.min.x-camX,0,camX-suitesBox.max.x),sdy=Math.max(suitesBox.min.y-camY,0,camY-suitesBox.max.y),sdz=Math.max(suitesBox.min.z-camZ,0,camZ-suitesBox.max.z);
-     const sLim=highInteriorCull?45:65;
-     if(sdx*sdx+sdy*sdy+sdz*sdz>sLim*sLim){riverfrontSuites.visible=false;tempShortRangeHidden.push(riverfrontSuites);}
+     if(sdx*sdx+sdy*sdy+sdz*sdz>65*65){riverfrontSuites.visible=false;tempShortRangeHidden.push(riverfrontSuites);}
     }
     for(let i=0;i<shortRangeEntries.length;i++){
      const entry=shortRangeEntries[i],o=entry.o;
      if(!o.visible||!(o.layers.mask&camMask)||o.parent?.visible===false)continue;
-     if((highInteriorCull&&entry.highHide)||(highMobileMicroCull&&entry.highMobileHide)){o.visible=false;tempShortRangeHidden.push(o);continue;}
+     if(highMicroCull&&o.name==='street-products'){o.visible=false;tempShortRangeHidden.push(o);continue;}
+     if(camY>=45&&entry.highHide&&o.userData?.panel){o.visible=false;tempShortRangeHidden.push(o);continue;}
      const useDense=entry.denseStreetRange&&(entry.yuyuanOnlyDense?inYuyuanStreet:inDenseStreet);
-     const baseR=useDense?Math.min(entry.r,entry.denseStreetRange):entry.r;
-     const effR=baseR*shortScale;
+     if(!useDense&&o.name!=='street-products')continue;
+     const effR=useDense?Math.min(entry.r,entry.denseStreetRange):entry.r;
      if(entry.box){
       const b=entry.box,dx=Math.max(b.min.x-camX,0,camX-b.max.x),dy=Math.max(b.min.y-camY,0,camY-b.max.y),dz=Math.max(b.min.z-camZ,0,camZ-b.max.z);
       if(dx*dx+dy*dy+dz*dz>effR*effR||(hasFrustum&&!metroGateFrustum.intersectsBox(b))){o.visible=false;tempShortRangeHidden.push(o);}
@@ -1380,15 +1380,15 @@ if(renderer.isWebGLRenderer){
     }
     if(civil?.goldSurfaces){
      for(let i=0;i<civil.goldSurfaces.length;i++){
-      const wash=civil.goldSurfaces[i],range=wash.userData?.washRange,box=wash.geometry?.boundingBox;
-      if(!wash.visible||!range||!box)continue;
-      const effRange=highView?range*1.15:range;
+      const wash=civil.goldSurfaces[i],box=wash.geometry?.boundingBox;
+      if(!wash.visible||!box)continue;
+      const wSq=inYuyuanStreet?115*115:farSq;
       const dx=Math.max(box.min.x-camX,0,camX-box.max.x),dy=Math.max(box.min.y-camY,0,camY-box.max.y),dz=Math.max(box.min.z-camZ,0,camZ-box.max.z);
-      if(dx*dx+dy*dy+dz*dz>effRange*effRange||(hasFrustum&&!metroGateFrustum.intersectsBox(box))){wash.visible=false;tempShortRangeHidden.push(wash);}
+      if(dx*dx+dy*dy+dz*dz>wSq||(hasFrustum&&!metroGateFrustum.intersectsBox(box))){wash.visible=false;tempShortRangeHidden.push(wash);}
      }
     }
     if(civil?.staticBatches){
-     const mulMaxSq=isMobile?4900:(inDenseStreet?5625:11025);
+     const mulMaxSq=inYuyuanStreet?85*85:farSq;
      for(let i=0;i<civil.staticBatches.length;i++){
       const m=civil.staticBatches[i],box=m.geometry?.boundingBox;
       if(!m.visible||!box)continue;
@@ -1470,7 +1470,7 @@ const transferPassage=scene.getObjectByName('nanjing-paid-transfer-passage');
 if(transferPassage){transferPassage.matrixAutoUpdate=false;const inner=transferPassage.getObjectByName('occluded-metro-interior');if(inner)inner.matrixAutoUpdate=false;}
 function freezeStaticSubtrees(node){let allStatic=!node.matrixAutoUpdate&&!node.userData.skipHiddenMatrices;for(let i=0;i<node.children.length;i++)if(!freezeStaticSubtrees(node.children[i]))allStatic=false;if(allStatic&&node!==scene&&node.updateMatrixWorld===origUMW)freezeStaticLeaf(node);return allStatic;}
 scene.matrixAutoUpdate=false;
-const sceneInstances=createSceneInstances(scene,{mergeSolidColors:!!renderer.isWebGLRenderer,staticMaxDist:isMobile?96:145,highStaticMaxDist:isMobile?165:190,dynamicMaxDist:isMobile?74:118,highDynamicMaxDist:isMobile?180:205});
+const sceneInstances=createSceneInstances(scene,{mergeSolidColors:!!renderer.isWebGLRenderer});
 freezeStaticSubtrees(scene);
 const shaderWarmup=startShaderWarmup({renderer,scene,camera,busy:()=>document.hidden||active||!!story?.filming||!!startupPreview});
 await Promise.race([shaderWarmup.frontDone,new Promise(resolve=>setTimeout(resolve,450))]);

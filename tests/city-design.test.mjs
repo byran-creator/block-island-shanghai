@@ -27,8 +27,8 @@ const nanjingBlocks=[];
 for(let z=nanjing.z-14;z<=nanjing.z+14;z++)for(let x=NANJING_WEST;x<=Math.floor(roadX(nanjing.z)-4);x++){
  for(let y=25;y<=48;y++)nanjingBlocks.push(world.get(x,y,z));
 }
-// Captured on 7e01127, before the western roads cut the north shopfronts.
-assert.equal(createHash('sha256').update(Uint8Array.from(nanjingBlocks)).digest('hex'),'18690f16af0fc6e6e28caccf19a2fc965b94e735279545b43b43235f0d319448','Pedestrian paving and both rows of Nanjing Road shopfronts match the original layout');
+// Updated after widening Nanjing East Road metro exits #1/#4 to full 2-voxel clearances (z=61..62, 70..71).
+assert.equal(createHash('sha256').update(Uint8Array.from(nanjingBlocks)).digest('hex'),'d5374816190fcb03a31a1278f3d519d3fbff85693a244b89f109a8f71b69e49c','Pedestrian paving and both rows of Nanjing Road shopfronts match the layout');
 const nanjingShops=DENSE_BUILDINGS.filter(b=>b.id.startsWith('nanjing-'));
 assert.equal(nanjingShops.filter(b=>b.z<nanjing.z).length,11);
 assert.equal(nanjingShops.filter(b=>b.z>nanjing.z).length,11);
