@@ -24,15 +24,19 @@ export function createRainCrowd(people,{world}){
   // A minority carry umbrellas; photographers keep their two-handed camera pose.
   if(i%3!==1||p.camera||p.indoor||!p.arms?.length)continue;
   const root=new THREE.Group(),canopy=new THREE.Mesh(canopyGeometry,materials[i%4]),shaft=new THREE.Mesh(shaftGeometry,shaftMaterial);
-  root.name='rain-umbrella';root.position.set(-.29,0,-.25);root.visible=false;
+  root.name='rain-umbrella';root.position.set(-.29,0,-.25);root.visible=false;root.userData.sealedHiddenInstances=true;
   canopy.position.y=2.06;shaft.position.y=1.7;canopy.userData.range=shaft.userData.range=65;
-  root.add(canopy,shaft);p.root.add(root);entries.push({person:p,root,arm:p.arms[0],tag:p.root.children.find(o=>o.userData.npcName),held:false,check:0,exposure:0});
+  canopy.updateMatrix();canopy.matrixAutoUpdate=false;shaft.updateMatrix();shaft.matrixAutoUpdate=false;
+  root.updateMatrix();root.matrixAutoUpdate=false;
+  {const u=root.updateMatrixWorld;let sk=false;root.updateMatrixWorld=function(f){if(!this.visible){sk=true;return;}u.call(this,f||sk);sk=false;};}
+  root.add(canopy,shaft);p.root.add(root);entries.push({person:p,root,arm:p.arms[0],tag:p.root.children.find(o=>o.userData.npcName),held:false,check:0,exposure:0,cell:NaN});
  }
- function beginTick(){for(const e of entries)if(e.held){e.arm.rotation.x=e.previousArm;e.held=false;}}
- function tick(dt,rain){if(rain<=.13){for(const e of entries){e.root.visible=false;if(e.tag)e.tag.position.y=2.2;}return;}for(const e of entries){
-  const p=e.person.root.position,cell=[Math.floor(p.x),Math.floor(p.y),Math.floor(p.z)].join(',');
+ let wasDry=false;
+ function beginTick(){for(let i=0;i<entries.length;i++){const e=entries[i];if(e.held){e.arm.rotation.x=e.previousArm;e.held=false;}}}
+ function tick(dt,rain){if(rain<=.13){if(!wasDry){wasDry=true;for(let i=0;i<entries.length;i++){const e=entries[i];e.root.visible=false;if(e.tag)e.tag.position.y=2.2;}}return;}wasDry=false;for(let i=0;i<entries.length;i++){
+  const e=entries[i],p=e.person.root.position,cell=((Math.floor(p.x)+4096)*16384+(Math.floor(p.z)+4096))*256+Math.floor(p.y);
   e.check-=dt;if(e.check<=0||cell!==e.cell){e.check=.5;e.cell=cell;e.exposure=rainExposure(world,p);}
-  const exposed=e.exposure>.5&&e.person.root.position.y>=23;
+  const exposed=e.exposure>.5&&p.y>=23;
   e.root.visible=rain>(e.root.visible?.13:.25)&&exposed&&e.person.root.visible!==false&&e.person.ready!==false;
   if(e.tag)e.tag.position.y=e.root.visible?2.68:2.2;
   if(e.root.visible){e.previousArm=e.arm.rotation.x;e.arm.rotation.x=e.arm.isMesh?1.4:1.05;e.held=true;}

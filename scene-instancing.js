@@ -20,6 +20,51 @@ function isPlainSolidMaterial(mat){
  return true;
 }
 
+function isNpcAtlasMaterial(mat){
+ const info=mat?.userData?.npcAtlas;
+ if(!info||!mat.isMeshLambertMaterial||mat.transparent||mat.opacity!==1||mat.vertexColors||!mat.map)return false;
+ if(mat.color.r!==1||mat.color.g!==1||mat.color.b!==1)return false;
+ if(mat.clippingPlanes?.length||!mat.colorWrite||!mat.depthWrite||!mat.depthTest||mat.polygonOffset||mat.wireframe)return false;
+ if(mat.emissive&&mat.emissive.getHex()!==0)return false;
+ if(mat.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile||mat.customProgramCacheKey!==THREE.Material.prototype.customProgramCacheKey)return false;
+ const c=info.canvas;
+ return !!(c&&info.w===96&&info.h===64&&typeof document!=='undefined'&&typeof HTMLCanvasElement!=='undefined'&&c instanceof HTMLCanvasElement);
+}
+
+function buildNpcAtlas(materials){
+ const count=materials.length;
+ if(!count||count>320)return null;
+ const tw=96,th=64,pad=16,cw=tw+pad*2,ch=th+pad*2,cols=16,atlasW=cols*cw;
+ const rows=Math.ceil(count/cols);
+ const atlasH=rows<=5?512:rows<=10?1024:2048;
+ if(rows*ch>atlasH)return null;
+ const canvas=document.createElement('canvas');
+ canvas.width=atlasW;canvas.height=atlasH;
+ const ctx=canvas.getContext('2d');
+ if(!ctx||typeof ctx.drawImage!=='function')return null;
+ ctx.imageSmoothingEnabled=false;
+ const rects=new Map();
+ for(let i=0;i<count;i++){
+  const mat=materials[i],src=mat.userData.npcAtlas.canvas;
+  const col=i%cols,row=(i/cols)|0,dx=col*cw+pad,dy=row*ch+pad;
+  ctx.drawImage(src,0,0,tw,1,dx,dy-pad,tw,pad);
+  ctx.drawImage(src,0,th-1,tw,1,dx,dy+th,tw,pad);
+  ctx.drawImage(src,0,0,1,th,dx-pad,dy,pad,th);
+  ctx.drawImage(src,tw-1,0,1,th,dx+tw,dy,pad,th);
+  ctx.drawImage(src,0,0,1,1,dx-pad,dy-pad,pad,pad);
+  ctx.drawImage(src,tw-1,0,1,1,dx+tw,dy-pad,pad,pad);
+  ctx.drawImage(src,0,th-1,1,1,dx-pad,dy+th,pad,pad);
+  ctx.drawImage(src,tw-1,th-1,1,1,dx+tw,dy+th,pad,pad);
+  ctx.drawImage(src,dx,dy);
+  rects.set(mat,{uOff:dx/atlasW,vOff:1-(dy+th)/atlasH});
+ }
+ const texture=new THREE.CanvasTexture(canvas);
+ texture.magFilter=THREE.NearestFilter;
+ texture.minFilter=THREE.LinearMipmapLinearFilter;
+ texture.colorSpace=THREE.SRGBColorSpace;
+ return {texture,rects,atlasW,atlasH,uScale:tw/atlasW,vScale:th/atlasH};
+}
+
 function isStaticChain(o,scene){
  if(o.userData?.dynamicColor)return false;
  for(let p=o;p&&p!==scene;p=p.parent)if(p.matrixAutoUpdate)return false;
@@ -38,7 +83,7 @@ let globalFrame=0;
 // Share draw submissions for identical opaque parts. Source scene objects remain
 // intact for walking, doors, dialogue, seats, collision and save logic.
 export function createSceneInstances(scene,{mergeSolidColors=false,staticMaxDist=Infinity,highStaticMaxDist=staticMaxDist,dynamicMaxDist=Infinity,highDynamicMaxDist=dynamicMaxDist}={}){
- const candidates=new Map(),batches=[],frustum=new THREE.Frustum(),projection=new THREE.Matrix4(),inverse=new THREE.Matrix4(),matrix=new THREE.Matrix4(),cellBox=new THREE.Box3(),tmpBox=new THREE.Box3();
+ const candidates=new Map(),npcAtlasMats=new Set(),batches=[],frustum=new THREE.Frustum(),projection=new THREE.Matrix4(),inverse=new THREE.Matrix4(),matrix=new THREE.Matrix4(),cellBox=new THREE.Box3(),tmpBox=new THREE.Box3();
  let frame=0,lastCamObj=null,lastCamX=NaN,lastCamY=NaN,lastCamZ=NaN,lastCamFar=NaN,lastWe0=NaN,lastWe2=NaN,lastWe5=NaN,lastWe8=NaN,lastWe10=NaN,lastPe0=NaN,lastPe5=NaN,lastPe10=NaN;
  function hierarchy(o){
   if(!o)return 0;
@@ -57,6 +102,11 @@ export function createSceneInstances(scene,{mergeSolidColors=false,staticMaxDist
    const sc=isStaticChain(o,scene)?'S':'D';
    const cellSuffix=sc==='S'?(':'+Math.floor(o.matrixWorld.elements[12]/128)+':'+Math.floor(o.matrixWorld.elements[14]/128)):'';
    key=['pal',geoKey,o.material.type,o.material.side,!!o.material.flatShading,!!o.material.fog,o.material.blending,o.material.toneMapped?1:0,o.layers.mask,o.renderOrder,o.castShadow,o.receiveShadow,!!o.userData.panel,sc].join(':')+cellSuffix;
+  }else if(mergeSolidColors&&!o.geometry.attributes.color&&isNpcAtlasMaterial(o.material)){
+   npcAtlasMats.add(o.material);
+   const sc=isStaticChain(o,scene)?'S':'D';
+   const cellSuffix=sc==='S'?(':'+Math.floor(o.matrixWorld.elements[12]/128)+':'+Math.floor(o.matrixWorld.elements[14]/128)):'';
+   key=['npc-atlas',o.geometry.uuid,o.material.side,!!o.material.flatShading,!!o.material.fog,o.material.blending,o.material.toneMapped?1:0,o.layers.mask,o.renderOrder,o.castShadow,o.receiveShadow,!!o.userData.panel,sc].join(':')+cellSuffix;
   }else if(mergeSolidColors){
    const geoKey=isUnitBox(o.geometry)?'unit-box':o.geometry.uuid;
    const sc=isStaticChain(o,scene)?'S':'D';
@@ -67,19 +117,39 @@ export function createSceneInstances(scene,{mergeSolidColors=false,staticMaxDist
   }
   if(!candidates.has(key))candidates.set(key,[]);candidates.get(key).push(o);
  });
- for(const sources of candidates.values()){
+ const sharedNpcAtlas=npcAtlasMats.size>1?buildNpcAtlas([...npcAtlasMats]):null;
+ const npcAtlasMaterials=new Map();
+ for(const [key,sources] of candidates.entries()){
   if(sources.length<3)continue;
   const first=sources[0];
+  const isNpcAtlasBatch=!!(sharedNpcAtlas&&key.startsWith('npc-atlas:'));
   const firstUnitBox=isUnitBox(first.geometry);
-  let sameGeoMat=true;
-  if(mergeSolidColors){
+  let sameGeoMat=!isNpcAtlasBatch;
+  if(mergeSolidColors&&!isNpcAtlasBatch){
    for(let i=1;i<sources.length;i++){
     const gMatch=sources[i].geometry===first.geometry||(firstUnitBox&&isUnitBox(sources[i].geometry));
     if(!gMatch||sources[i].material!==first.material){sameGeoMat=false;break;}
    }
   }
-  let batchMat=first.material,paletteMat=null,useColor=false;
-  if(!sameGeoMat){
+  let batchMat=first.material,paletteMat=null,useColor=false,useAtlas=false,atlasGeo=null,atlasAttr=null;
+  if(isNpcAtlasBatch){
+   useAtlas=true;
+   const m=first.material;
+   const mk=[m.side,!!m.flatShading,!!m.fog,m.blending,m.toneMapped?1:0].join(':');
+   let am=npcAtlasMaterials.get(mk);
+   if(!am){
+    am=new THREE.MeshLambertMaterial({map:sharedNpcAtlas.texture,side:m.side,flatShading:m.flatShading,fog:m.fog,blending:m.blending,toneMapped:m.toneMapped});
+    const uS=sharedNpcAtlas.uScale.toFixed(8),vS=sharedNpcAtlas.vScale.toFixed(8);
+    am.customProgramCacheKey=()=>'npc-atlas-'+sharedNpcAtlas.atlasW+'x'+sharedNpcAtlas.atlasH;
+    am.onBeforeCompile=shader=>{
+     shader.vertexShader=shader.vertexShader
+      .replace('#include <uv_pars_vertex>','#include <uv_pars_vertex>\nattribute vec2 aNpcAtlasOff;')
+      .replace('#include <uv_vertex>',`#include <uv_vertex>\n#ifdef USE_MAP\n\tvMapUv = aNpcAtlasOff + MAP_UV * vec2(${uS}, ${vS});\n#endif`);
+    };
+    npcAtlasMaterials.set(mk,am);
+   }
+   batchMat=am;
+  }else if(!sameGeoMat){
    useColor=true;
    const m=first.material;
    paletteMat=m.isMeshBasicMaterial
@@ -88,7 +158,21 @@ export function createSceneInstances(scene,{mergeSolidColors=false,staticMaxDist
    batchMat=paletteMat;
   }
   const isStaticBatch=mergeSolidColors&&isStaticChain(first,scene);
-  const mesh=new THREE.InstancedMesh(first.geometry,batchMat,sources.length);mesh.name='scene-shared-parts';mesh.frustumCulled=false;mesh.renderOrder=first.renderOrder;mesh.castShadow=first.castShadow;mesh.receiveShadow=first.receiveShadow;mesh.layers.mask=first.layers.mask;mesh.userData.range=first.userData.range??65;mesh.userData.panel=!!first.userData.panel;mesh.instanceMatrix.setUsage(isStaticBatch?THREE.StaticDrawUsage:THREE.DynamicDrawUsage);mesh.count=0;
+  if(!first.geometry.boundingSphere)first.geometry.computeBoundingSphere();
+  if(!first.geometry.boundingBox)first.geometry.computeBoundingBox();
+  let batchGeo=first.geometry;
+  if(useAtlas){
+   atlasGeo=new THREE.BufferGeometry();
+   for(const [ak,av] of Object.entries(first.geometry.attributes))atlasGeo.setAttribute(ak,av);
+   if(first.geometry.index)atlasGeo.setIndex(first.geometry.index);
+   atlasGeo.boundingBox=first.geometry.boundingBox.clone();
+   atlasGeo.boundingSphere=first.geometry.boundingSphere.clone();
+   atlasAttr=new THREE.InstancedBufferAttribute(new Float32Array(sources.length*2),2);
+   atlasAttr.setUsage(isStaticBatch?THREE.StaticDrawUsage:THREE.DynamicDrawUsage);
+   atlasGeo.setAttribute('aNpcAtlasOff',atlasAttr);
+   batchGeo=atlasGeo;
+  }
+  const mesh=new THREE.InstancedMesh(batchGeo,batchMat,sources.length);mesh.name=useAtlas?'scene-shared-npc':'scene-shared-parts';mesh.frustumCulled=false;mesh.renderOrder=first.renderOrder;mesh.castShadow=first.castShadow;mesh.receiveShadow=first.receiveShadow;mesh.layers.mask=first.layers.mask;mesh.userData.range=first.userData.range??65;mesh.userData.panel=!!first.userData.panel;mesh.instanceMatrix.setUsage(isStaticBatch?THREE.StaticDrawUsage:THREE.DynamicDrawUsage);mesh.count=0;
   if(useColor){
    mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(sources.length*3),3);
    mesh.instanceColor.setUsage(isStaticBatch?THREE.StaticDrawUsage:THREE.DynamicDrawUsage);
@@ -97,9 +181,7 @@ export function createSceneInstances(scene,{mergeSolidColors=false,staticMaxDist
   // Generated carrier transforms stay identity; all motion is in instance
   // matrices. Keep world updates enabled for a transformed scene parent.
   mesh.matrixAutoUpdate=false;
-  if(!first.geometry.boundingSphere)first.geometry.computeBoundingSphere();
-  if(!first.geometry.boundingBox)first.geometry.computeBoundingBox();
-  const entries=sources.map(source=>({source,mask:source.layers.mask,origGeo:source.geometry,origMat:source.material,cachedParent:null,cachedVis:false,cachedFlags:0,cr:0,cg:0,cb:0,m0:0,m1:0,m2:0,m4:0,m5:0,m6:0,m8:0,m9:0,m10:0,m12:0,m13:0,m14:0}));for(const e of entries)e.source.layers.mask=e.mask&~1;
+  const entries=sources.map(source=>{const rect=useAtlas?sharedNpcAtlas.rects.get(source.material):null;return {source,mask:source.layers.mask,origGeo:source.geometry,origMat:source.material,uOff:rect?rect.uOff:0,vOff:rect?rect.vOff:0,cachedParent:null,cachedVis:false,cachedFlags:0,cr:0,cg:0,cb:0,m0:0,m1:0,m2:0,m4:0,m5:0,m6:0,m8:0,m9:0,m10:0,m12:0,m13:0,m14:0};});for(const e of entries)e.source.layers.mask=e.mask&~1;
   let ownerRuns=null;
   if(!isStaticBatch){
    ownerRuns=[];
@@ -150,7 +232,7 @@ export function createSceneInstances(scene,{mergeSolidColors=false,staticMaxDist
     }
    }
   }
-  const batch={mesh,entries,ownerRuns,useColor,paletteMat,isStatic:isStaticBatch,staticReady:false,fastOwners:null,staticCount:0,hasUnculled:false,cellSphere:new THREE.Sphere(),cellBox:new THREE.Box3(),uploaded:false,gpuSyncedCount:0,dirtyCount:0,pendingUploadCount:0,gpuSyncedColorCount:0,dirtyColorCount:0,pendingColorUploadCount:0};
+  const batch={mesh,entries,ownerRuns,useColor,useAtlas,atlasGeo,atlasAttr,paletteMat,isStatic:isStaticBatch,staticReady:false,fastOwners:null,staticCount:0,hasUnculled:false,cellSphere:new THREE.Sphere(),cellBox:new THREE.Box3(),uploaded:false,gpuSyncedCount:0,dirtyCount:0,pendingUploadCount:0,gpuSyncedColorCount:0,dirtyColorCount:0,pendingColorUploadCount:0,gpuSyncedAtlasCount:0,dirtyAtlasCount:0,pendingAtlasUploadCount:0};
   const syncUploaded=()=>{
    if(batch.pendingUploadCount>0){
     if(batch.pendingUploadCount>=batch.dirtyCount){batch.gpuSyncedCount=Math.max(batch.gpuSyncedCount,batch.pendingUploadCount);batch.dirtyCount=0;}
@@ -173,6 +255,18 @@ export function createSceneInstances(scene,{mergeSolidColors=false,staticMaxDist
    };
    mesh.instanceColor.onUpload(()=>{syncColorUploaded();mesh.instanceColor.clearUpdateRanges();});
   }
+  if(useAtlas){
+   const syncAtlasUploaded=()=>{
+    if(batch.pendingAtlasUploadCount>0){
+     if(batch.pendingAtlasUploadCount>=batch.dirtyAtlasCount){batch.gpuSyncedAtlasCount=Math.max(batch.gpuSyncedAtlasCount,batch.pendingAtlasUploadCount);batch.dirtyAtlasCount=0;}
+     else{batch.gpuSyncedAtlasCount=batch.pendingAtlasUploadCount;batch.dirtyAtlasCount=0;}
+     batch.pendingAtlasUploadCount=0;
+    }else{
+     batch.gpuSyncedAtlasCount=entries.length;batch.dirtyAtlasCount=0;
+    }
+   };
+   atlasAttr.onUpload(()=>{syncAtlasUploaded();atlasAttr.clearUpdateRanges();});
+  }
   batches.push(batch);
  }
  function update(camera){
@@ -192,8 +286,9 @@ export function createSceneInstances(scene,{mergeSolidColors=false,staticMaxDist
   if(!sceneIdentity)inverse.copy(scene.matrixWorld).invert();
   const camMask=camera.layers.mask,sceneVis=scene.visible?3:1;
   for(let b=0;b<batches.length;b++){
-   const batch=batches[b],{mesh,entries,useColor}=batch,attr=mesh.instanceMatrix,arr=attr.array;
+   const batch=batches[b],{mesh,entries,useColor,useAtlas,atlasAttr}=batch,attr=mesh.instanceMatrix,arr=attr.array;
    const colorAttr=useColor?mesh.instanceColor:null,cArr=colorAttr?colorAttr.array:null;
+   const aArr=useAtlas?atlasAttr.array:null;
    const bs=mesh.geometry.boundingSphere,bscx=bs.center.x,bscy=bs.center.y,bscz=bs.center.z,bsr=bs.radius,centerZero=bscx===0&&bscy===0&&bscz===0;
    const geoBox=mesh.geometry.boundingBox;
    const initialPopulate=!batch.uploaded;
@@ -206,6 +301,11 @@ export function createSceneInstances(scene,{mergeSolidColors=false,staticMaxDist
     if(batch.pendingColorUploadCount>=batch.dirtyColorCount){batch.gpuSyncedColorCount=Math.max(batch.gpuSyncedColorCount,batch.pendingColorUploadCount);batch.dirtyColorCount=0;}
     else{batch.gpuSyncedColorCount=batch.pendingColorUploadCount;batch.dirtyColorCount=0;}
     batch.pendingColorUploadCount=0;
+   }
+   if(useAtlas&&batch.pendingAtlasUploadCount>0&&atlasAttr.updateRanges.length===0){
+    if(batch.pendingAtlasUploadCount>=batch.dirtyAtlasCount){batch.gpuSyncedAtlasCount=Math.max(batch.gpuSyncedAtlasCount,batch.pendingAtlasUploadCount);batch.dirtyAtlasCount=0;}
+    else{batch.gpuSyncedAtlasCount=batch.pendingAtlasUploadCount;batch.dirtyAtlasCount=0;}
+    batch.pendingAtlasUploadCount=0;
    }
    if(batch.isStatic){
     if(!sceneIdentity){batch.staticReady=false;batch.fastOwners=null;}
@@ -249,7 +349,7 @@ export function createSceneInstances(scene,{mergeSolidColors=false,staticMaxDist
       continue;
      }
     }
-    let count=0,dirty=batch.dirtyCount>0,colorDirty=useColor&&batch.dirtyColorCount>0,hasUnculled=false;
+    let count=0,dirty=batch.dirtyCount>0,colorDirty=useColor&&batch.dirtyColorCount>0,atlasDirty=useAtlas&&batch.dirtyAtlasCount>0,hasUnculled=false;
     cellBox.makeEmpty();
     for(let i=0;i<entries.length;i++){
      const entry=entries[i],{source,mask,origGeo,origMat}=entry,parent=source.parent;
@@ -277,7 +377,7 @@ export function createSceneInstances(scene,{mergeSolidColors=false,staticMaxDist
      cellBox.union(tmpBox);
      const e=source.matrixWorld.elements;
      const me=sceneIdentity?e:matrix.multiplyMatrices(inverse,source.matrixWorld).elements;
-     const off=count*16,coff=count*3;count++;
+     const off=count*16,coff=count*3,aoff=count*2;count++;
      if(initialPopulate||dirty){
       arr[off]=me[0];arr[off+1]=me[1];arr[off+2]=me[2];arr[off+3]=me[3];
       arr[off+4]=me[4];arr[off+5]=me[5];arr[off+6]=me[6];arr[off+7]=me[7];
@@ -298,9 +398,14 @@ export function createSceneInstances(scene,{mergeSolidColors=false,staticMaxDist
       if(initialPopulate||colorDirty){cArr[coff]=col.r;cArr[coff+1]=col.g;cArr[coff+2]=col.b;}
       else{const cr=Math.fround(col.r),cg=Math.fround(col.g),cb=Math.fround(col.b);if(cArr[coff]!==cr||cArr[coff+1]!==cg||cArr[coff+2]!==cb){colorDirty=true;cArr[coff]=cr;cArr[coff+1]=cg;cArr[coff+2]=cb;}}
      }
+     if(useAtlas){
+      if(initialPopulate||atlasDirty){aArr[aoff]=entry.uOff;aArr[aoff+1]=entry.vOff;}
+      else{const au=Math.fround(entry.uOff),av=Math.fround(entry.vOff);if(aArr[aoff]!==au||aArr[aoff+1]!==av){atlasDirty=true;aArr[aoff]=au;aArr[aoff+1]=av;}}
+     }
     }
     if(!initialPopulate&&!dirty&&count>batch.gpuSyncedCount)dirty=true;
     if(useColor&&!initialPopulate&&!colorDirty&&count>batch.gpuSyncedColorCount)colorDirty=true;
+    if(useAtlas&&!initialPopulate&&!atlasDirty&&count>batch.gpuSyncedAtlasCount)atlasDirty=true;
     if(count>0){batch.cellBox.copy(cellBox);cellBox.getBoundingSphere(batch.cellSphere);}
     else{batch.cellBox.makeEmpty();batch.cellSphere.radius=-1;}
     batch.staticCount=count;batch.hasUnculled=hasUnculled;batch.staticReady=sceneIdentity;
@@ -328,9 +433,15 @@ export function createSceneInstances(scene,{mergeSolidColors=false,staticMaxDist
      else if(count>0&&colorDirty){batch.dirtyColorCount=Math.max(batch.dirtyColorCount,count);batch.pendingColorUploadCount=count;colorAttr.addUpdateRange(0,count*3);colorAttr.needsUpdate=true;}
      else if(count===0){batch.pendingColorUploadCount=0;}
     }
+    if(useAtlas){
+     atlasAttr.clearUpdateRanges();
+     if(count>0&&initialPopulate){batch.gpuSyncedAtlasCount=entries.length;batch.dirtyAtlasCount=0;batch.pendingAtlasUploadCount=0;}
+     else if(count>0&&atlasDirty){batch.dirtyAtlasCount=Math.max(batch.dirtyAtlasCount,count);batch.pendingAtlasUploadCount=count;atlasAttr.addUpdateRange(0,count*2);atlasAttr.needsUpdate=true;}
+     else if(count===0){batch.pendingAtlasUploadCount=0;}
+    }
     continue;
    }
-   let count=0,dirty=batch.dirtyCount>0,colorDirty=useColor&&batch.dirtyColorCount>0;
+   let count=0,dirty=batch.dirtyCount>0,colorDirty=useColor&&batch.dirtyColorCount>0,atlasDirty=useAtlas&&batch.dirtyAtlasCount>0;
    const runs=batch.ownerRuns;
    for(let r=0;r<runs.length;r++){
     const run=runs[r],owner=run.owner;
@@ -412,7 +523,7 @@ export function createSceneInstances(scene,{mergeSolidColors=false,staticMaxDist
      }
      if(!supportedTransform(source.matrixWorld)){source.layers.mask=mask;continue;}
      const me=sceneIdentity?e:matrix.multiplyMatrices(inverse,source.matrixWorld).elements;
-     const off=count*16,coff=count*3;count++;
+     const off=count*16,coff=count*3,aoff=count*2;count++;
      if(initialPopulate||dirty){
       arr[off]=me[0];arr[off+1]=me[1];arr[off+2]=me[2];arr[off+3]=me[3];
       arr[off+4]=me[4];arr[off+5]=me[5];arr[off+6]=me[6];arr[off+7]=me[7];
@@ -433,11 +544,16 @@ export function createSceneInstances(scene,{mergeSolidColors=false,staticMaxDist
       if(initialPopulate||colorDirty){cArr[coff]=col.r;cArr[coff+1]=col.g;cArr[coff+2]=col.b;}
       else{const cr=Math.fround(col.r),cg=Math.fround(col.g),cb=Math.fround(col.b);if(cArr[coff]!==cr||cArr[coff+1]!==cg||cArr[coff+2]!==cb){colorDirty=true;cArr[coff]=cr;cArr[coff+1]=cg;cArr[coff+2]=cb;}}
      }
+     if(useAtlas){
+      if(initialPopulate||atlasDirty){aArr[aoff]=entry.uOff;aArr[aoff+1]=entry.vOff;}
+      else{const au=Math.fround(entry.uOff),av=Math.fround(entry.vOff);if(aArr[aoff]!==au||aArr[aoff+1]!==av){atlasDirty=true;aArr[aoff]=au;aArr[aoff+1]=av;}}
+     }
     }
     if(ownerHiddenAttached)run.hiddenSynced=allHiddenInRun;
    }
    if(!initialPopulate&&!dirty&&count>batch.gpuSyncedCount)dirty=true;
    if(useColor&&!initialPopulate&&!colorDirty&&count>batch.gpuSyncedColorCount)colorDirty=true;
+   if(useAtlas&&!initialPopulate&&!atlasDirty&&count>batch.gpuSyncedAtlasCount)atlasDirty=true;
    mesh.count=count;mesh.visible=count>0;
    attr.clearUpdateRanges();
    if(count>0&&initialPopulate){batch.uploaded=true;batch.gpuSyncedCount=entries.length;batch.dirtyCount=0;batch.pendingUploadCount=0;}
@@ -449,8 +565,14 @@ export function createSceneInstances(scene,{mergeSolidColors=false,staticMaxDist
     else if(count>0&&colorDirty){batch.dirtyColorCount=Math.max(batch.dirtyColorCount,count);batch.pendingColorUploadCount=count;colorAttr.addUpdateRange(0,count*3);colorAttr.needsUpdate=true;}
     else if(count===0){batch.pendingColorUploadCount=0;}
    }
+   if(useAtlas){
+    atlasAttr.clearUpdateRanges();
+    if(count>0&&initialPopulate){batch.gpuSyncedAtlasCount=entries.length;batch.dirtyAtlasCount=0;batch.pendingAtlasUploadCount=0;}
+    else if(count>0&&atlasDirty){batch.dirtyAtlasCount=Math.max(batch.dirtyAtlasCount,count);batch.pendingAtlasUploadCount=count;atlasAttr.addUpdateRange(0,count*2);atlasAttr.needsUpdate=true;}
+    else if(count===0){batch.pendingAtlasUploadCount=0;}
+   }
   }
  }
  const before=scene.onBeforeRender,hook=function(renderer,renderScene,camera,...rest){before?.call(this,renderer,renderScene,camera,...rest);update(camera);};scene.onBeforeRender=hook;
- return {batches,update,dispose(){if(scene.onBeforeRender===hook)scene.onBeforeRender=before;for(const {mesh,entries,paletteMat}of batches){for(const e of entries)e.source.layers.mask=e.mask;mesh.removeFromParent();mesh.dispose();paletteMat?.dispose();}}};
+ return {batches,update,dispose(){if(scene.onBeforeRender===hook)scene.onBeforeRender=before;for(const {mesh,entries,paletteMat,atlasGeo}of batches){for(const e of entries)e.source.layers.mask=e.mask;mesh.removeFromParent();mesh.dispose();atlasGeo?.dispose();paletteMat?.dispose();}for(const m of npcAtlasMaterials.values())m.dispose();sharedNpcAtlas?.texture.dispose();}};
 }

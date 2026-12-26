@@ -99,7 +99,7 @@ function texture(part,palette,role){
   }
  }
  const map=new THREE.CanvasTexture(canvas);map.magFilter=THREE.NearestFilter;map.minFilter=THREE.LinearMipmapLinearFilter;map.colorSpace=THREE.SRGBColorSpace;
- const material=new THREE.MeshLambertMaterial({map});cache.set(key,material);return material;
+ const material=new THREE.MeshLambertMaterial({map});material.userData.npcAtlas={key,canvas,w:96,h:64};cache.set(key,material);return material;
 }
 export function styleNpc({root,head,torso,hair,arms=[],legs=[]},seed=0,role='visitor'){
  const palette=npcPalette(seed,role),apply=(mesh,part)=>{if(!mesh)return;mesh.geometry=cube;mesh.material=texture(part,palette,role);mesh.userData.panel=true;mesh.userData.npcPart=part;};

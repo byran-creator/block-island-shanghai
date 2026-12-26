@@ -126,5 +126,5 @@ export function createDistantGround({scene,world,chunks,chunk,height,minX,minZ,m
   if(sector.mesh){scene.remove(sector.mesh);sector.mesh.geometry.dispose();sector.mesh=null;}
   if(!pending.includes(sector)){oldSectorX=undefined;oldSectorZ=undefined;}
  }
- return {plan,process,update,invalidate,hasGroundAt};
+ return {plan,process,update,invalidate,hasGroundAt,sectors};
 }

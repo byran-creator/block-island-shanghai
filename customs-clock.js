@@ -36,10 +36,22 @@ export function createCustomsClock(scene,building){
  }
  batchMeshes(root,staticMetal,'customs-clock-metal',null,false,64);
  root.traverse(o=>{o.userData.range=285;});
- function tick(dayClock,night){const angles=customsClockAngles(dayClock);for(const pair of hands){pair[0].rotation.z=angles.hour;pair[1].rotation.z=angles.minute;}glass.color.set(night?'#fff0c4':'#ffffff');}
- tick(36,false);
+ let lastClock=NaN,lastNight=null;
+ function tick(dayClock,night){
+  const clkChanged=Math.abs(dayClock-lastClock)>=1e-4;
+  if(clkChanged){
+   lastClock=dayClock;
+   const angles=customsClockAngles(dayClock);
+   for(let i=0;i<hands.length;i++){
+    const pair=hands[i];
+    pair[0].rotation.z=angles.hour;pair[0].updateMatrix();pair[0].updateMatrixWorld(true);
+    pair[1].rotation.z=angles.minute;pair[1].updateMatrix();pair[1].updateMatrixWorld(true);
+   }
+  }
+  if(night!==lastNight){lastNight=night;glass.color.set(night?'#fff0c4':'#ffffff');}
+ }
  root.updateMatrixWorld(true);
- const pivotSet=new Set(hands.flat());
- root.traverse(o=>{if(!pivotSet.has(o))o.matrixAutoUpdate=false;});
+ root.traverse(o=>{o.matrixAutoUpdate=false;});
+ tick(36,false);
  return {root,faces,hands,texture,tick};
 }

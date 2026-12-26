@@ -41,8 +41,9 @@ export function createNpcGuides({scene,world,civil,activity,getPos,getVehicles,p
  $('npc-close').onclick=()=>close();$('npc-dialog').addEventListener('cancel',e=>{e.preventDefault();close();});
  function impact(actor,vx,vz,strength){if(!actor?.root||!actor.person)return;let r=reactions.get(actor.root);if(!r){r={actor,offset:new THREE.Vector3(),applied:new THREE.Vector3(),velocity:new THREE.Vector3(),roll:actor.root.rotation.z,time:0};reactions.set(actor.root,r);}r.velocity.set(vx,0,vz).normalize().multiplyScalar(Math.min(1.8,strength*.16));r.time=.65;}
  function beginTick(){for(const [root,r]of reactions){root.position.sub(r.applied);root.rotation.z=r.roll;r.applied.set(0,0,0);}}
+ const tmpNext=new THREE.Vector3(),tmpPos=new THREE.Vector3(),guidePromptEl=$('guide-prompt');
  function tick(dt){
-  for(const [root,r]of reactions){r.time=Math.max(0,r.time-dt);const next=r.offset.clone().addScaledVector(r.velocity,dt);r.velocity.multiplyScalar(Math.exp(-7*dt));if(!r.time)next.multiplyScalar(Math.exp(-6*dt));const p=root.position.clone().add(next);if(!overlaps(world,p.x,p.y,p.z)&&overlaps(world,p.x,p.y-.1,p.z))r.offset.copy(next);root.position.add(r.offset);r.applied.copy(r.offset);root.rotation.z=r.roll+Math.sin(r.time*22)*Math.min(.18,r.time*.2);if(!r.time&&r.offset.length()<.005){root.position.sub(r.applied);root.rotation.z=r.roll;reactions.delete(root);}}
+  for(const [root,r]of reactions){r.time=Math.max(0,r.time-dt);tmpNext.copy(r.offset).addScaledVector(r.velocity,dt);r.velocity.multiplyScalar(Math.exp(-7*dt));if(!r.time)tmpNext.multiplyScalar(Math.exp(-6*dt));tmpPos.copy(root.position).add(tmpNext);if(!overlaps(world,tmpPos.x,tmpPos.y,tmpPos.z)&&overlaps(world,tmpPos.x,tmpPos.y-.1,tmpPos.z))r.offset.copy(tmpNext);root.position.add(r.offset);r.applied.copy(r.offset);root.rotation.z=r.roll+Math.sin(r.time*22)*Math.min(.18,r.time*.2);if(!r.time&&r.offset.length()<.005){root.position.sub(r.applied);root.rotation.z=r.roll;reactions.delete(root);}}
   const dialogueOpen=panel||document.body?.classList.contains?.('in-conversation'),p=getPos(),px=p.x,py=p.y,pz=p.z;
   let r=null,bestD2=2.8*2.8;
   for(let i=0;i<roles.length;i++){
@@ -51,7 +52,8 @@ export function createNpcGuides({scene,world,civil,activity,getPos,getVehicles,p
    roleEntry.tag.visible=!dialogueOpen&&d<14*14&&d>(roleEntry.actor.metroRole?3.5*3.5:1.1*1.1);
    if(ar.visible!==false&&dy>-2&&dy<2&&d<bestD2){bestD2=d;r=roleEntry;}
   }
-  $('guide-prompt').hidden=dialogueOpen||!r;$('guide-prompt').textContent=r?`V 与${r.title}对话`:'';
+  const gp=guidePromptEl??$('guide-prompt');
+  if(gp){const nextH=dialogueOpen||!r,nextT=r?`V 与${r.title}对话`:'';if(gp.hidden!==nextH)gp.hidden=nextH;if(gp.textContent!==nextT)gp.textContent=nextT;}
  }
  return {actors,roles,use,close,tick,beginTick,impact,isPanelOpen:()=>panel};
 }

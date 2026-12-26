@@ -3,7 +3,7 @@ import {expandedLine10Local,JINGAN_STATION,JINGAN_RAMPS,jinganStationAt,jinganRa
 // Geographic relationships retained at the existing city's compressed scale.
 // 2号线: 南京东路（河南中路）— 黄浦江江底 — 陆家嘴（世纪大道、国金北侧）.
 export const METRO_STATIONS=[
- {id:'nanjing',name:'南京东路',english:'East Nanjing Road',x:-94,z:66,hallY:16,platformY:6,color:'#8bc9b9',exits:[{number:1,x:-135,z:61.35,dir:1,width:.7,label:'南京东路北侧 · 河南中路'},{number:4,x:-107,z:70.65,dir:-1,width:.7,label:'南京东路南侧 · 往外滩'}]},
+ {id:'nanjing',name:'南京东路',english:'East Nanjing Road',x:-94,z:66,hallY:16,platformY:6,color:'#8bc9b9',exits:[{number:1,x:-135,z:61.95,dir:1,width:1,label:'南京东路北侧 · 河南中路'},{number:4,x:-107,z:70.95,dir:-1,width:1,label:'南京东路南侧 · 往外滩'}]},
  {id:'lujiazui',name:'陆家嘴',english:'Lujiazui',x:174,z:31,hallY:16,platformY:6,color:'#c9b1c7',exits:[{number:1,x:153,z:24,dir:1,label:'世纪大道 · 东方明珠方向'},{number:3,x:205,z:24,dir:-1,label:'世纪大道 · 银城中路方向'}]}
 ];
 export const CENTURY_PARK_STATION={
@@ -61,13 +61,13 @@ export function eastMetroMaintainedCell(x,y,z){
  if(Math.abs(x-sx)<=36&&(y>=15&&y<=22&&Math.abs(z-sz)<=16||y<=11&&Math.abs(z-sz)<=12))return true;
  return CENTURY_PARK_RAMPS.some(r=>{
   const d=(x-r.x)*r.dir;
-  if(d<-3||d>r.length+3||Math.abs(z-Math.floor(r.z))>1)return false;
+  if(d<-3||d>r.length+3||z<Math.floor(r.z-(r.width??1.5)+.001)||z>Math.floor(r.z+(r.width??1.5)-.001))return false;
   const h=localRampHeight(r,x);
   return y>=Math.floor(h)-1&&y<=Math.ceil(h)+3;
  });
 }
 export function metroProtected(x,y,z){return line10MaintainedCell(x,y,z)||westMetroMaintainedCell(x,y,z)||eastMetroMaintainedCell(x,y,z)||metroInterior({x,y,z})||METRO_RAMPS.some(r=>Math.abs(z-r.z)<2&&(x-r.x)*r.dir>=-2&&(x-r.x)*r.dir<=r.length+1&&y>=r.to-1&&y<=29);}
-export function buildMetro(w,{stations=METRO_STATIONS,ramps=METRO_RAMPS,lineZ=metroLineZ,minX=-133,maxX=213}={}){
+export function buildMetro(w,{stations=METRO_STATIONS,ramps=METRO_RAMPS,lineZ=metroLineZ,minX=-133,maxX=213,mirrorZ=false}={}){
  // Twin bores stay below the riverbed and retain the bedrock at y=0.
  for(let x=minX;x<=maxX;x++){const z=Math.round(lineZ(x));w.fill(x,2,z-12,x,10,z+12,3);w.fill(x,3,z-11,x,9,z+11,0);w.fill(x,5,z-5,x,5,z+5,9);}
  for(const s of stations){w.fill(s.x-36,15,s.z-16,s.x+36,22,s.z+16,9);w.fill(s.x-35,16,s.z-15,s.x+35,21,s.z+15,0);w.fill(s.x-36,2,s.z-12,s.x+36,11,s.z+12,9);w.fill(s.x-35,3,s.z-11,s.x+35,10,s.z+11,0);w.fill(s.x-35,5,s.z-5,s.x+35,5,s.z+5,9);}
@@ -76,34 +76,45 @@ export function buildMetro(w,{stations=METRO_STATIONS,ramps=METRO_RAMPS,lineZ=me
  // A continuous analytic slope carries walkers. Clear its headroom and use mesh treads.
  for(const r of ramps)for(let i=-3;i<=r.length+3;i++){
   const x=r.x+i*r.dir,y=r.from+(r.to-r.from)*Math.max(0,Math.min(1,i/r.length)),landing=i<=0||i>=r.length;
-  const isNarrow=r.kind==='entrance'&&(r.width??1.5)<1,zWalk=Math.floor(r.z);
-  if(isNarrow){
-   const minSideZ=zWalk===61?59:68,maxSideZ=zWalk===61?63:73;
+  const isNanjingSide=r.kind==='entrance'&&r.station==='nanjing';
+  if(isNanjingSide){
+   const isNorth=r.z<66,zLo=isNorth?61:70,zHi=isNorth?62:71;
+   const minSideZ=isNorth?59:68,maxSideZ=isNorth?63:73;
    if(i<=0){
-    w.fill(x,26,zWalk-1,x,29,zWalk+1,0);
+    w.fill(x,26,zLo,x,29,zHi,0);
     w.fill(x,25,minSideZ,x,25,maxSideZ,9);
    }else if(i>=r.length){
-    w.fill(x,15,zWalk-1,x,15,zWalk+1,9);
-    w.fill(x,16,zWalk-1,x,21,zWalk+1,0);
+    w.fill(x,15,zLo,x,15,zHi,9);
+    w.fill(x,16,zLo,x,21,zHi,0);
     w.fill(x,22,minSideZ,x,25,maxSideZ,9);
    }else{
-    w.fill(x,26,zWalk,x,29,zWalk,0);
+    w.fill(x,26,zLo,x,29,zHi,0);
     for(let sz=minSideZ;sz<=maxSideZ;sz++){
-     if(sz===zWalk)continue;
+     if(sz>=zLo&&sz<=zHi)continue;
      w.set(x,25,sz,9);
     }
     if(i<=6){
-     w.fill(x,Math.floor(y)-1,zWalk,x,Math.ceil(y)+3,zWalk,0);
+     w.fill(x,Math.floor(y)-1,zLo,x,Math.ceil(y)+3,zHi,0);
     }else{
-     w.set(x,25,zWalk,9);
+     w.fill(x,25,zLo,x,25,zHi,9);
      const tunnelRoof=Math.min(24,Math.ceil(y)+3);
-     w.fill(x,Math.floor(y)-1,zWalk,x,tunnelRoof,zWalk,0);
-     if(tunnelRoof<24)w.fill(x,tunnelRoof+1,zWalk,x,24,zWalk,3);
+     w.fill(x,Math.floor(y)-1,zLo,x,tunnelRoof,zHi,0);
+     if(tunnelRoof<24)w.fill(x,tunnelRoof+1,zLo,x,24,zHi,3);
     }
    }
   }else{
-   w.fill(x,Math.floor(y)-(landing?0:1),Math.floor(r.z)-1,x,Math.ceil(y)+3,Math.floor(r.z)+1,0);
-   if(landing)w.fill(x,Math.floor(y)-1,Math.floor(r.z)-1,x,Math.floor(y)-1,Math.floor(r.z)+1,9);
+   const wHalf=r.width??1.5,zLo=mirrorZ?Math.ceil(r.z-wHalf+.001):Math.floor(r.z-wHalf+.001),zHi=mirrorZ?Math.ceil(r.z+wHalf-.001):Math.floor(r.z+wHalf-.001);
+   const zBaseLo=Math.floor(r.z)-1,zBaseHi=Math.floor(r.z)+1;
+   const yMin=Math.floor(y)-(landing?0:1),yMax=Math.ceil(y)+3;
+   if(r.kind==='entrance'&&r.station==='lujiazui'){
+    // Keep Lujiazui surface road/building edges at z=22 intact; open full width below ground.
+    w.fill(x,yMin,zBaseLo,x,yMax,zBaseHi,0);
+    if(yMin<=24)w.fill(x,yMin,zLo,x,Math.min(24,yMax),zHi,0);
+    if(landing)w.fill(x,Math.floor(y)-1,zBaseLo,x,Math.floor(y)-1,zBaseHi,9);
+   }else{
+    w.fill(x,yMin,zLo,x,yMax,zHi,0);
+    if(landing)w.fill(x,Math.floor(y)-1,zLo,x,Math.floor(y)-1,zHi,9);
+   }
   }
  }
  // Street paving must never extend down into the original B1 concourse.

@@ -117,9 +117,10 @@ export function createClouds(camera=new THREE.PerspectiveCamera()){
   depthWrite:false
  });
 
- const tier1Group=new THREE.Group();tier1Group.name='clouds-tier1-cumulus';clouds.add(tier1Group);
- const tier2Group=new THREE.Group();tier2Group.name='clouds-tier2-banks';clouds.add(tier2Group);
- const tier3Group=new THREE.Group();tier3Group.name='clouds-tier3-canopy';clouds.add(tier3Group);
+ const skipHidden=g=>{const u=g.updateMatrixWorld;let sk=false;g.updateMatrixWorld=function(f){if(!this.visible){sk=true;return;}u.call(this,f||sk);sk=false;};return g;};
+ const tier1Group=skipHidden(new THREE.Group());tier1Group.name='clouds-tier1-cumulus';clouds.add(tier1Group);
+ const tier2Group=skipHidden(new THREE.Group());tier2Group.name='clouds-tier2-banks';clouds.add(tier2Group);
+ const tier3Group=skipHidden(new THREE.Group());tier3Group.name='clouds-tier3-canopy';clouds.add(tier3Group);
 
  const cloudList=[],billows=[],batches=[];
  const plane=new THREE.PlaneGeometry(1,1),matrix=new THREE.Matrix4(),position=new THREE.Vector3(),scale=new THREE.Vector3();
@@ -317,8 +318,9 @@ export function createClouds(camera=new THREE.PerspectiveCamera()){
   // Retain the gradual weather contract: type changes must not pop whole tiers.
   const fade=1-Math.exp(-Math.max(0,dt)/2.2);
   let coverageChanged=false;
+  const tierGroups=[tier1Group,tier2Group,tier3Group];
   for(let i=0;i<3;i++){
-   const group=[tier1Group,tier2Group,tier3Group][i],target=group.visible?1:0,prevCov=coverage[i];
+   const group=tierGroups[i],target=group.visible?1:0,prevCov=coverage[i];
    coverage[i]=(!initialized||dt===0)?target:coverage[i]+(target-coverage[i])*fade;
    group.visible=coverage[i]>.018;
    if(Math.abs(coverage[i]-prevCov)>.005)coverageChanged=true;
@@ -345,10 +347,10 @@ export function createClouds(camera=new THREE.PerspectiveCamera()){
   }
   camera.updateWorldMatrix(true,false);
   const camX=camera.position.x,camY=camera.position.y,camZ=camera.position.z,cq=camera.quaternion;
-  for(const batch of batches){
-   const {group,mesh,items,source}=batch;
+  for(let bi=0;bi<batches.length;bi++){
+   const batch=batches[bi],{group,mesh,items,source}=batch;
    if(!group.visible)continue;
-   const amount=coverage[[tier1Group,tier2Group,tier3Group].indexOf(group)];
+   const amount=coverage[group===tier1Group?0:group===tier2Group?1:2];
    mesh.material.color.copy(source.color);mesh.material.opacity=source.opacity*amount;
    const needMatrixUpdate=batch.lastSortElapsed<0||dt===0||dt>=.25||coverageChanged||Math.abs(elapsed-batch.lastSortElapsed)>=.08||(Math.abs(cq.x-batch.lastQx)+Math.abs(cq.y-batch.lastQy)+Math.abs(cq.z-batch.lastQz))>.004||Math.hypot(camX-batch.lastX,camZ-batch.lastZ)>.8;
    if(!needMatrixUpdate)continue;

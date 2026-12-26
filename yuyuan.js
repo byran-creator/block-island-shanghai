@@ -396,7 +396,7 @@ export function createYuyuan({scene,world=null,getVehicles=()=>[],getPos,getStat
   if(mt&&!mt.transparent&&mt.opacity===1&&!mt.map&&!mt.vertexColors&&((mt.isMeshLambertMaterial&&(!mt.emissive||mt.emissive.getHex()===0))||(mt.isMeshBasicMaterial&&mt.color?.getHexString()!=='ffc107')))solidPalette.add(mt);
   if(!m.userData.range)m.userData.range=155;
  }
- batchDetails(root,staticDetails,'yuyuan-static-details',48);
+ batchDetails(root,staticDetails,'yuyuan-static-details',96);
  for(const groupRoofs of roofCells.values())registerWallTargets(batchMeshes(root,groupRoofs,'yuyuan-roof'));
  const glowPalette=new Set([...mats.values()].filter(m=>m.isMeshBasicMaterial&&!m.transparent&&m.opacity===1&&!m.map&&!m.vertexColors));
  const batchedLights=registerWallTargets(batchMeshes(root,lights,'yuyuan-night-glow',glowPalette,false,96));
@@ -472,9 +472,10 @@ export function createYuyuan({scene,world=null,getVehicles=()=>[],getPos,getStat
  function cullView(camera,highView=false,isMobile=false){
   if(!camera)return;
   const cp=camera.position,dx=Math.max(-78-cp.x,cp.x-6,0),dy=Math.max(0,cp.y-38),dz=Math.max((192+YUYUAN_SHIFT)-cp.z,cp.z-(276+YUYUAN_SHIFT),0);
-  const limit=highView?(isMobile?165:190):(isMobile?120:140),farCull=(dx*dx+dy*dy+dz*dz)>limit*limit;
+  // Only hide Yuyuan details beyond the fog horizon so flying/approaching never pops garden buildings.
+  const behindNorthWalls=!highView&&cp.y<30.5&&cp.z<=135,limit=behindNorthWalls?(isMobile?140:165):Math.max((camera.far||270)+25,isMobile?195:295),farCull=(dx*dx+dy*dy+dz*dz)>limit*limit;
   if(innerClassic){
-   const wantClassic=!farCull&&(highView||cp.y>=31.5||(cp.x>=-86&&cp.x<=6));
+   const wantClassic=!farCull;
    if(innerClassic.visible!==wantClassic)innerClassic.visible=wantClassic;
   }
   if(farCull!==lastFarCull){

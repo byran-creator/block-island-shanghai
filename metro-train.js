@@ -56,13 +56,19 @@ export function createMetroTrain({parent,direction,cube,board,person,cars=METRO_
   const destination=board(cab,[destinationLabels[direction===1?0:1],lineNumber+'  ·  '+modelName],end*.68,2.7,0,1.75,.47,'#ffb56a');destination.mesh.rotation.y=end*Math.PI/2;
   if(articulated){const carriage=end<0?carriages[0]:carriages.at(-1);cab.position.x-=carriage.x;carriage.root.add(cab);}
  }
- for(let i=0;i<cars.length*6;i++){const car=i%cars.length,side=(car%2?1:-1)*(i<cars.length*3?1:-1),j=Math.floor((i%(cars.length*3))/cars.length),p=person(root,i,cars[car]+(j-1)*.6,-.13,side*.98);p.rotation.y=side>0?0:Math.PI;p.userData.seatId=car+':'+side+':'+j;for(const index of [4,6])if(p.children[index])p.children[index].rotation.x=1;for(const index of [3,5])if(p.children[index]){p.children[index].position.x=Math.sign(p.children[index].position.x)*.22;p.children[index].rotation.x=1;}batchMeshes(p,staticMeshes(p),'seated-passenger');passengers.push(p);}
+ const solidPalette=new Set();
+ const collectSolid=node=>node.traverse(o=>{if(!o.isMesh||Array.isArray(o.material))return;const m=o.material;if(m&&!m.transparent&&m.opacity===1&&!m.map&&!m.vertexColors&&(m.isMeshBasicMaterial||(m.isMeshLambertMaterial&&(!m.emissive||(m.emissive.r===0&&m.emissive.g===0&&m.emissive.b===0)))))solidPalette.add(m);});
+ for(let i=0;i<cars.length*6;i++){const car=i%cars.length,side=(car%2?1:-1)*(i<cars.length*3?1:-1),j=Math.floor((i%(cars.length*3))/cars.length),p=person(root,i,cars[car]+(j-1)*.6,-.13,side*.98);p.rotation.y=side>0?0:Math.PI;p.userData.seatId=car+':'+side+':'+j;for(const index of [4,6])if(p.children[index])p.children[index].rotation.x=1;for(const index of [3,5])if(p.children[index]){p.children[index].position.x=Math.sign(p.children[index].position.x)*.22;p.children[index].rotation.x=1;}collectSolid(p);batchMeshes(p,staticMeshes(p),'seated-passenger',solidPalette,false,0);p.updateMatrix();p.matrixAutoUpdate=false;for(const c of p.children){c.updateMatrix();c.matrixAutoUpdate=false;}passengers.push(p);}
  if(articulated)for(const p of passengers){
   const carriage=carriages[Number(p.userData.seatId.split(':')[0])];
-  p.position.x-=carriage.x;carriage.root.add(p);
+  p.position.x-=carriage.x;p.updateMatrix();carriage.root.add(p);
  }
  const dynamic=new Set([...doors.flatMap(d=>d.leaves.map(l=>l.mesh)),...passengers]);
- for(const part of articulated?carriages.map(c=>c.root):[root])batchMeshes(part,staticMeshes(part,dynamic),'02A05-body');
+ collectSolid(root);
+ for(const part of articulated?carriages.map(c=>c.root):[root]){
+  const batched=batchMeshes(part,staticMeshes(part,dynamic),'02A05-body',solidPalette,false,0);
+  for(const m of batched){m.updateMatrix();m.matrixAutoUpdate=false;}
+ }
  return {root,doors,passengers,route,carriages};
 }
 

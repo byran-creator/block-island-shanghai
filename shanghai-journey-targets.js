@@ -6,7 +6,7 @@ import {JIUQU_BRIDGE,INNER_GARDEN_PATH} from './yuyuan-layout.js';
 import {JOURNEY_ACTORS} from './shanghai-journey-content.js';
 import {LANDMARKS} from './world.js';
 const goal=(p,label,instruction,extra={})=>({...p,label,instruction,...extra});
-const GALLERY_APPROACH=[[-54,264],[-57.5,279.5],[-68,288.5],[-68,295],[-66,295],[-66,296],[-61.5,297.4],[-56.5,298.4],[-51,297.8]];
+const GALLERY_APPROACH=[[-54,264],[-54.7,274],[-54.7,280.2],[-57.5,280.2],[-68,288.5],[-68,295],[-66,295],[-66,296],[-61.5,297.4],[-56.5,298.4],[-51,297.8]];
 export const GALLERY_JOURNEY_ROUTE=[[-77,265],[-68,265],[-60,264],...GALLERY_APPROACH];
 const NORTH_GALLERY_ROUTE=[...INNER_GARDEN_PATH.slice(0,7).map(([x,z])=>[x,z+60]),...GALLERY_APPROACH.slice(1)];
 export const GALLERY_EXIT_ROUTE=[...GALLERY_JOURNEY_ROUTE].reverse();

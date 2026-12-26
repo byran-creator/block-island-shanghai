@@ -112,86 +112,92 @@ export function createWeather({scene,camera,world,sunBlock,clouds,cloudMat,belly
  const count=180,positions=new Float32Array(count*18),geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));const rainMat=new THREE.MeshBasicMaterial({color:'#c7e6ed',transparent:true,opacity:.4,side:THREE.DoubleSide,depthWrite:false});const rainMesh=new THREE.Mesh(geometry,rainMat);rainMesh.frustumCulled=false;rainMesh.userData.range=50;scene.add(rainMesh);
  let seed=1731;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};const drops=Array.from({length:count},()=>({x:0,y:-100,z:0,roof:0}));
  function reset(d){d.x=camera.position.x+(rand()-.5)*38;d.z=camera.position.z+(rand()-.5)*38;d.y=camera.position.y+5+rand()*18;d.roof=world.ground(Math.floor(d.x),Math.floor(d.z));}
- function tick(dt,dayClock){const info=state.tick(dt),phase=dayClock/240*Math.PI*2,night=Math.sin(phase)<0,alt=Math.abs(Math.sin(phase)),cloudiness=Math.max(info.cloud,info.rain,info.fog*.75);const moonDist=Math.min(190,(camera.far||270)*.92),sunDir=new THREE.Vector3(Math.cos(phase)*125,18+alt*50,-90),elevation=.22+alt*.67,azimuth=phase-Math.PI,moonDir=new THREE.Vector3(Math.cos(azimuth)*Math.cos(elevation),Math.sin(elevation),Math.sin(azimuth)*Math.cos(elevation)).multiplyScalar(moonDist);
+ const sunDir=new THREE.Vector3(),moonDir=new THREE.Vector3();
+ const C_WHITE=new THREE.Color('#ffffff'),C_DAY_BELLY=new THREE.Color('#eef5fc'),C_RAIN_SUN=new THREE.Color('#c2c6b4');
+ const C_DUSK_SUN_FIERY=new THREE.Color('#ffe29a'),C_DUSK_SUN_SET=new THREE.Color('#ffe4b2'),C_DUSK_SUN_RISE=new THREE.Color('#fff1cc');
+ const C_FLARE_BASE=new THREE.Color('#fff4d0'),C_FLARE_FIERY=new THREE.Color('#ff5814'),C_FLARE_ROSE=new THREE.Color('#ff8824');
+ const C_FIERY_BODY_A=new THREE.Color('#b85e78'),C_FIERY_BODY_B=new THREE.Color('#926294');
+ const C_ROSE_BODY_A=new THREE.Color('#aa5876'),C_ROSE_BODY_B=new THREE.Color('#8e5c8a');
+ const C_FIERY_BELLY_A=new THREE.Color('#ffa832'),C_FIERY_BELLY_B=new THREE.Color('#ff6822');
+ const C_ROSE_BELLY_A=new THREE.Color('#ff9a44'),C_ROSE_BELLY_B=new THREE.Color('#ff526e');
+ const C_BODY_NIGHT=new THREE.Color('#788ca0'),C_BODY_CLOUD_N=new THREE.Color('#394754'),C_BODY_CLOUD_D=new THREE.Color('#94a2ae');
+ const C_BELLY_NIGHT=new THREE.Color('#8aa0b6'),C_BELLY_CLOUD_N=new THREE.Color('#35424e'),C_BELLY_CLOUD_D=new THREE.Color('#8e9ca8');
+ const C_MIST_FIERY=new THREE.Color('#f76a4a'),C_MIST_ROSE=new THREE.Color('#f28260'),C_MIST_NIGHT=new THREE.Color('#3b4a59'),C_MIST_DAY=new THREE.Color('#b5c5cc');
+ const C_WATER_NIGHT=new THREE.Color('#173e5a'),C_WATER_DAY=new THREE.Color('#3d9bab'),C_WATER_FIERY=new THREE.Color('#462548'),C_WATER_ROSE=new THREE.Color('#2e3256'),C_WATER_RAIN=new THREE.Color('#627b85');
+ const tmpA=new THREE.Color(),tmpB=new THREE.Color(),tmpC=new THREE.Color();
+ function tick(dt,dayClock){const info=state.tick(dt),phase=dayClock/240*Math.PI*2,sinPhase=Math.sin(phase),night=sinPhase<0,alt=Math.abs(sinPhase),cloudiness=Math.max(info.cloud,info.rain,info.fog*.75);const moonDist=Math.min(190,(camera.far||270)*.92);sunDir.set(Math.cos(phase)*125,18+alt*50,-90);const elevation=.22+alt*.67,azimuth=phase-Math.PI;moonDir.set(Math.cos(azimuth)*Math.cos(elevation),Math.sin(elevation),Math.sin(azimuth)*Math.cos(elevation)).multiplyScalar(moonDist);
   // Place the sun behind the visible city while preserving its apparent size and direction.
   const sunDistance=Math.max(1,(camera.far||270)*.96),sunScale=sunDistance/sunDir.length();
   sunBlock.position.copy(camera.position).add(sunDir.multiplyScalar(sunScale));sunBlock.scale.setScalar(.60*sunScale);sunBlock.lookAt(camera.position);sunBlock.visible=!night&&cloudiness<.8;
   const isSunset=dayClock>68&&dayClock<165;
-  const duskFactor=(1-THREE.MathUtils.smoothstep(Math.abs(Math.sin(phase)),.03,.38))*(Math.sin(phase)>-.2?1:0);
+  const duskFactor=(1-THREE.MathUtils.smoothstep(alt,.03,.38))*(sinPhase>-.2?1:0);
   // Dramatic "火烧云" (Fiery Sunset, matching user reference photos 1, 2, 3):
   const dayCycle=Math.floor((state.elapsed+180)/(state.cycleSeconds||1200));
   const fieryTier=isSunset?(state._forcedFieryTier??(dayCycle%3)):-1;
   const isFierySunset=isSunset&&(fieryTier!==2);
-  const noonSunColor=new THREE.Color('#ffffff'),duskSunColor=new THREE.Color(isFierySunset?'#ffe29a':isSunset?'#ffe4b2':'#fff1cc');
-  const baseSunColor=new THREE.Color().copy(noonSunColor).lerp(duskSunColor,duskFactor*.88);
-  sunBlock.material.color.copy(info.rain>.35?new THREE.Color('#c2c6b4'):baseSunColor);
+  const duskSunColor=isFierySunset?C_DUSK_SUN_FIERY:isSunset?C_DUSK_SUN_SET:C_DUSK_SUN_RISE;
+  tmpA.copy(C_WHITE).lerp(duskSunColor,duskFactor*.88);
+  sunBlock.material.color.copy(info.rain>.35?C_RAIN_SUN:tmpA);
   if(flareMesh){
-   const sunsetFlareColor=isFierySunset?new THREE.Color('#ff5814'):new THREE.Color('#ff8824');
-   flareMesh.material.color.copy(new THREE.Color('#fff4d0').lerp(sunsetFlareColor,duskFactor*.88));
+   flareMesh.material.color.copy(C_FLARE_BASE).lerp(isFierySunset?C_FLARE_FIERY:C_FLARE_ROSE,duskFactor*.88);
    flareMesh.material.opacity=(.85+.22*duskFactor)*(1-cloudiness*.85);
   }
 
   moon.position.copy(camera.position).add(moonDir);moon.scale.setScalar(moonDist/190);moon.lookAt(camera.position);moon.visible=night&&cloudiness<.85;
-  moonMat.opacity=(.35+.27*THREE.MathUtils.smoothstep(alt,0,.4))*(1-cloudiness*.75);
+  const moonAltSmooth=THREE.MathUtils.smoothstep(alt,0,.4);
+  moonMat.opacity=(.35+.27*moonAltSmooth)*(1-cloudiness*.75);
   craterMat.opacity=moonMat.opacity*.22;
-  lunarHaloMat.opacity=(.16+.08*THREE.MathUtils.smoothstep(alt,0,.4))*(1-cloudiness*.8);
-  lunarOuterHaloMat.opacity=(.07+.04*THREE.MathUtils.smoothstep(alt,0,.4))*(1-cloudiness*.88);
+  lunarHaloMat.opacity=(.16+.08*moonAltSmooth)*(1-cloudiness*.8);
+  lunarOuterHaloMat.opacity=(.07+.04*moonAltSmooth)*(1-cloudiness*.88);
   stars.position.copy(camera.position);stars.visible=night&&cloudiness<.35;
 
-  // Real sky reference colors (matching user reference photos 1, 2, 3):
-  // Daytime: Crisp, airy, soft white cumulus clouds
-  const dayBodyColor=new THREE.Color('#ffffff');
-  const dayBellyColor=new THREE.Color('#eef5fc');
-
-  // Sunset "晚霞" & "火烧云" dual-tone lighting:
-  // Cloud Body: Luminous twilight mauve / coral-lavender (matching Reference 1 & 2)
   const tintPhase=THREE.MathUtils.smoothstep(dayClock,110,120);
-  const fieryBodyTint=new THREE.Color('#b85e78').lerp(new THREE.Color('#926294'),tintPhase);
-  const roseBodyTint=new THREE.Color('#aa5876').lerp(new THREE.Color('#8e5c8a'),tintPhase);
-
-  // Cloud Belly / Illuminated underside rim: Blazing molten fire gold & incandescent salmon-amber!
-  const fieryBellyTint=new THREE.Color('#ffa832').lerp(new THREE.Color('#ff6822'),tintPhase);
-  const roseBellyTint=new THREE.Color('#ff9a44').lerp(new THREE.Color('#ff526e'),tintPhase);
-
-  const sunsetBodyTint=isFierySunset?fieryBodyTint:roseBodyTint;
-  const sunsetBellyTint=isFierySunset?fieryBellyTint:roseBellyTint;
-
-  // Body color interpolation:
-  const baseBody=new THREE.Color('#788ca0').lerp(dayBodyColor,THREE.MathUtils.smoothstep(Math.sin(phase),-.12,.45));
-  baseBody.lerp(sunsetBodyTint,duskFactor*0.95);
-  cloudMat.color.copy(baseBody).lerp(new THREE.Color('#394754').lerp(new THREE.Color('#94a2ae'),THREE.MathUtils.smoothstep(Math.sin(phase),-.12,.45)),cloudiness);
+  const daySmooth=THREE.MathUtils.smoothstep(sinPhase,-.12,.45);
+  // Sunset "晚霞" & "火烧云" dual-tone lighting (zero-allocation)
+  tmpA.copy(isFierySunset?C_FIERY_BODY_A:C_ROSE_BODY_A).lerp(isFierySunset?C_FIERY_BODY_B:C_ROSE_BODY_B,tintPhase);
+  tmpB.copy(C_BODY_NIGHT).lerp(C_WHITE,daySmooth).lerp(tmpA,duskFactor*0.95);
+  tmpC.copy(C_BODY_CLOUD_N).lerp(C_BODY_CLOUD_D,daySmooth);
+  cloudMat.color.copy(tmpB).lerp(tmpC,cloudiness);
   cloudMat.transparent=true;cloudMat.depthWrite=false;
-  // Daytime: 0.36 (light & airy); Sunset: 0.44 (translucent coral-lavender)
-  const baseBodyOpacity=THREE.MathUtils.lerp(0.36, 0.44, duskFactor);
+  const baseBodyOpacity=THREE.MathUtils.lerp(0.36,0.44,duskFactor);
   cloudMat.opacity=Math.max(.16,(baseBodyOpacity-info.fog*.10)*(1-info.rain*.08));
 
-  // Belly fire color interpolation:
   if(bellyMat){
-   const baseBelly=new THREE.Color('#8aa0b6').lerp(dayBellyColor,THREE.MathUtils.smoothstep(Math.sin(phase),-.12,.45));
-   baseBelly.lerp(sunsetBellyTint,duskFactor*0.98);
-   bellyMat.color.copy(baseBelly).lerp(new THREE.Color('#35424e').lerp(new THREE.Color('#8e9ca8'),THREE.MathUtils.smoothstep(Math.sin(phase),-.12,.45)),cloudiness);
+   tmpA.copy(isFierySunset?C_FIERY_BELLY_A:C_ROSE_BELLY_A).lerp(isFierySunset?C_FIERY_BELLY_B:C_ROSE_BELLY_B,tintPhase);
+   tmpB.copy(C_BELLY_NIGHT).lerp(C_DAY_BELLY,daySmooth).lerp(tmpA,duskFactor*0.98);
+   tmpC.copy(C_BELLY_CLOUD_N).lerp(C_BELLY_CLOUD_D,daySmooth);
+   bellyMat.color.copy(tmpB).lerp(tmpC,cloudiness);
    bellyMat.transparent=true;bellyMat.depthWrite=false;
-   // Daytime: 0.26 (subtle soft highlight); Fiery Sunset: 0.78 (molten glowing flame rim)
-   const sunsetBellyTargetOpacity=isFierySunset?0.78:0.58;
-   const baseBellyOpacity=THREE.MathUtils.lerp(0.26, sunsetBellyTargetOpacity, duskFactor);
+   const baseBellyOpacity=THREE.MathUtils.lerp(0.26,isFierySunset?0.78:0.58,duskFactor);
    bellyMat.opacity=Math.max(.16,(baseBellyOpacity-info.fog*.10)*(1-info.rain*.08));
   }
-  clouds.position.y=info.rain* -8;
+  clouds.position.y=info.rain*-8;
 
   const underwater=camera.position.y<22.25;skyGradient.tick(dayClock,cloudiness,info.fog,!underwater,isFierySunset);if(!underwater){
-   // Warm golden-peach or fiery flame mist during sunset instead of dark apocalyptic grey
-   const sunsetMist=new THREE.Color(isFierySunset?'#f76a4a':'#f28260');
-   const mist=new THREE.Color(night?'#3b4a59':'#b5c5cc').lerp(sunsetMist,duskFactor*0.85);
-   scene.background.copy(skyGradient.horizon).lerp(mist,info.fog*.32+info.rain*.13);
+   tmpA.copy(night?C_MIST_NIGHT:C_MIST_DAY).lerp(isFierySunset?C_MIST_FIERY:C_MIST_ROSE,duskFactor*0.85);
+   scene.background.copy(skyGradient.horizon).lerp(tmpA,info.fog*.32+info.rain*.13);
    scene.fog.color.copy(scene.background);setOutdoorFogRange(scene.fog,info);
   }
   terrainMaterial.color.setScalar(1-info.rain*.16);
-  const dayWater=new THREE.Color('#173e5a').lerp(new THREE.Color('#3d9bab'),THREE.MathUtils.smoothstep(Math.sin(phase),-.12,.45));
-  const sunsetWater=new THREE.Color(isFierySunset?'#462548':'#2e3256');
-  water.material.color.copy(dayWater).lerp(sunsetWater,duskFactor*0.62).lerp(new THREE.Color('#627b85'),info.rain*.75+info.fog*.15);
+  tmpA.copy(C_WATER_NIGHT).lerp(C_WATER_DAY,daySmooth);
+  water.material.color.copy(tmpA).lerp(isFierySunset?C_WATER_FIERY:C_WATER_ROSE,duskFactor*0.62).lerp(C_WATER_RAIN,info.rain*.75+info.fog*.15);
   rainMesh.visible=info.rain>.04&&!underwater;rainMat.opacity=info.rain*.5;
-  if(rainMesh.visible)for(let i=0;i<count;i++){const d=drops[i];d.y-=dt*17;d.x-=dt*.8;if(d.y<Math.max(d.roof,camera.position.y-14)||Math.hypot(d.x-camera.position.x,d.z-camera.position.z)>27)reset(d);const visible=d.y>d.roof&&i<count*info.rain;const x=visible?d.x:0,y=visible?d.y:-200,z=visible?d.z:0,a=i*18;positions.set([x,y,z,x+.045,y,z,x+.2,y+1.3,z,x,y,z,x+.2,y+1.3,z,x+.15,y+1.3,z],a);}
-  if(rainMesh.visible)geometry.attributes.position.needsUpdate=true;
+  if(rainMesh.visible){
+   const camX=camera.position.x,camY=camera.position.y,camZ=camera.position.z,rainLim=count*info.rain;
+   for(let i=0;i<count;i++){
+    const d=drops[i];d.y-=dt*17;d.x-=dt*.8;
+    const dx=d.x-camX,dz=d.z-camZ;
+    if(d.y<Math.max(d.roof,camY-14)||dx*dx+dz*dz>729)reset(d);
+    const vis=d.y>d.roof&&i<rainLim,x=vis?d.x:0,y=vis?d.y:-200,z=vis?d.z:0,a=i*18;
+    positions[a]=x;positions[a+1]=y;positions[a+2]=z;
+    positions[a+3]=x+.045;positions[a+4]=y;positions[a+5]=z;
+    positions[a+6]=x+.2;positions[a+7]=y+1.3;positions[a+8]=z;
+    positions[a+9]=x;positions[a+10]=y;positions[a+11]=z;
+    positions[a+12]=x+.2;positions[a+13]=y+1.3;positions[a+14]=z;
+    positions[a+15]=x+.15;positions[a+16]=y+1.3;positions[a+17]=z;
+   }
+   geometry.attributes.position.needsUpdate=true;
+  }
   return {...info,night,moonVisible:moon.visible,isFierySunset,fieryTier,duskFactor,isSunset:Boolean(isSunset)};
  }
  return {state,tick,sun:sunBlock,moon,stars,rainMesh,serialize:()=>state.serialize(),restore:d=>state.restore(d),setFieryTier:tier=>state.setFieryTier(tier)};

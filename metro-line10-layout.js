@@ -25,7 +25,7 @@ export function line10MaintainedCell(x,y,z){const p=line10ToLocal({x,y,z});
 export function line10Direction(s,direction){const south=direction>0,atNanjing=s.id==='nanjing10';const [next,english,playable]=south?(atNanjing?['豫园','Yuyuan Garden',true]:['老西门','Laoximen',false]):(atNanjing?['天潼路','Tiantong Road',false]:['南京东路','East Nanjing Road',true]);return {next,english,playable,zh:south?'虹桥火车站 / 航中路方向':'基隆路方向',en:south?'To Hongqiao Railway St. / Hangzhong Rd.':'To Jilong Road'};}
 export function buildLine10(w,builder,baseStations=[]){
  const proxy={set(x,y,z,id){const p=line10ToWorld({x,y,z});return w.set(p.x,y,p.z,id);},get(x,y,z){const p=line10ToWorld({x,y,z});return w.get(p.x,y,p.z);},fill(x1,y1,z1,x2,y2,z2,id){const a=line10ToWorld({x:x1,y:y1,z:z1}),b=line10ToWorld({x:x2,y:y2,z:z2});w.fill(Math.min(a.x,b.x),y1,Math.min(a.z,b.z),Math.max(a.x,b.x),y2,Math.max(a.z,b.z),id);}};
- builder(proxy,{stations:LINE10_STATIONS,ramps:LINE10_RAMPS,lineZ:()=>0,minX:127,maxX:293});
+ builder(proxy,{stations:LINE10_STATIONS,ramps:LINE10_RAMPS,lineZ:()=>0,minX:127,maxX:293,mirrorZ:true});
  const cells=new Map();for(let i=1;i<TRANSFER_POINTS.length;i++){const a=TRANSFER_POINTS[i-1],b=TRANSFER_POINTS[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])*2);for(let j=0;j<=n;j++){const x=Math.round(a[0]+(b[0]-a[0])*j/n),z=Math.round(a[1]+(b[1]-a[1])*j/n);cells.set(x+','+z,{x,z});}}
  for(const {x,z}of cells.values())w.fill(x-3,15,z-3,x+3,22,z+3,9);
  for(const {x,z}of cells.values()){w.fill(x-2,16,z-2,x+2,21,z+2,0);w.fill(x-2,15,z-2,x+2,15,z+2,9);}
