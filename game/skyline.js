@@ -91,8 +91,6 @@ export function createSkyline({scene,getPos,notify,pause,resume,teleport,grantGl
   }
   for(const m of batchMeshes(shCollarGroup,[...shCollarGroup.children],'skyline-shanghai-collars',null,false,0)){m.userData.range=360;m.matrixAutoUpdate=false;scene.add(m);dayOnlyNodes.push(m);}
  }
- const halo=new THREE.Mesh(new THREE.TorusGeometry(5.2,.18,5,40),haloDayMat);halo.rotation.set(Math.PI/2+.22,0,-.15);halo.position.set(SHANGHAI.x,143.6,SHANGHAI.z);halo.userData.range=340;halo.updateMatrix();halo.matrixAutoUpdate=false;scene.add(halo);
- daySwaps.push([halo,haloDayMat,haloNightMat]);
 
  const cityLights=[];
  function rod(a,b,width,mat,target=scene){const from=new THREE.Vector3(...a),to=new THREE.Vector3(...b),v=to.clone().sub(from),m=new THREE.Mesh(new THREE.CylinderGeometry(width,width,v.length(),4),mat);m.position.copy(from.add(to).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());m.userData.range=340;target.add(m);return m;}

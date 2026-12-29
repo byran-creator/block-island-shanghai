@@ -92,10 +92,10 @@ export class VoxelWorld {
   {const legacy=shiftedLegacy(36,0);
   // Oriental Pearl-inspired landmark: three columns, twin spheres, space capsule and spire.
   legacy.disc(90,9,42,12,9);legacy.disc(90,10,42,10,3);
-  /* hollow tripod struts rendered cleanly by pearl-show.js without chunky 3x3 voxel infill */
-  legacy.orb(90,26,42,3.2);legacy.fill(90,26,42,90,67,42,9);legacy.orb(90,54,42,2.8);legacy.orb(90,67,42,1.0);
-  legacy.disc(90,27,42,3.2,9);legacy.disc(90,53,42,2.8,9);
-  for(let a=0;a<360;a+=10){const r=a*Math.PI/180;legacy.set(Math.round(90+Math.cos(r)*3.2),54,Math.round(42+Math.sin(r)*3.2),11)}
+  for(let y=11;y<=24;y++){const spread=Math.round(7*(24-y)/13);for(const a of [0,2.094,4.189]){const x=Math.round(90+Math.cos(a)*spread),z=Math.round(42+Math.sin(a)*spread);legacy.fill(x-1,y,z-1,x+1,y,z+1,9)}}
+  legacy.orb(90,26,42,3.8);legacy.fill(89,19,41,91,65,43,9);legacy.orb(90,54,42,3.4);legacy.orb(90,67,42,1.4);legacy.fill(90,65,42,90,PEARL.top-WORLD_SHIFT,42,9);
+  legacy.disc(90,27,42,3.8,9);legacy.disc(90,53,42,3.4,9);
+  for(let a=0;a<360;a+=10){const r=a*Math.PI/180;legacy.set(Math.round(90+Math.cos(r)*3.4),54,Math.round(42+Math.sin(r)*3.4),11)}
   legacy.fill(89,9,52,91,9,54,12);
   legacy.fill(85,10,52,87,10,52,7);legacy.fill(94,10,52,96,10,52,7);
   }
