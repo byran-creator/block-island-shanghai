@@ -30,7 +30,8 @@ export function createDistantGround({scene,world,chunks,chunk,height,minX,minZ,m
    if(sector.mesh)sector.mesh.visible=sector.inRange&&sector.mesh.geometry.drawRange.count>0;
    if(sector.inRange&&sector.dirty)pending.push(sector);
   }
-  pending.sort((a,b)=>distance(a)-distance(b));
+  const needsProxy=s=>s.parts.some(p=>!chunks.has(p.key))?0:1;
+  pending.sort((a,b)=>(needsProxy(a)-needsProxy(b))||(distance(a)-distance(b)));
  }
  function sample(x,z){
   // Reclaimed plazas may have a higher built ground than the original terrain.

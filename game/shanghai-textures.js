@@ -1,6 +1,9 @@
 // Procedural architectural textures and heritage signage for Shanghai The Bund & Nanjing Road.
 import * as THREE from './three.module.js';
 
+// Single master switch for seasonal "Winter New Year & Luxury Holiday Lighting" decor (set false post-holidays to cleanly restore classic street!)
+export const WINTER_HOLIDAY_DECOR = true;
+
 const cache = new Map();
 
 // One small shared, neutral curtain-wall tile. Tint stays in each existing
@@ -36,89 +39,104 @@ function getCachedTexture(key, drawFn, width = 256, height = 256) {
   return texture;
 }
 
-// 1. Neoclassical Bund granite facade texture (with rusticated stone courses and pilaster reliefs)
+// 1. Neoclassical Bund granite facade texture (512x512 carved Hong Kong/Suzhou ashlar stone courses & chiselled relief)
 export function getBundGraniteTexture(tone = 'warm') {
-  const baseColor = tone === 'warm' ? '#dfd5bd' : '#cdc9be';
-  return getCachedTexture(`bund-granite-${tone}`, (ctx, w, h) => {
+  const baseColor = tone === 'warm' ? '#dad0b8' : '#c8c3b6';
+  const tex = getCachedTexture(`bund-granite-hd-${tone}`, (ctx, w, h) => {
     ctx.fillStyle = baseColor;
     ctx.fillRect(0, 0, w, h);
 
-    // Stone grain noise
+    // Subtle per-block limestone/granite tonal variation so masonry reads as real cut stone blocks
     let seed = 42;
     const rand = () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed / 4294967296;
     };
+    const blockH = 32;
+    for (let row = 0; row < h / blockH; row++) {
+      const y = row * blockH;
+      const offset = (row & 1) ? 32 : 0;
+      for (let x = -32; x < w; x += 64) {
+        const bx = x + offset;
+        const v = (rand() - 0.5) * 16;
+        const r = Math.max(0, Math.min(255, (tone === 'warm' ? 218 : 200) + v));
+        const g = Math.max(0, Math.min(255, (tone === 'warm' ? 206 : 194) + v * 0.94));
+        const b = Math.max(0, Math.min(255, (tone === 'warm' ? 180 : 178) + v * 0.85));
+        ctx.fillStyle = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+        ctx.fillRect(bx, y, 64, blockH);
+        // Subtle top bevel catch-light & bottom bevel recess inside each stone block
+        ctx.fillStyle = 'rgba(255, 250, 236, 0.28)';
+        ctx.fillRect(bx + 2, y + 3, 60, 2);
+        ctx.fillStyle = 'rgba(54, 44, 30, 0.16)';
+        ctx.fillRect(bx + 2, y + blockH - 4, 60, 2);
+      }
+    }
+
+    // Crisp micro-chiselled granite mineral grain
     for (let y = 0; y < h; y += 2) {
       for (let x = 0; x < w; x += 2) {
         const r = rand();
-        if (r > 0.6) {
-          ctx.fillStyle = `rgba(255, 255, 245, ${r * 0.18})`;
+        if (r > 0.72) {
+          ctx.fillStyle = `rgba(255, 252, 240, ${(r - 0.72) * 0.65})`;
           ctx.fillRect(x, y, 2, 2);
-        } else if (r < 0.35) {
-          ctx.fillStyle = `rgba(50, 45, 35, ${r * 0.22})`;
+        } else if (r < 0.26) {
+          ctx.fillStyle = `rgba(48, 39, 28, ${(0.26 - r) * 0.75})`;
           ctx.fillRect(x, y, 2, 2);
         }
       }
     }
 
-    // Horizontal rustication grooves (classical stone block masonry)
-    const blockH = 32;
+    // Deep recessed horizontal & staggered vertical ashlar mortar joints
     for (let y = 0; y < h; y += blockH) {
-      // Deep shadow groove
-      ctx.fillStyle = 'rgba(40, 35, 25, 0.45)';
+      ctx.fillStyle = 'rgba(38, 31, 22, 0.56)';
       ctx.fillRect(0, y, w, 2);
-      // Highlight on lower stone lip
-      ctx.fillStyle = 'rgba(255, 255, 245, 0.55)';
+      ctx.fillStyle = 'rgba(255, 250, 238, 0.52)';
       ctx.fillRect(0, y + 2, w, 1.5);
-
-      // Vertical block joints staggered every row
-      const offset = (y / blockH) % 2 === 0 ? 0 : 32;
+      const offset = ((y / blockH) % 2 === 0) ? 0 : 32;
       for (let x = offset; x < w; x += 64) {
-        ctx.fillStyle = 'rgba(40, 35, 25, 0.35)';
-        ctx.fillRect(x, y, 1.5, blockH);
-        ctx.fillStyle = 'rgba(255, 255, 245, 0.4)';
-        ctx.fillRect(x + 1.5, y, 1, blockH);
+        ctx.fillStyle = 'rgba(38, 31, 22, 0.42)';
+        ctx.fillRect(x, y, 2, blockH);
+        ctx.fillStyle = 'rgba(255, 250, 238, 0.34)';
+        ctx.fillRect(x + 2, y, 1, blockH);
       }
     }
 
-    // Classical fluted pilaster relief bands on borders
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
-    ctx.fillRect(4, 0, 8, h);
-    ctx.fillRect(w - 12, 0, 8, h);
-    ctx.fillStyle = 'rgba(30, 25, 20, 0.25)';
+    // Refined recessed classical pilaster border edge shading
+    ctx.fillStyle = 'rgba(34, 27, 19, 0.24)';
     ctx.fillRect(0, 0, 4, h);
     ctx.fillRect(w - 4, 0, 4, h);
-    // Fine chisel beads and recessed joints, drawn into the existing stone tile.
-    ctx.fillStyle='rgba(255,252,235,.24)';for(let y=8;y<h;y+=32)for(let x=18;x<w-18;x+=16)ctx.fillRect(x,y,6,1);
-    ctx.fillStyle='rgba(67,57,42,.15)';for(let y=16;y<h;y+=32)ctx.fillRect(16,y,w-32,1);
-  });
+    ctx.fillStyle = 'rgba(255, 250, 236, 0.26)';
+    ctx.fillRect(4, 0, 6, h);
+    ctx.fillRect(w - 10, 0, 6, h);
+  }, 512, 512);
+  tex.anisotropy = 8;
+  return tex;
 }
 
-// 2. Peace Hotel iconic verdigris copper pyramid roof texture
+// 2. Peace Hotel & Customs House iconic oxidized verdigris-copper roof texture (512x512 standing-seam ribs)
 export function getPeaceCopperRoofTexture() {
-  return getCachedTexture('peace-copper-roof', (ctx, w, h) => {
-    // Elegant oxidized verdigris teal-green base
+  const tex = getCachedTexture('peace-copper-roof-hd-v2', (ctx, w, h) => {
     const grad = ctx.createLinearGradient ? ctx.createLinearGradient(0, 0, 0, h) : null;
     if (grad?.addColorStop) {
-      grad.addColorStop(0, '#358269');
-      grad.addColorStop(0.5, '#2e6f59');
-      grad.addColorStop(1, '#255b49');
+      grad.addColorStop(0.0, '#46a384');
+      grad.addColorStop(0.35, '#328268');
+      grad.addColorStop(0.75, '#256651');
+      grad.addColorStop(1.0, '#1d5140');
       ctx.fillStyle = grad;
     } else {
-      ctx.fillStyle = '#2e6f59';
+      ctx.fillStyle = '#2e7860';
     }
     ctx.fillRect(0, 0, w, h);
 
-    // Weathering copper patina variations
+    // Subtle verdigris copper patina clouding
     let seed = 101;
     const rand = () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed / 4294967296;
     };
-    for (let i = 0; i < 300; i++) {
-      const rx = rand() * w, ry = rand() * h, rad = 4 + rand() * 12;
-      ctx.fillStyle = rand() > 0.5 ? 'rgba(78, 175, 142, 0.18)' : 'rgba(20, 55, 42, 0.2)';
+    for (let i = 0; i < 420; i++) {
+      const rx = rand() * w, ry = rand() * h, rad = 5 + rand() * 14;
+      ctx.fillStyle = rand() > 0.48 ? 'rgba(116, 224, 186, 0.16)' : 'rgba(16, 48, 36, 0.20)';
       if (ctx.beginPath && ctx.arc) {
         ctx.beginPath();
         ctx.arc(rx, ry, rad, 0, Math.PI * 2);
@@ -128,70 +146,78 @@ export function getPeaceCopperRoofTexture() {
       }
     }
 
-    // Vertical standing seams (classical metal sheet roof ribs)
+    // Crisp classical standing-seam copper ribs (catch light on left, shadow return on right)
     for (let x = 0; x < w; x += 16) {
-      ctx.fillStyle = 'rgba(12, 35, 27, 0.65)';
+      ctx.fillStyle = 'rgba(10, 32, 24, 0.72)';
       ctx.fillRect(x, 0, 2, h);
-      ctx.fillStyle = 'rgba(115, 222, 185, 0.55)';
-      ctx.fillRect(x + 2, 0, 1.5, h);
+      ctx.fillStyle = 'rgba(155, 242, 208, 0.62)';
+      ctx.fillRect(x + 2, 0, 2, h);
+      ctx.fillStyle = 'rgba(255, 238, 178, 0.16)';
+      ctx.fillRect(x + 4, 0, 1, h);
     }
 
-    // Horizontal battens
-    for (let y = 0; y < h; y += 48) {
-      ctx.fillStyle = 'rgba(15, 40, 30, 0.4)';
+    // Horizontal soldered copper sheet lock-seams & Art Deco ornamental lower trim band
+    for (let y = 0; y < h; y += 44) {
+      ctx.fillStyle = 'rgba(12, 34, 26, 0.45)';
       ctx.fillRect(0, y, w, 2);
-      ctx.fillStyle = 'rgba(100, 210, 170, 0.35)';
+      ctx.fillStyle = 'rgba(148, 236, 202, 0.36)';
       ctx.fillRect(0, y + 2, w, 1);
     }
-    // Standing-seam copper: highlight one edge and shade the return, no geometry.
-    for(let x=0;x<w;x+=32){ctx.fillStyle='#173f354f';ctx.fillRect(x,0,3,h);ctx.fillStyle='#9bc6a34f';ctx.fillRect(x+3,0,1,h);}
-    for(let y=48;y<h;y+=64){ctx.fillStyle='#d3e0b826';ctx.fillRect(0,y,w,1);}
-  });
+    ctx.fillStyle = 'rgba(235, 198, 114, 0.34)';
+    ctx.fillRect(0, h - 18, w, 6);
+  }, 512, 512);
+  tex.anisotropy = 8;
+  return tex;
 }
 
 // 3. Classical historic window texture (arched stone mouldings & multi-pane glazing)
 export function getHistoricWindowTexture(night = false) {
   return getCachedTexture(`historic-window-${night}`, (ctx, w, h) => {
-    // Masonry surround
-    ctx.fillStyle = '#b8ad98';
+    // Masonry surround (warm cream sandstone window casing matching reference)
+    ctx.fillStyle = '#ddd3ba';
     ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#c5b99d';
+    ctx.fillRect(0, 0, w, 8);
+    ctx.fillRect(0, h - 14, w, 14);
 
-    // Arch window recess
-    ctx.fillStyle = '#2c251f';
-    ctx.fillRect(16, 16, w - 32, h - 32);
+    // Deep dark timber window recess
+    ctx.fillStyle = '#241d17';
+    ctx.fillRect(14, 14, w - 28, h - 28);
 
-    // Glass panes (night: glowing warm amber, day: deep reflective sapphire-slate)
-    const glassGrad = ctx.createLinearGradient ? ctx.createLinearGradient(0, 16, 0, h - 16) : null;
+    // Glass panes (night: warm sunlit-amber room interior glow, day: deep cool slate glass)
+    const glassGrad = ctx.createRadialGradient
+      ? ctx.createRadialGradient(w * 0.5, h * 0.48, 8, w * 0.5, h * 0.5, w * 0.68)
+      : (ctx.createLinearGradient ? ctx.createLinearGradient(0, 16, 0, h - 16) : null);
     if (glassGrad?.addColorStop) {
       if (night) {
-        glassGrad.addColorStop(0, '#fff0a6');
-        glassGrad.addColorStop(0.5, '#ffce63');
-        glassGrad.addColorStop(1, '#e59728');
+        glassGrad.addColorStop(0, '#fffce3');
+        glassGrad.addColorStop(0.45, '#ffe38e');
+        glassGrad.addColorStop(0.84, '#e5a442');
+        glassGrad.addColorStop(1, '#a96c24');
       } else {
-        glassGrad.addColorStop(0, '#537282');
-        glassGrad.addColorStop(0.4, '#395361');
-        glassGrad.addColorStop(1, '#21333d');
+        glassGrad.addColorStop(0, '#557485');
+        glassGrad.addColorStop(0.5, '#37505e');
+        glassGrad.addColorStop(1, '#1f303a');
       }
       ctx.fillStyle = glassGrad;
     } else {
-      ctx.fillStyle = night ? '#ffce63' : '#395361';
+      ctx.fillStyle = night ? '#ffe38e' : '#37505e';
     }
-    ctx.fillRect(22, 22, w - 44, h - 44);
+    ctx.fillRect(18, 18, w - 36, h - 36);
 
-    // Classical window mullions & transoms (wooden frame)
-    ctx.fillStyle = night ? '#593e1b' : '#1d272c';
-    ctx.fillRect(w / 2 - 3, 22, 6, h - 44);
-    ctx.fillRect(22, h * 0.38 - 3, w - 44, 6);
-    ctx.fillRect(22, h * 0.70 - 3, w - 44, 6);
-
-    // Arched top fanlight curves
-    if (ctx.beginPath && ctx.arc && ctx.stroke) {
-      ctx.strokeStyle = night ? '#593e1b' : '#1d272c';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(w / 2, h * 0.38, w * 0.28, Math.PI, 0);
-      ctx.stroke();
+    // Subtle warm interior room depth curtains / top valence shadow
+    if (night) {
+      ctx.fillStyle = 'rgba(72, 42, 16, 0.20)';
+      ctx.fillRect(18, 18, 14, h - 36);
+      ctx.fillRect(w - 32, 18, 14, h - 36);
+      ctx.fillRect(18, 18, w - 36, 12);
     }
+
+    // Crisp dark-bronze rectangular French 6-pane mullions & transoms (2 cols x 3 rows, matching reference!)
+    ctx.fillStyle = '#201710';
+    ctx.fillRect(w / 2 - 4, 16, 8, h - 32);
+    ctx.fillRect(16, Math.round(h * 0.35) - 4, w - 32, 8);
+    ctx.fillRect(16, Math.round(h * 0.67) - 3, w - 32, 7);
 
     // Subtle glass reflection highlight
     if (!night && ctx.beginPath && ctx.moveTo && ctx.lineTo) {
@@ -568,17 +594,17 @@ export function getMetroPortalTexture(exitNumber = 4, night = false) {
 
 // 6. Historic brand signboards (沈大成 / 老凤祥 / 永安百货 / 先施公司 / 泰康食品等)
 export const HERITAGE_BRANDS = [
-  { name: '永安百货', sub: 'SHANGHAI WING ON', color: '#ff2d60', border: '#f0ce6e', bg: '#3f0c16', seal: '安' },
-  { name: '先施公司', sub: 'SINCERE & CO. 1917', color: '#27b6ff', border: '#ffd56b', bg: '#0c2033', seal: '先' },
-  { name: '沈大成', sub: 'SHEN DA CHENG · 1875', color: '#ffd043', border: '#ffd76b', bg: '#5e1017', seal: '成' },
-  { name: '老凤祥', sub: 'LAO FENG XIANG · 1848', color: '#ffd24d', border: '#e6bd53', bg: '#3b140b', seal: '凤' },
-  { name: '泰康食品', sub: 'TAI KANG FOODS · 1914', color: '#ff5c40', border: '#f7cb59', bg: '#481216', seal: '康' },
-  { name: '亨达利钟表', sub: 'HENRY WATCH · 1864', color: '#4de2cb', border: '#d4c18c', bg: '#112426', seal: '亨' },
+  { name: '永安百货', sub: 'SHANGHAI WING ON', color: '#ffd452', border: '#f0ce6e', bg: '#3f1512', seal: '安' },
+  { name: '先施公司', sub: 'SINCERE & CO. 1917', color: '#38c8ff', border: '#ffd56b', bg: '#0c2033', seal: '先' },
+  { name: '沈大成', sub: 'SHEN DA CHENG · 1875', color: '#ffc442', border: '#ffd76b', bg: '#5e1417', seal: '成' },
+  { name: '老凤祥', sub: 'LAO FENG XIANG · 1848', color: '#ff4f4f', border: '#e6bd53', bg: '#451212', seal: '凤' },
+  { name: '泰康食品', sub: 'TAI KANG FOODS · 1914', color: '#ff6d45', border: '#f7cb59', bg: '#481216', seal: '康' },
+  { name: '亨达利钟表', sub: 'HENRY WATCH · 1864', color: '#ff52cc', border: '#f5c2e7', bg: '#2e1130', seal: '亨' },
   { name: '朵云轩', sub: 'DUO YUN XUAN · 1900', color: '#ffcc52', border: '#e2c478', bg: '#2c1913', seal: '朵' },
   { name: '和平饭店', sub: 'PEACE HOTEL · 1929', color: '#48e8a2', border: '#dbc06d', bg: '#122e22', seal: '和' },
-  { name: '第一食品', sub: 'NO.1 FOOD MALL', color: '#ff7052', border: '#ffd76a', bg: '#441619', seal: '食' },
+  { name: '第一食品', sub: 'NO.1 FOOD MALL', color: '#3be8ff', border: '#b8f5ff', bg: '#0d2b36', seal: '食' },
   { name: '培丽丝绸', sub: 'PEI LI SILK & CO', color: '#da6bff', border: '#f0ce75', bg: '#2a1034', seal: '丽' },
-  { name: '冠生园', sub: 'GUAN SHENG YUAN · 1915', color: '#ff8a3d', border: '#fed166', bg: '#421808', seal: '冠' },
+  { name: '冠生园', sub: 'GUAN SHENG YUAN · 1915', color: '#4ef082', border: '#c4ffd6', bg: '#113320', seal: '冠' },
   { name: '邵万生', sub: 'SHAO WAN SHENG · 1852', color: '#e8a838', border: '#ffdc73', bg: '#301e14', seal: '邵' },
   { name: '王开照相', sub: 'WANG KAI PHOTO · 1923', color: '#38c2e8', border: '#e0c985', bg: '#14252e', seal: '开' },
   { name: '蔡同德堂', sub: 'CAI TONG DE · 1884', color: '#ffd447', border: '#e4be5e', bg: '#3a1012', seal: '蔡' },
@@ -669,62 +695,56 @@ export function drawHeritageSign(canvas, text, brandIndex = 0, isVertical = fals
       ctx.fillText(sealChar, cx, cy);
     }
   } else if (effectiveStyle === 'vertical-blade') {
-    // 2. Protruding Vertical Blade Sign (侧悬竖立牌 / 刀旗招牌)
-    // Art Deco Gilded Frame (双层海派金箔边框)
-    ctx.strokeStyle = isNight ? neonColor : '#cda649';
-    ctx.lineWidth = Math.max(3.5, w * 0.04);
-    ctx.strokeRect(8, 8, w - 16, h - 16);
+    // 2. Protruding Vertical Blade Sign (侧悬竖立牌 / 霓虹立体灯箱)
+    // Rich dark backplate with subtle neon ambient bloom at night
+    if (isNight) {
+      ctx.fillStyle = '#090b12';
+      ctx.fillRect(0, 0, w, h);
+      const glowGrad = ctx.createLinearGradient ? ctx.createLinearGradient(0, 0, 0, h) : null;
+      if (glowGrad?.addColorStop) {
+        glowGrad.addColorStop(0, neonColor + '33');
+        glowGrad.addColorStop(0.5, neonColor + '1c');
+        glowGrad.addColorStop(1, neonColor + '33');
+        ctx.fillStyle = glowGrad;
+        ctx.fillRect(8, 8, w - 16, h - 16);
+      }
+      ctx.shadowColor = neonColor;
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = neonColor;
+      ctx.lineWidth = Math.max(5, w * 0.048);
+      ctx.strokeRect(10, 10, w - 20, h - 20);
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#fff9e6';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(16, 16, w - 32, h - 32);
+    } else {
+      ctx.strokeStyle = '#cda649';
+      ctx.lineWidth = Math.max(4, w * 0.042);
+      ctx.strokeRect(8, 8, w - 16, h - 16);
+      ctx.strokeStyle = '#f2dc94';
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(15, 15, w - 30, h - 30);
+    }
 
-    ctx.strokeStyle = isNight ? '#fffae0' : '#eed788';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(14, 14, w - 28, h - 28);
-
-    // Decorative Art Deco corner brackets (四角海派折角包花)
+    // Art Deco stepped corner frets & top/bottom neon accent bars
     const cSize = Math.min(26, w * 0.16);
     ctx.fillStyle = isNight ? neonColor : '#dcb556';
-    for (const [bx, by] of [[8, 8], [w - 8 - cSize, 8], [8, h - 8 - cSize], [w - 8 - cSize, h - 8 - cSize]]) {
-      ctx.fillRect(bx, by, cSize, 3);
-      ctx.fillRect(bx, by, 3, cSize);
+    for (const [bx, by] of [[10, 10], [w - 10 - cSize, 10], [10, h - 10 - cSize], [w - 10 - cSize, h - 10 - cSize]]) {
+      ctx.fillRect(bx, by, cSize, 4);
+      ctx.fillRect(bx, by, 4, cSize);
     }
+    ctx.fillStyle = isNight ? '#fff5cf' : '#f2dc94';
+    ctx.fillRect(w * 0.24, 24, w * 0.52, 4);
+    ctx.fillRect(w * 0.30, 32, w * 0.40, 2.5);
+    ctx.fillRect(w * 0.30, h - 35, w * 0.40, 2.5);
+    ctx.fillRect(w * 0.24, h - 28, w * 0.52, 4);
 
-    // Top Header: Classical Brand Seal Medallion
-    const sealR = Math.min(w * 0.22, 38);
-    const sealY = 24 + sealR;
-    if (ctx.beginPath && ctx.arc) {
-      ctx.beginPath();
-      ctx.arc(w / 2, sealY, sealR, 0, Math.PI * 2);
-      ctx.fillStyle = isNight ? '#161c28' : '#6b171f';
-      ctx.fill();
-      ctx.strokeStyle = isNight ? neonColor : '#e2be62';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(w / 2, sealY, sealR - 3, 0, Math.PI * 2);
-      ctx.strokeStyle = isNight ? '#fff' : '#fedb84';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
-    const sealChar = brand.seal || '老';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `bold ${Math.floor(sealR * 1.15)}px ${calliFont}`;
-    if (isNight) {
-      ctx.shadowColor = neonColor;
-      ctx.shadowBlur = 8;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(sealChar, w / 2, sealY);
-    } else {
-      ctx.fillStyle = '#ffea9e';
-      ctx.fillText(sealChar, w / 2, sealY);
-    }
-
-    // Center Characters: Authentic Chinese Calligraphy
+    // Center Characters: Crisp high-contrast vertical Chinese lettering
     const chars = [...text];
-    const topMargin = sealY + sealR + 18;
-    const bottomMargin = brand.sub ? 64 : 32;
+    const topMargin = 46;
+    const bottomMargin = 46;
     const charSpacing = (h - topMargin - bottomMargin) / Math.max(1, chars.length);
-    const fontSize = Math.floor(Math.min(w * 0.58, charSpacing * 0.82));
+    const fontSize = Math.floor(Math.min(w * 0.62, charSpacing * 0.84));
     ctx.font = `bold ${fontSize}px ${calliFont}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -732,88 +752,73 @@ export function drawHeritageSign(canvas, text, brandIndex = 0, isVertical = fals
     chars.forEach((char, i) => {
       const cy = topMargin + charSpacing * (i + 0.5);
       if (isNight) {
-        // True Neon Glass Tube Effect: Vibrant outer glow halo + thin brilliant white gas core
         ctx.shadowColor = neonColor;
-        ctx.shadowBlur = 14;
+        ctx.shadowBlur = 16;
         ctx.strokeStyle = neonColor;
-        ctx.lineWidth = Math.max(4, Math.floor(fontSize * 0.12));
+        ctx.lineWidth = Math.max(5, Math.floor(fontSize * 0.14));
         ctx.strokeText(char, w / 2, cy);
-
-        // Brilliant inner neon gas tube filament
         ctx.shadowBlur = 0;
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = Math.max(2, Math.floor(fontSize * 0.05));
         ctx.strokeText(char, w / 2, cy);
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = '#fffdf5';
         ctx.fillText(char, w / 2, cy);
       } else {
-        // Authentic Embossed Gold Leaf Calligraphy (泥金贴箔立体效果)
-        // 3D bevel shade
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
         ctx.shadowBlur = 4;
         ctx.shadowOffsetX = 2;
         ctx.shadowOffsetY = 2;
-        ctx.strokeStyle = '#7f5a18';
+        ctx.strokeStyle = '#6f4b10';
         ctx.lineWidth = Math.max(2, Math.floor(fontSize * 0.06));
         ctx.strokeText(char, w / 2, cy);
-
-        // Luminous gold foil body
         const goldGrad = ctx.createLinearGradient ? ctx.createLinearGradient(w / 2 - fontSize / 2, cy - fontSize / 2, w / 2 + fontSize / 2, cy + fontSize / 2) : null;
         if (goldGrad?.addColorStop) {
-          goldGrad.addColorStop(0, '#fff4cb');
-          goldGrad.addColorStop(0.5, '#eed06d');
-          goldGrad.addColorStop(1, '#be8f2e');
+          goldGrad.addColorStop(0, '#fff6d6');
+          goldGrad.addColorStop(0.5, '#f2d372');
+          goldGrad.addColorStop(1, '#c4922e');
           ctx.fillStyle = goldGrad;
         } else {
           ctx.fillStyle = '#f5d36e';
         }
         ctx.fillText(char, w / 2, cy);
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
       }
     });
-
-    // Bottom Subtitle: Refined Condensed Latin Typography
-    if (brand.sub) {
-      ctx.shadowBlur = 0;
-      ctx.shadowOffsetX = 0;
-      ctx.shadowOffsetY = 0;
-      ctx.font = `bold ${Math.max(14, Math.floor(w * 0.062))}px ${latinFont}`;
-      ctx.fillStyle = isNight ? '#ffea9e' : '#dfba5c';
-      ctx.fillText(brand.sub, w / 2, h - 28);
-    }
   } else if (effectiveStyle === 'arch') {
-    // 3. Arched Pediment Plaque (山花拱券门楣招牌)
-    ctx.strokeStyle = isNight ? neonColor : '#cba44c';
+    // 3. Arched Pediment Plaque (典雅鎏金门楣匾额，保持街区统一暖金格调)
+    ctx.fillStyle = isNight ? '#1b1410' : brand.bg;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.strokeStyle = isNight ? '#d6ae55' : '#cba44c';
     ctx.lineWidth = Math.max(3.5, Math.min(w, h) * 0.035);
     ctx.strokeRect(6, 6, w - 12, h - 12);
 
-    ctx.strokeStyle = isNight ? '#fffae0' : '#fedb84';
+    ctx.strokeStyle = isNight ? '#f5dca0' : '#fedb84';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(12, 12, w - 24, h - 24);
 
-    // Classical arch flourish line at top
     if (ctx.beginPath && ctx.arc) {
       ctx.beginPath();
       ctx.arc(w / 2, h * 0.28, w * 0.38, Math.PI * 1.1, Math.PI * 1.9);
-      ctx.strokeStyle = isNight ? neonColor : '#cba44c';
+      ctx.strokeStyle = '#d6ae55';
       ctx.lineWidth = 2;
       ctx.stroke();
     }
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const fontSize = Math.floor(Math.min(h * 0.48, (w / Math.max(3, text.length)) * 1.0));
+    const fontSize = Math.floor(Math.min(h * 0.48, (w / Math.max(3, text.length)) * 0.96));
     ctx.font = `bold ${fontSize}px ${calliFont}`;
     const textY = brand.sub && h > 70 ? h * 0.44 : h * 0.52;
 
     if (isNight) {
-      ctx.shadowColor = neonColor;
-      ctx.shadowBlur = 12;
-      ctx.strokeStyle = neonColor;
-      ctx.lineWidth = Math.max(3.5, Math.floor(fontSize * 0.1));
-      ctx.strokeText(text, w / 2, textY);
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = '#d49a35';
+      ctx.shadowBlur = 7;
+      ctx.fillStyle = '#ffefc2';
       ctx.fillText(text, w / 2, textY);
+      ctx.shadowBlur = 0;
     } else {
       ctx.shadowColor = 'rgba(0,0,0,0.7)';
       ctx.shadowBlur = 4;
@@ -830,18 +835,38 @@ export function drawHeritageSign(canvas, text, brandIndex = 0, isVertical = fals
       ctx.fillText(brand.sub, w / 2, h * 0.82);
     }
   } else {
-    // 4. Classic Horizontal Lintel Plaque (传统黑漆/朱漆鎏金大匾)
-    ctx.strokeStyle = isNight ? neonColor : '#cda649';
+    // 4. Classic Horizontal Lintel Plaque / Subtle Antique Pier Badge (精致鎏金门楣匾额，不抢竖招与红砖立面焦点)
+    const isSingleChar = [...text].length === 1;
+    if (isSingleChar) {
+      ctx.fillStyle = isNight ? '#211913' : '#33251b';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = isNight ? '#c9a352' : '#b89448';
+      ctx.lineWidth = Math.max(3, w * 0.05);
+      ctx.strokeRect(8, 8, w - 16, h - 16);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `bold ${Math.floor(Math.min(w, h) * 0.56)}px ${calliFont}`;
+      ctx.fillStyle = isNight ? '#f0cf7d' : '#e3c06b';
+      ctx.fillText(text, w / 2, h / 2);
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      return;
+    }
+
+    ctx.fillStyle = isNight ? '#1b1410' : brand.bg;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.strokeStyle = isNight ? '#d6ae55' : '#cda649';
     ctx.lineWidth = Math.max(3.5, Math.min(w, h) * 0.035);
     ctx.strokeRect(6, 6, w - 12, h - 12);
 
-    ctx.strokeStyle = isNight ? '#fffae0' : '#fedb84';
+    ctx.strokeStyle = isNight ? '#f5dca0' : '#fedb84';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(12, 12, w - 24, h - 24);
 
     // Corner decorative brackets (海派云纹包角)
-    const bSize = Math.min(w, h) * 0.15;
-    ctx.fillStyle = isNight ? neonColor : '#dcb556';
+    const bSize = Math.min(w, h) * 0.14;
+    ctx.fillStyle = '#dcb556';
     for (const [cx, cy] of [[6, 6], [w - 6 - bSize, 6], [6, h - 6 - bSize], [w - 6 - bSize, h - 6 - bSize]]) {
       ctx.fillRect(cx, cy, bSize, 3);
       ctx.fillRect(cx, cy, 3, bSize);
@@ -849,19 +874,16 @@ export function drawHeritageSign(canvas, text, brandIndex = 0, isVertical = fals
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const fontSize = Math.floor(Math.min(h * 0.52, (w / Math.max(3, text.length)) * 1.0));
+    const fontSize = Math.floor(Math.min(h * 0.50, (w / Math.max(3, text.length)) * 0.96));
     ctx.font = `bold ${fontSize}px ${calliFont}`;
 
     const textY = brand.sub && h > 70 ? h * 0.44 : h / 2;
     if (isNight) {
-      ctx.shadowColor = neonColor;
-      ctx.shadowBlur = 12;
-      ctx.strokeStyle = neonColor;
-      ctx.lineWidth = Math.max(3.5, Math.floor(fontSize * 0.1));
-      ctx.strokeText(text, w / 2, textY);
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = '#d49a35';
+      ctx.shadowBlur = 7;
+      ctx.fillStyle = '#ffefc2';
       ctx.fillText(text, w / 2, textY);
+      ctx.shadowBlur = 0;
     } else {
       ctx.shadowColor = 'rgba(0,0,0,0.7)';
       ctx.shadowBlur = 4;
@@ -872,8 +894,8 @@ export function drawHeritageSign(canvas, text, brandIndex = 0, isVertical = fals
     }
 
     if (brand.sub && h > 70) {
-      ctx.font = `bold ${Math.floor(fontSize * 0.26)}px ${latinFont}`;
-      ctx.fillStyle = isNight ? '#fff9db' : '#dfba5c';
+      ctx.font = `bold ${Math.floor(fontSize * 0.25)}px ${latinFont}`;
+      ctx.fillStyle = isNight ? '#e8cc84' : '#dfba5c';
       ctx.shadowBlur = 0;
       ctx.fillText(brand.sub, w / 2, h * 0.80);
     }
@@ -886,55 +908,73 @@ export function drawHeritageSign(canvas, text, brandIndex = 0, isVertical = fals
   ctx.shadowOffsetY = 0;
 }
 
-// 7. Ground-floor rusticated granite stone texture with arched voussoir arcade details
+// 7. Ground-floor rusticated granite stone texture (512x512 deep chamfered ashlar blocks & water-table molding)
 export function getRusticatedGraniteTexture(tone = 'warm') {
-  const baseColor = tone === 'warm' ? '#d8ceb5' : '#c8c2b5';
-  return getCachedTexture(`rusticated-granite-${tone}`, (ctx, w, h) => {
+  const baseColor = tone === 'warm' ? '#cfc4ab' : '#beb8ab';
+  const tex = getCachedTexture(`rusticated-granite-hd-${tone}`, (ctx, w, h) => {
     ctx.fillStyle = baseColor;
     ctx.fillRect(0, 0, w, h);
 
-    // Fine stone grain
     let seed = 77;
     const rand = () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed / 4294967296;
     };
+    const blockH = 48;
+    for (let row = 0; row < h / blockH; row++) {
+      const y = row * blockH;
+      const offset = (row & 1) ? 48 : 0;
+      for (let x = -48; x < w; x += 96) {
+        const bx = x + offset;
+        const v = (rand() - 0.5) * 18;
+        const r = Math.max(0, Math.min(255, (tone === 'warm' ? 206 : 190) + v));
+        const g = Math.max(0, Math.min(255, (tone === 'warm' ? 194 : 184) + v * 0.94));
+        const b = Math.max(0, Math.min(255, (tone === 'warm' ? 168 : 170) + v * 0.86));
+        ctx.fillStyle = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+        ctx.fillRect(bx, y, 96, blockH);
+        // Deep rusticated chamfered pillow edge
+        ctx.fillStyle = 'rgba(255, 250, 236, 0.34)';
+        ctx.fillRect(bx + 4, y + 4, 88, 3);
+        ctx.fillStyle = 'rgba(34, 26, 18, 0.28)';
+        ctx.fillRect(bx + 4, y + blockH - 6, 88, 3);
+      }
+    }
+
     for (let y = 0; y < h; y += 2) {
       for (let x = 0; x < w; x += 2) {
         const r = rand();
-        if (r > 0.6) {
-          ctx.fillStyle = `rgba(255, 255, 245, ${r * 0.2})`;
+        if (r > 0.72) {
+          ctx.fillStyle = `rgba(255, 252, 240, ${(r - 0.72) * 0.72})`;
           ctx.fillRect(x, y, 2, 2);
-        } else if (r < 0.35) {
-          ctx.fillStyle = `rgba(45, 40, 30, ${r * 0.25})`;
+        } else if (r < 0.28) {
+          ctx.fillStyle = `rgba(38, 30, 20, ${(0.28 - r) * 0.85})`;
           ctx.fillRect(x, y, 2, 2);
         }
       }
     }
 
-    // Heavy rustication horizontal ashlar bevels (粗石条石凹凸接缝)
-    const blockH = 48;
     for (let y = 0; y < h; y += blockH) {
-      ctx.fillStyle = 'rgba(25, 20, 15, 0.55)';
-      ctx.fillRect(0, y, w, 3);
-      ctx.fillStyle = 'rgba(255, 255, 250, 0.65)';
-      ctx.fillRect(0, y + 3, w, 2.5);
-
-      const offset = (y / blockH) % 2 === 0 ? 0 : 48;
+      ctx.fillStyle = 'rgba(22, 17, 12, 0.68)';
+      ctx.fillRect(0, y, w, 4);
+      ctx.fillStyle = 'rgba(255, 250, 238, 0.60)';
+      ctx.fillRect(0, y + 4, w, 2);
+      const offset = ((y / blockH) % 2 === 0) ? 0 : 48;
       for (let x = offset; x < w; x += 96) {
-        ctx.fillStyle = 'rgba(25, 20, 15, 0.45)';
-        ctx.fillRect(x, y, 2.5, blockH);
-        ctx.fillStyle = 'rgba(255, 255, 250, 0.45)';
-        ctx.fillRect(x + 2.5, y, 1.5, blockH);
+        ctx.fillStyle = 'rgba(22, 17, 12, 0.56)';
+        ctx.fillRect(x, y, 3, blockH);
+        ctx.fillStyle = 'rgba(255, 250, 238, 0.42)';
+        ctx.fillRect(x + 3, y, 1.5, blockH);
       }
     }
 
-    // Classical stone portal plinth base & capital molding lines
-    ctx.fillStyle = 'rgba(20, 15, 10, 0.4)';
-    ctx.fillRect(0, h - 8, w, 8);
-    ctx.fillStyle = 'rgba(255, 255, 245, 0.5)';
+    // Heavy granite water-table base shadow & top entablature lip
+    ctx.fillStyle = 'rgba(18, 13, 9, 0.52)';
+    ctx.fillRect(0, h - 10, w, 10);
+    ctx.fillStyle = 'rgba(255, 250, 238, 0.48)';
     ctx.fillRect(0, 0, w, 6);
-  });
+  }, 512, 512);
+  tex.anisotropy = 8;
+  return tex;
 }
 
 // 9. Nanjing Road Pedestrian Street Entrance Monument Stele Texture (南京路步行街入口维罗纳红石碑)
@@ -1047,4 +1087,1333 @@ export function getNanjingSteleBackTexture(night = false) {
     ctx.fillText('ESTABLISHED SEPTEMBER 20, 1999 · SHANGHAI', w / 2, h * 0.78);
   }, 512, 320);
 }
+
+// 10. Nanjing Road Hero Vertical Neon Lightbox Atlas (Art Deco 异形霓虹竖招，严格校对汉字)
+export const NANJING_HERO_SIGNS = [
+  { text: '南京路步行街', bg: '#9e1b20', nightBg: '#7a1116', neon: '#ff4848', accent: '#ff9c78', border: '#ffe494', style: 'stepped-red' },
+  { text: '永安百货', bg: '#3f2010', nightBg: '#2b1908', neon: '#ffd859', accent: '#ffae2b', border: '#fff2b8', style: 'deco-gold' },
+  { text: '第一食品', bg: '#0c303e', nightBg: '#092430', neon: '#40eeff', accent: '#99f7ff', border: '#c4f8ff', style: 'deco-cyan' },
+  { text: '老凤祥', bg: '#571519', nightBg: '#3d0c10', neon: '#ff5247', accent: '#ffd466', border: '#ffd670', style: 'deco-coral' },
+  { text: '沈大成', bg: '#4a260e', nightBg: '#361a08', neon: '#ffc442', accent: '#ffe594', border: '#ffe599', style: 'deco-amber' },
+  { text: '冠生园', bg: '#103b22', nightBg: '#0a2917', neon: '#4df27f', accent: '#ffdd66', border: '#c7ffd9', style: 'deco-green' },
+  { text: '亨达利', bg: '#3d103c', nightBg: '#2e0b2e', neon: '#ff52cc', accent: '#4ce2ff', border: '#ffc4f0', style: 'deco-magenta' }
+];
+
+export function getNanjingHeroNeonAtlas(night = false) {
+  const tex = getCachedTexture(`nanjing-hero-neon-atlas-v2-${night}`, (ctx, w, h) => {
+    ctx.clearRect?.(0, 0, w, h);
+    const slotW = 128, slotH = 512;
+    const fontFamily = '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", "KaiTi", sans-serif';
+    const steppedRect = (x, y, rw, rh, cut) => {
+      if (!ctx.beginPath || !ctx.moveTo || !ctx.lineTo || !ctx.closePath) {
+        ctx.fillRect(x, y, rw, rh);
+        return false;
+      }
+      ctx.beginPath();
+      ctx.moveTo(x + cut, y);
+      ctx.lineTo(x + rw - cut, y);
+      ctx.lineTo(x + rw - cut, y + cut);
+      ctx.lineTo(x + rw, y + cut);
+      ctx.lineTo(x + rw, y + rh - cut);
+      ctx.lineTo(x + rw - cut, y + rh - cut);
+      ctx.lineTo(x + rw - cut, y + rh);
+      ctx.lineTo(x + cut, y + rh);
+      ctx.lineTo(x + cut, y + rh - cut);
+      ctx.lineTo(x, y + rh - cut);
+      ctx.lineTo(x, y + cut);
+      ctx.lineTo(x + cut, y + cut);
+      ctx.closePath();
+      return true;
+    };
+
+    for (let idx = 0; idx < NANJING_HERO_SIGNS.length; idx++) {
+      const s = NANJING_HERO_SIGNS[idx];
+      const ox = idx * slotW;
+      const cut = 14;
+      // Stepped Art Deco notched signboard silhouette (transparent corners via alphaTest!)
+      ctx.fillStyle = night ? s.nightBg : s.bg;
+      if (steppedRect(ox + 6, 8, slotW - 12, slotH - 16, cut)) ctx.fill();
+
+      if (night) {
+        const g = ctx.createLinearGradient ? ctx.createLinearGradient(ox, 0, ox + slotW, 0) : null;
+        if (g?.addColorStop) {
+          g.addColorStop(0, s.neon + '55');
+          g.addColorStop(0.5, s.nightBg + 'e6');
+          g.addColorStop(1, s.neon + '55');
+          ctx.fillStyle = g;
+          if (steppedRect(ox + 10, 12, slotW - 20, slotH - 24, cut - 3)) ctx.fill();
+        }
+        // Vivid double glowing Art Deco neon tube border
+        ctx.shadowColor = s.neon;
+        ctx.shadowBlur = 16;
+        ctx.strokeStyle = s.neon;
+        ctx.lineWidth = 6;
+        if (steppedRect(ox + 9, 11, slotW - 18, slotH - 22, cut - 1)) ctx.stroke();
+        else ctx.strokeRect(ox + 9, 11, slotW - 18, slotH - 22);
+
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#fffcf0';
+        ctx.lineWidth = 2.2;
+        if (steppedRect(ox + 15, 17, slotW - 30, slotH - 34, cut - 4)) ctx.stroke();
+        else ctx.strokeRect(ox + 15, 17, slotW - 30, slotH - 34);
+      } else {
+        ctx.strokeStyle = '#d4af4c';
+        ctx.lineWidth = 4;
+        if (steppedRect(ox + 9, 11, slotW - 18, slotH - 22, cut - 1)) ctx.stroke();
+        else ctx.strokeRect(ox + 9, 11, slotW - 18, slotH - 22);
+        ctx.strokeStyle = s.border;
+        ctx.lineWidth = 1.6;
+        if (steppedRect(ox + 15, 17, slotW - 30, slotH - 34, cut - 4)) ctx.stroke();
+        else ctx.strokeRect(ox + 15, 17, slotW - 30, slotH - 34);
+      }
+
+      // Signature Art Deco geometric neon flourishes at crown & base (matching reference!)
+      const ornCol = night ? s.accent : '#ebd07a';
+      ctx.fillStyle = ornCol;
+      ctx.fillRect(ox + 34, 24, slotW - 68, 4);
+      ctx.fillRect(ox + 44, 32, slotW - 88, 3);
+      ctx.fillRect(ox + 28, slotH - 42, slotW - 56, 3);
+      ctx.fillRect(ox + 36, slotH - 34, slotW - 72, 4);
+      ctx.fillRect(ox + 46, slotH - 26, slotW - 92, 3);
+      // Special diamond/circle crest for 冠生园 & 亨达利
+      if (s.style === 'deco-magenta' || s.style === 'deco-green') {
+        ctx.strokeStyle = ornCol;
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(ox + slotW / 2 - 11, 40, 22, 16);
+        ctx.fillStyle = night ? '#fff8de' : '#f2d980';
+        ctx.fillRect(ox + slotW / 2 - 4, 45, 8, 6);
+      }
+
+      const chars = [...s.text];
+      const padTop = (s.style === 'deco-magenta' || s.style === 'deco-green') ? 66 : 48;
+      const padBot = 52;
+      const step = (slotH - padTop - padBot) / chars.length;
+      const fSize = Math.floor(Math.min(slotW * 0.58, step * 0.84));
+      ctx.font = `bold ${fSize}px ${fontFamily}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let c = 0; c < chars.length; c++) {
+        const cy = padTop + step * (c + 0.5);
+        if (night) {
+          ctx.shadowColor = s.neon;
+          ctx.shadowBlur = 14;
+          ctx.strokeStyle = s.neon;
+          ctx.lineWidth = Math.max(4.5, Math.floor(fSize * 0.14));
+          ctx.strokeText(chars[c], ox + slotW / 2, cy);
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#fffef7';
+          ctx.fillText(chars[c], ox + slotW / 2, cy);
+        } else {
+          ctx.shadowColor = 'rgba(0,0,0,0.65)';
+          ctx.shadowBlur = 3;
+          ctx.shadowOffsetX = 2;
+          ctx.shadowOffsetY = 2;
+          ctx.fillStyle = '#fff5cf';
+          ctx.fillText(chars[c], ox + slotW / 2, cy);
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = 0;
+        }
+      }
+    }
+  }, 1024, 512);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 11. High-Detail 1024x1024 Ground-floor Warm Fake-Depth Storefront Showcase 2x2 Atlas (单图集合批，真实透视暖光内景)
+export function getNanjingShowcaseAtlas(night = false) {
+  const tex = getCachedTexture(`nanjing-showcase-atlas-1024-${night}`, (ctx, w, h) => {
+    const hw = w / 2, hh = h / 2;
+    const drawRoomPerspective = (ox, oy, ceilCol, wallLight, wallMid, sideShade, floorLight, floorDark) => {
+      // Back warm illuminated interior wall
+      const bg = ctx.createLinearGradient ? ctx.createLinearGradient(ox, oy, ox, oy + hh) : null;
+      if (bg?.addColorStop) {
+        bg.addColorStop(0, ceilCol);
+        bg.addColorStop(0.24, wallLight);
+        bg.addColorStop(0.74, wallMid);
+        bg.addColorStop(1, floorDark);
+        ctx.fillStyle = bg;
+      } else {
+        ctx.fillStyle = wallLight;
+      }
+      ctx.fillRect(ox, oy, hw, hh);
+
+      // True 1-point perspective ceiling trapezoid & side walls
+      if (ctx.beginPath && ctx.moveTo && ctx.lineTo && ctx.closePath) {
+        // Warm recessed ceiling slab
+        ctx.fillStyle = ceilCol;
+        ctx.beginPath();
+        ctx.moveTo(ox, oy); ctx.lineTo(ox + hw, oy);
+        ctx.lineTo(ox + hw - 76, oy + 92); ctx.lineTo(ox + 76, oy + 92);
+        ctx.closePath(); ctx.fill();
+        // Left receding wall
+        ctx.fillStyle = sideShade;
+        ctx.beginPath();
+        ctx.moveTo(ox, oy); ctx.lineTo(ox + 76, oy + 92);
+        ctx.lineTo(ox + 76, oy + hh - 96); ctx.lineTo(ox, oy + hh);
+        ctx.closePath(); ctx.fill();
+        // Right receding wall
+        ctx.beginPath();
+        ctx.moveTo(ox + hw, oy); ctx.lineTo(ox + hw - 76, oy + 92);
+        ctx.lineTo(ox + hw - 76, oy + hh - 96); ctx.lineTo(ox + hw, oy + hh);
+        ctx.closePath(); ctx.fill();
+        // Warm illuminated hardwood/tile showroom floor
+        const flGrad = ctx.createLinearGradient ? ctx.createLinearGradient(ox, oy + hh - 96, ox, oy + hh) : null;
+        if (flGrad?.addColorStop) {
+          flGrad.addColorStop(0, floorLight);
+          flGrad.addColorStop(1, floorDark);
+          ctx.fillStyle = flGrad;
+        } else ctx.fillStyle = floorLight;
+        ctx.beginPath();
+        ctx.moveTo(ox + 76, oy + hh - 96); ctx.lineTo(ox + hw - 76, oy + hh - 96);
+        ctx.lineTo(ox + hw, oy + hh); ctx.lineTo(ox, oy + hh);
+        ctx.closePath(); ctx.fill();
+      }
+      // Recessed warm ceiling downlights + soft spotlight bloom cones
+      for (const lx of [ox + 128, ox + 256, ox + 384]) {
+        ctx.fillStyle = night ? '#fffce0' : '#fff7db';
+        ctx.fillRect(lx - 20, oy + 28, 40, 14);
+        const cone = ctx.createRadialGradient ? ctx.createRadialGradient(lx, oy + 52, 10, lx, oy + 210, 160) : null;
+        if (cone?.addColorStop) {
+          cone.addColorStop(0, night ? 'rgba(255,244,195,0.62)' : 'rgba(255,248,218,0.34)');
+          cone.addColorStop(0.55, night ? 'rgba(255,210,120,0.22)' : 'rgba(255,228,165,0.12)');
+          cone.addColorStop(1, 'rgba(255,195,95,0)');
+          ctx.fillStyle = cone;
+          ctx.fillRect(lx - 150, oy + 32, 300, 320);
+        }
+      }
+    };
+
+    const drawSlimStorefrontMullions = (ox, oy) => {
+      // Soft warm golden luminous vignette + subtle diagonal glass reflection
+      if (night) {
+        const glow = ctx.createRadialGradient ? ctx.createRadialGradient(ox + hw * 0.5, oy + hh * 0.46, 20, ox + hw * 0.5, oy + hh * 0.5, hw * 0.62) : null;
+        if (glow?.addColorStop) {
+          glow.addColorStop(0, 'rgba(255, 246, 204, 0.24)');
+          glow.addColorStop(0.65, 'rgba(255, 208, 120, 0.10)');
+          glow.addColorStop(1, 'rgba(255, 180, 75, 0)');
+          ctx.fillStyle = glow;
+          ctx.fillRect(ox, oy, hw, hh);
+        }
+      }
+      ctx.fillStyle = night ? 'rgba(255,252,238,0.06)' : 'rgba(255,255,255,0.14)';
+      for (let i = 0; i < 6; i++) ctx.fillRect(ox + 48 + i * 52, oy + 28 + i * 64, 34, 52);
+      // Razor-slim dark bronze 3-pane storefront mullions (floor-to-ceiling luminous look, NO clunky black box!)
+      ctx.strokeStyle = '#33281d';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(ox + 3, oy + 3, hw - 6, hh - 6);
+      ctx.fillStyle = '#362a1e';
+      ctx.fillRect(ox + Math.round(hw * 0.33) - 3, oy + 6, 6, hh - 12);
+      ctx.fillRect(ox + Math.round(hw * 0.67) - 3, oy + 6, 6, hh - 12);
+      ctx.fillRect(ox + 6, oy + 76, hw - 12, 6);
+      ctx.fillStyle = '#d4b263';
+      ctx.fillRect(ox + 6, oy + hh - 10, hw - 12, 4);
+    };
+
+    // Tile (0,0): Warm Golden Bakery & Shanghai Pastry Display (烘焙/名点暖光内景)
+    drawRoomPerspective(0, 0, night ? '#a66b2d' : '#9c7b52', night ? '#ffeaab' : '#f2dfba', night ? '#f2b75c' : '#d6b682', night ? '#7d4a22' : '#826142', night ? '#e6b872' : '#c9a675', night ? '#8c5628' : '#7a5938');
+    // Back illuminated pastry cabinetry + wooden shelves
+    ctx.fillStyle = '#5e371a';
+    ctx.fillRect(86, 108, 340, 260);
+    ctx.fillStyle = night ? '#fff0bd' : '#f7e7c4';
+    ctx.fillRect(98, 120, 316, 236);
+    for (const sy of [184, 250, 316]) {
+      ctx.fillStyle = '#5c3518';
+      ctx.fillRect(96, sy, 320, 10);
+      for (let ix = 112; ix <= 382; ix += 46) {
+        ctx.fillStyle = ((ix + sy) % 92 === 0) ? '#b82a2e' : '#e6a038';
+        ctx.fillRect(ix, sy - 34, 32, 30);
+        ctx.fillStyle = '#fff2c4';
+        ctx.fillRect(ix + 5, sy - 26, 22, 7);
+      }
+    }
+    // Foreground glass pastry display showcase table
+    ctx.fillStyle = '#4f2e17';
+    ctx.fillRect(66, 368, 380, 108);
+    ctx.fillStyle = night ? '#fff4cc' : '#faecc8';
+    ctx.fillRect(76, 332, 360, 48);
+    for (let px = 94; px <= 394; px += 44) {
+      ctx.fillStyle = '#d48224';
+      ctx.fillRect(px, 354, 28, 18);
+      ctx.fillStyle = '#ffe082';
+      ctx.fillRect(px + 4, 344, 20, 12);
+    }
+    drawSlimStorefrontMullions(0, 0);
+
+    // Tile (1,0): Warm Boutique Jewelry & Watch Salon (老凤祥/亨达利璀璨暖光内景)
+    drawRoomPerspective(hw, 0, night ? '#824d20' : '#856542', night ? '#ffdf94' : '#ead4aa', night ? '#c77c32' : '#b88d58', night ? '#662b1c' : '#6e3b2c', night ? '#ba8545' : '#a88154', night ? '#59231a' : '#5e2c24');
+    // Illuminated burgundy-gold velvet wall showcase arch
+    ctx.fillStyle = '#5c1820';
+    ctx.fillRect(hw + 88, 106, 336, 266);
+    ctx.strokeStyle = '#ebd071';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(hw + 100, 118, 312, 242);
+    // Warm spotlight interior vitrines + gold/jade busts
+    for (const [rx, ry, rw, rh, col] of [
+      [hw + 114, 312, 78, 124, '#ffe169'],
+      [hw + 216, 276, 80, 160, '#fff099'],
+      [hw + 320, 308, 78, 128, '#66edb0']
+    ]) {
+      ctx.fillStyle = '#3d1016';
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.fillStyle = '#e0bc56';
+      ctx.fillRect(rx, ry, rw, 7);
+      ctx.fillStyle = col;
+      ctx.fillRect(rx + 22, ry - 34, 34, 30);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(rx + 32, ry - 26, 12, 10);
+    }
+    drawSlimStorefrontMullions(hw, 0);
+
+    // Tile (0,1): Grand Historic Department Store & Fashion Showroom (永安/先施暖光百货橱窗)
+    drawRoomPerspective(0, hh, night ? '#b5843e' : '#a88a62', night ? '#fff3c4' : '#f7ead0', night ? '#ebb968' : '#d6bc90', night ? '#875f32' : '#8f724e', night ? '#f0ca84' : '#d6b888', night ? '#966b3a' : '#876944');
+    // Warm cream classical arcade pillars & glowing chandelier
+    ctx.fillStyle = night ? '#fff7d6' : '#faf0d6';
+    ctx.fillRect(92, hh + 102, 328, 286);
+    ctx.fillStyle = night ? '#d4a65a' : '#bfa57c';
+    ctx.fillRect(92, hh + 102, 32, 286);
+    ctx.fillRect(388, hh + 102, 32, 286);
+    ctx.fillStyle = '#fffce3';
+    ctx.fillRect(212, hh + 114, 88, 18);
+    ctx.fillRect(228, hh + 132, 56, 14);
+    // Stylish blocky department-store mannequins + boutique display tables
+    for (const [mx, coat, bag] of [[156, '#a6262e', '#e8b954'], [256, '#274f6b', '#d95763'], [356, '#c78f32', '#3d8f7e']]) {
+      ctx.fillStyle = '#dfc8a3';
+      ctx.fillRect(mx - 12, hh + 206, 24, 28);
+      ctx.fillStyle = coat;
+      ctx.fillRect(mx - 26, hh + 236, 52, 114);
+      ctx.fillStyle = '#473322';
+      ctx.fillRect(mx - 8, hh + 350, 16, 46);
+      ctx.fillStyle = bag;
+      ctx.fillRect(mx + 22, hh + 372, 24, 28);
+    }
+    drawSlimStorefrontMullions(0, hh);
+
+    // Tile (1,1): Heritage Bookshop, Art & Tea Gallery (朵云轩/书画文创暖光橱窗)
+    drawRoomPerspective(hw, hh, night ? '#99642c' : '#96764f', night ? '#ffe8a8' : '#f0dcb6', night ? '#d99e4e' : '#c7a474', night ? '#6e4522' : '#785738', night ? '#deb26d' : '#c4a272', night ? '#734924' : '#705032');
+    // Warm teak shelving + backlit hanging scrolls & porcelain gallery
+    ctx.fillStyle = '#4f3018';
+    ctx.fillRect(hw + 82, hh + 104, 348, 272);
+    for (const sx of [hw + 104, hw + 214, hw + 324]) {
+      ctx.fillStyle = night ? '#fff6d8' : '#f5ebd2';
+      ctx.fillRect(sx, hh + 122, 84, 142);
+      ctx.fillStyle = '#332d28';
+      ctx.fillRect(sx + 18, hh + 148, 48, 9);
+      ctx.fillRect(sx + 26, hh + 174, 32, 42);
+      ctx.fillStyle = '#b5262b';
+      ctx.fillRect(sx + 56, hh + 226, 16, 16);
+    }
+    ctx.fillStyle = '#3d2412';
+    ctx.fillRect(hw + 72, hh + 362, 368, 96);
+    ctx.fillStyle = '#5eb0a6';
+    ctx.fillRect(hw + 124, hh + 308, 42, 54);
+    ctx.fillStyle = '#e6c25a';
+    ctx.fillRect(hw + 236, hh + 318, 48, 44);
+    ctx.fillStyle = '#fff2aa';
+    ctx.fillRect(hw + 344, hh + 312, 46, 30);
+    drawSlimStorefrontMullions(hw, hh);
+  }, 1024, 1024);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 12. Matte Dry Granite Square-Mosaic + Central "Golden Belt" + Embedded Tram Rails Texture (1024x1024)
+export function getNanjingPavingTexture() {
+  const tex = getCachedTexture('nanjing-golden-belt-paving-v3', (ctx, w, h) => {
+    // V spans cross-street z=61.0..72.0 (11m); U repeats every 8m along X
+    ctx.fillStyle = '#9a948a';
+    ctx.fillRect(0, 0, w, h);
+
+    let seed = 1337;
+    const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+
+    // Crisp ~0.65m square granite flagstones matching reference mosaic rhythm
+    const rows = 18, cols = 12;
+    const rw = w / cols, rh = h / rows;
+    const yGoldenMin = Math.round(h * ((65.05 - 61.0) / 11.0));
+    const yGoldenMax = Math.round(h * ((67.95 - 61.0) / 11.0));
+    for (let r = 0; r < rows; r++) {
+      const y = r * rh;
+      const inGolden = (y + rh * 0.5) >= yGoldenMin && (y + rh * 0.5) <= yGoldenMax;
+      const offset = inGolden ? 0 : (r % 2) * (rw * 0.5);
+      for (let c = -1; c <= cols; c++) {
+        const x = c * rw + offset;
+        const n = rand();
+        if (inGolden) {
+          ctx.fillStyle = n > 0.72 ? '#f3daa4' : n > 0.42 ? '#e6c98f' : n > 0.16 ? '#d9b97e' : '#ccab70';
+        } else {
+          ctx.fillStyle = n > 0.72 ? '#cec8bc' : n > 0.42 ? '#c2bcb0' : n > 0.16 ? '#b6b0a4' : '#aaa498';
+        }
+        ctx.fillRect(x + 2.5, y + 2.5, rw - 5, rh - 5);
+        // Subtle matte stone top bevel & recessed bottom edge for razor-sharp voxel paving feel
+        ctx.fillStyle = 'rgba(255,252,240,0.16)';
+        ctx.fillRect(x + 2.5, y + 2.5, rw - 5, 2.5);
+        ctx.fillStyle = 'rgba(54,48,40,0.12)';
+        ctx.fillRect(x + 2.5, y + rh - 5, rw - 5, 2.5);
+      }
+      ctx.fillStyle = inGolden ? '#8c744c' : '#736d63';
+      ctx.fillRect(0, y, w, 2.5);
+    }
+
+    // Subtle dry stone mineral grain (matte, zero wet sheen)
+    for (let i = 0; i < 4200; i++) {
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(255,250,238,0.07)' : 'rgba(48,44,38,0.08)';
+      ctx.fillRect(Math.floor(rand() * w), Math.floor(rand() * h), 3, 3);
+    }
+
+    // Dark bronze-granite curb trim framing the Golden Belt
+    ctx.fillStyle = '#5c574f';
+    ctx.fillRect(0, yGoldenMin - 8, w, 9);
+    ctx.fillRect(0, yGoldenMax - 1, w, 9);
+    ctx.fillStyle = '#ebd194';
+    ctx.fillRect(0, yGoldenMin + 3, w, 4);
+    ctx.fillRect(0, yGoldenMax - 7, w, 4);
+
+    // Embedded twin dark-steel tram track channels at z=66.05 and z=66.95
+    for (const zTrack of [66.05, 66.95]) {
+      const ty = Math.round(h * ((zTrack - 61.0) / 11.0));
+      ctx.fillStyle = '#474540';
+      ctx.fillRect(0, ty - 7, w, 14);
+      ctx.fillStyle = '#222427';
+      ctx.fillRect(0, ty - 4, w, 8);
+      ctx.fillStyle = '#9ea2a8';
+      ctx.fillRect(0, ty - 1, w, 3);
+    }
+  }, 1024, 1024);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 16;
+  return tex;
+}
+
+// 13. Lightweight Additive Soft Warm Lamp Ground Pool & Lantern Halo Texture
+export function getWarmLampPoolTexture() {
+  const tex = getCachedTexture('nanjing-lamp-pool-glow', (ctx, w, h) => {
+    ctx.clearRect?.(0, 0, w, h);
+    const cx = w / 2, cy = h / 2, r = w * 0.48;
+    const grad = ctx.createRadialGradient ? ctx.createRadialGradient(cx, cy, 2, cx, cy, r) : null;
+    if (grad?.addColorStop) {
+      grad.addColorStop(0, 'rgba(255, 228, 158, 0.96)');
+      grad.addColorStop(0.32, 'rgba(255, 196, 108, 0.52)');
+      grad.addColorStop(0.68, 'rgba(235, 152, 66, 0.18)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+    } else {
+      ctx.fillStyle = 'rgba(255, 200, 110, 0.45)';
+      ctx.fillRect(w * 0.2, h * 0.2, w * 0.6, h * 0.6);
+    }
+  }, 128, 128);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
+// 14. Historic Shanghai Red Brick Facade Texture (南京路红砖清水墙与砂浆勾缝)
+export function getNanjingBrickTexture() {
+  const tex = getCachedTexture('nanjing-historic-red-brick-v2', (ctx, w, h) => {
+    ctx.fillStyle = '#cabba0';
+    ctx.fillRect(0, 0, w, h);
+    let seed = 9091;
+    const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    const rows = 16, cols = 8, bh = h / rows, bw = w / cols;
+    const palette = ['#9e4431', '#ad4f3a', '#8c3a29', '#b55742', '#823426'];
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * (bw * 0.5);
+      for (let c = -1; c <= cols; c++) {
+        ctx.fillStyle = palette[Math.floor(rand() * palette.length)];
+        ctx.fillRect(c * bw + off + 1.5, r * bh + 1.5, bw - 3, bh - 3);
+        ctx.fillStyle = 'rgba(255,228,196,0.10)';
+        ctx.fillRect(c * bw + off + 1.5, r * bh + 1.5, bw - 3, 2);
+      }
+    }
+  }, 256, 256);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// 15. Classic Round Illuminated Clock Tower Face Texture (先施风格圆形夜光大钟表盘)
+export function getClassicClockFaceTexture(night = false) {
+  const tex = getCachedTexture(`nanjing-classic-clock-face-${night}`, (ctx, w, h) => {
+    ctx.fillStyle = '#332d25';
+    ctx.fillRect(0, 0, w, h);
+    const cx = w / 2, cy = h / 2, r = w * 0.44;
+    if (ctx.beginPath && ctx.arc) {
+      // Ornate bronze bezel ring
+      ctx.beginPath(); ctx.arc(cx, cy, r + 8, 0, Math.PI * 2);
+      ctx.fillStyle = '#5c4e38'; ctx.fill();
+      // Cream illuminated dial
+      const g = ctx.createRadialGradient ? ctx.createRadialGradient(cx, cy, 4, cx, cy, r) : null;
+      if (g?.addColorStop) {
+        g.addColorStop(0, night ? '#fffbe0' : '#f7f0da');
+        g.addColorStop(0.75, night ? '#ffe79e' : '#e6dcc2');
+        g.addColorStop(1, night ? '#d4b36a' : '#bfb49a');
+        ctx.fillStyle = g;
+      } else ctx.fillStyle = night ? '#fff2b8' : '#efe7cf';
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      // Inner decorative ring
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.88, 0, Math.PI * 2);
+      ctx.strokeStyle = '#3d3326'; ctx.lineWidth = 3; ctx.stroke();
+      // 12 hour markers
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6;
+        const inner = i % 3 === 0 ? r * 0.66 : r * 0.74;
+        ctx.strokeStyle = '#221d17';
+        ctx.lineWidth = i % 3 === 0 ? 7 : 4;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+        ctx.lineTo(cx + Math.cos(a) * r * 0.86, cy + Math.sin(a) * r * 0.86);
+        ctx.stroke();
+      }
+      // Classic 10:10 clock hands
+      ctx.strokeStyle = '#1b1713'; ctx.lineCap = 'round';
+      ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - r * 0.46, cy - r * 0.28); ctx.stroke();
+      ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + r * 0.60, cy - r * 0.34); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fillStyle = '#2b241c'; ctx.fill();
+    }
+  }, 256, 256);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
+// 16. Dingdang Sightseeing Tram Front/Rear Destination Brow Sign Texture (叮当观光车顶灯牌)
+export function getTramBrowSignTexture(night = false) {
+  const tex = getCachedTexture(`nanjing-tram-brow-sign-${night}`, (ctx, w, h) => {
+    ctx.fillStyle = '#241e19';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = night ? '#fff3c4' : '#f2e8cc';
+    ctx.fillRect(6, 6, w - 12, h - 12);
+    ctx.strokeStyle = '#9c7838';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(8, 8, w - 16, h - 16);
+    ctx.fillStyle = '#2c1812';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 28px "Microsoft YaHei", "PingFang SC", sans-serif';
+    ctx.fillText('南京路观光车', w / 2, h / 2 + 1);
+  }, 256, 64);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
+// 17. Pixelated Dappled Plane-Tree Voxel Leaf Texture (像素方块法国梧桐斑驳叶纹，单图集合批)
+export function getNanjingLeafTexture() {
+  const tex = getCachedTexture('nanjing-voxel-plane-leaf-v1', (ctx, w, h) => {
+    const cell = 8, cols = w / cell, rows = h / cell;
+    let seed = 48271;
+    const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    const greens = ['#375f21', '#457229', '#538432', '#62963b', '#75a846', '#89b854', '#2e521b', '#98c25e'];
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const r = rand();
+        let col = greens[Math.floor(r * 6)];
+        if (r > 0.90) col = greens[7];
+        else if (r < 0.12) col = greens[6];
+        ctx.fillStyle = col;
+        ctx.fillRect(x * cell, y * cell, cell, cell);
+        // Subtle 2px pixel highlight/shadow micro-leaf cluster
+        if (rand() > 0.62) {
+          ctx.fillStyle = rand() > 0.45 ? 'rgba(220,242,140,0.22)' : 'rgba(20,42,12,0.24)';
+          ctx.fillRect(x * cell + 2, y * cell + 2, cell - 4, cell - 4);
+        }
+      }
+    }
+  }, 128, 128);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  return tex;
+}
+
+// 18. Dingdang Sightseeing Tram Warm Illuminated Interior Window Texture (叮当观光车暖光车厢透视玻璃)
+export function getTramWindowTexture(night = false) {
+  const tex = getCachedTexture(`nanjing-tram-window-${night}`, (ctx, w, h) => {
+    const grad = ctx.createLinearGradient ? ctx.createLinearGradient(0, 0, 0, h) : null;
+    if (grad?.addColorStop) {
+      if (night) {
+        grad.addColorStop(0, '#fff7d4');
+        grad.addColorStop(0.45, '#ffdf88');
+        grad.addColorStop(0.78, '#d49542');
+        grad.addColorStop(1, '#6e3d19');
+      } else {
+        grad.addColorStop(0, '#8ca8b5');
+        grad.addColorStop(0.55, '#627c8a');
+        grad.addColorStop(1, '#3b4f59');
+      }
+      ctx.fillStyle = grad;
+    } else {
+      ctx.fillStyle = night ? '#ffdf88' : '#627c8a';
+    }
+    ctx.fillRect(0, 0, w, h);
+    // Warm ceiling dome lamp glows + brass grab loops
+    for (const lx of [w * 0.25, w * 0.5, w * 0.75]) {
+      ctx.fillStyle = night ? '#fffef0' : '#d6e4eb';
+      ctx.fillRect(lx - 14, 6, 28, 10);
+      ctx.fillStyle = night ? '#946224' : '#3d4c54';
+      ctx.fillRect(lx - 2, 16, 4, 24);
+    }
+    // Interior wooden bench seat-back silhouettes along lower third
+    ctx.fillStyle = night ? '#592e14' : '#2a353b';
+    for (let sx = 12; sx < w - 16; sx += 44) {
+      ctx.fillRect(sx, h * 0.64, 30, h * 0.36);
+      ctx.fillStyle = night ? '#82461f' : '#3e4d56';
+      ctx.fillRect(sx + 3, h * 0.66, 24, 6);
+      ctx.fillStyle = night ? '#592e14' : '#2a353b';
+    }
+    // Subtle dark sash frame & glass sheen
+    ctx.fillStyle = night ? 'rgba(255,252,235,0.14)' : 'rgba(255,255,255,0.22)';
+    ctx.fillRect(18, 12, 16, h - 24);
+    ctx.strokeStyle = '#3d2a1c';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, w - 4, h - 4);
+  }, 256, 128);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
+// 19. Warm Champagne-Ivory Travertine Ashlar Stone Texture for Nanjing Road Ground-Floor Palaces
+export function getNanjingTravertineTexture() {
+  const tex = getCachedTexture('nanjing-travertine-ashlar-v1', (ctx, w, h) => {
+    ctx.fillStyle = '#b5a486';
+    ctx.fillRect(0, 0, w, h);
+    let seed = 4049;
+    const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    const rows = 8, cols = 4, bh = h / rows, bw = w / cols;
+    const tones = ['#efe4cb', '#e8d9bc', '#f4ead4', '#e2d2b2', '#ecdfc4'];
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * (bw * 0.5);
+      for (let c = -1; c <= cols; c++) {
+        const x = c * bw + off, y = r * bh;
+        ctx.fillStyle = tones[Math.floor(rand() * tones.length)];
+        ctx.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+        ctx.fillStyle = 'rgba(255,252,242,0.22)';
+        ctx.fillRect(x + 2, y + 2, bw - 4, 3);
+        ctx.fillStyle = 'rgba(110,92,64,0.14)';
+        ctx.fillRect(x + 2, y + bh - 5, bw - 4, 3);
+      }
+    }
+    for (let i = 0; i < 900; i++) {
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(255,250,235,0.08)' : 'rgba(95,78,52,0.07)';
+      ctx.fillRect(Math.floor(rand() * w), Math.floor(rand() * h), 2, 2);
+    }
+  }, 256, 256);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// 20. Deep-Recessed Rectangular 6-Pane French Window Texture dedicated to Nanjing Road Palaces (zero beige edge halo!)
+export function getNanjingWindowTexture(night = false) {
+  return getCachedTexture(`nanjing-french-window-v1-${night}`, (ctx, w, h) => {
+    // Slim recessed limestone shadow border + deep espresso timber window frame directly into red brick
+    ctx.fillStyle = '#c9ba9a';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#1b130d';
+    ctx.fillRect(5, 5, w - 10, h - 10);
+
+    const glassGrad = ctx.createRadialGradient
+      ? ctx.createRadialGradient(w * 0.5, h * 0.46, 6, w * 0.5, h * 0.5, w * 0.65)
+      : (ctx.createLinearGradient ? ctx.createLinearGradient(0, 12, 0, h - 12) : null);
+    if (glassGrad?.addColorStop) {
+      if (night) {
+        glassGrad.addColorStop(0, '#fffbe0');
+        glassGrad.addColorStop(0.42, '#ffdc78');
+        glassGrad.addColorStop(0.80, '#df9934');
+        glassGrad.addColorStop(1, '#9c5c19');
+      } else {
+        glassGrad.addColorStop(0, '#4f6d7d');
+        glassGrad.addColorStop(0.55, '#304754');
+        glassGrad.addColorStop(1, '#1a2932');
+      }
+      ctx.fillStyle = glassGrad;
+    } else {
+      ctx.fillStyle = night ? '#ffdc78' : '#304754';
+    }
+    ctx.fillRect(14, 14, w - 28, h - 28);
+
+    if (night) {
+      // Subtle interior room ceiling & drape shadows
+      ctx.fillStyle = 'rgba(64, 34, 12, 0.24)';
+      ctx.fillRect(14, 14, w - 28, 12);
+      ctx.fillRect(14, 14, 11, h - 28);
+      ctx.fillRect(w - 25, 14, 11, h - 28);
+    }
+
+    // Crisp bold dark espresso 2x3 French mullions
+    ctx.fillStyle = '#1c130d';
+    ctx.fillRect(Math.round(w * 0.5) - 5, 12, 10, h - 24);
+    ctx.fillRect(12, Math.round(h * 0.34) - 4, w - 24, 9);
+    ctx.fillRect(12, Math.round(h * 0.67) - 4, w - 24, 8);
+
+    if (!night) {
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fillRect(20, 20, 18, h - 40);
+    }
+  }, 128, 256);
+}
+
+function seededRand(seed) {
+  let s = seed >>> 0;
+  return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+}
+
+// 21. Ultra-High-Res 512x1024 Lujiazui Architectural Night Interior-Lit Glass Curtain-Wall Atlas ("高定写字楼暗玻内透")
+// variant 0 = Warm Champagne-Gold Financial Tower, variant 1 = Cool Platinum & Warm-Amber Tower, variant 2 = Sleek Dark Executive Tower
+export function getPudongInteriorTexture(variant = 0) {
+  const tex = getCachedTexture(`pudong-interior-night-hd-v3-${variant}`, (ctx, w, h) => {
+    const rand = seededRand(variant === 0 ? 7411 : variant === 1 ? 9823 : 5179);
+    // Deep glossy midnight-obsidian architectural glass base (high contrast = real skyscraper luxury!)
+    const bg = ctx.createLinearGradient ? ctx.createLinearGradient(0, 0, 0, h) : null;
+    if (bg?.addColorStop) {
+      bg.addColorStop(0.0, variant === 2 ? '#0e192a' : '#101d32');
+      bg.addColorStop(0.45, '#070f1d');
+      bg.addColorStop(1.0, '#040811');
+      ctx.fillStyle = bg;
+    } else {
+      ctx.fillStyle = '#070f1d';
+    }
+    ctx.fillRect(0, 0, w, h);
+
+    const floors = 42;
+    const floorH = h / floors;
+    const cols = 22;
+    const colW = w / cols;
+
+    for (let f = 0; f < floors; f++) {
+      const y = Math.floor(f * floorH);
+      const fh = Math.ceil(floorH);
+      // Realistic architectural mechanical refuge floors & dark structural spandrel slabs
+      const isMech = f === 13 || f === 27;
+      const isCrownSuite = f < 3;
+      const isLobby = f >= floors - 2;
+      // Dark aluminum/granite floor slab spandrel (40% of story height = genuine skyscraper proportion!)
+      ctx.fillStyle = '#050a14';
+      ctx.fillRect(0, y, w, Math.max(5, Math.floor(fh * 0.40)));
+      ctx.fillStyle = 'rgba(130,170,215,0.08)';
+      ctx.fillRect(0, y + Math.max(4, Math.floor(fh * 0.36)), w, 1);
+
+      if (isMech) {
+        // Recessed mechanical ventilation louvers with subtle faint security light
+        ctx.fillStyle = '#091322';
+        ctx.fillRect(0, y + Math.floor(fh * 0.40), w, Math.floor(fh * 0.56));
+        for (let lx = 0; lx < w; lx += 8) {
+          ctx.fillStyle = '#040811';
+          ctx.fillRect(lx, y + Math.floor(fh * 0.40), 3, Math.floor(fh * 0.56));
+        }
+        continue;
+      }
+
+      const wy = y + Math.floor(fh * 0.40);
+      const wh = Math.max(6, Math.floor(fh * 0.58));
+
+      // Clustered contiguous open-plan office occupancy (real Shanghai skyscrapers have lit office wings next to dark suites!)
+      const floorActive = isCrownSuite ? 0.72 : isLobby ? 0.85 : (variant === 2 ? 0.30 : 0.44);
+      const floorWarm = variant === 0 ? (rand() < 0.78) : variant === 1 ? (rand() < 0.42) : (rand() < 0.62);
+      let suiteLit = rand() < floorActive;
+      let suiteRun = 2 + Math.floor(rand() * 5);
+      let suiteLevel = 0.45 + rand() * 0.55;
+
+      for (let c = 0; c < cols; c++) {
+        if (--suiteRun <= 0) {
+          suiteLit = rand() < floorActive;
+          suiteRun = 2 + Math.floor(rand() * 6);
+          suiteLevel = 0.35 + rand() * 0.65;
+        }
+        const cx = Math.floor(c * colW);
+        const cw = Math.ceil(colW);
+
+        if (suiteLit && rand() < 0.92) {
+          let topC, midC, botC;
+          if (floorWarm) {
+            if (suiteLevel > 0.72) {
+              topC = '#fff9e6'; midC = '#f5d48a'; botC = '#8a5d26';
+            } else if (suiteLevel > 0.45) {
+              topC = '#ffebc0'; midC = '#c9994a'; botC = '#52381a';
+            } else {
+              topC = '#a6854d'; midC = '#5a4526'; botC = '#241c12';
+            }
+          } else {
+            if (suiteLevel > 0.72) {
+              topC = '#f2f9ff'; midC = '#b8defa'; botC = '#456b8e';
+            } else if (suiteLevel > 0.45) {
+              topC = '#d0e9fc'; midC = '#79aad0'; botC = '#2c4762';
+            } else {
+              topC = '#6b91b0'; midC = '#354f68'; botC = '#162332';
+            }
+          }
+          // Authentic recessed office depth: bright LED ceiling trough, soft room fill, darker floor/furniture silhouettes
+          const wg = ctx.createLinearGradient ? ctx.createLinearGradient(0, wy, 0, wy + wh) : null;
+          if (wg?.addColorStop) {
+            wg.addColorStop(0.0, topC);
+            wg.addColorStop(0.24, midC);
+            wg.addColorStop(0.76, botC);
+            wg.addColorStop(1.0, '#141a24');
+            ctx.fillStyle = wg;
+          } else {
+            ctx.fillStyle = midC;
+          }
+          ctx.fillRect(cx + 2, wy, cw - 3, wh);
+          // Crisp bright fluorescent/LED recessed ceiling light bar
+          ctx.fillStyle = 'rgba(255,255,255,0.68)';
+          ctx.fillRect(cx + 4, wy + 1, Math.max(2, cw - 7), 2);
+          // Occasional interior column / workstation silhouette & half-drawn blinds for genuine 3D room depth!
+          if (rand() < 0.55) {
+            ctx.fillStyle = 'rgba(8,14,24,0.48)';
+            ctx.fillRect(cx + 2 + Math.floor(rand() * 4), wy + Math.floor(wh * 0.58), Math.max(3, Math.floor(cw * 0.45)), Math.ceil(wh * 0.42));
+          }
+          if (rand() < 0.22) {
+            ctx.fillStyle = 'rgba(10,18,30,0.44)';
+            ctx.fillRect(cx + 2, wy, cw - 3, Math.floor(wh * 0.35));
+          }
+        } else {
+          // Dark reflective architectural glass pane with subtle night sky sheen
+          ctx.fillStyle = rand() < 0.32 ? '#0e1b2f' : '#08111f';
+          ctx.fillRect(cx + 2, wy, cw - 3, wh);
+          if (rand() < 0.16) {
+            ctx.fillStyle = 'rgba(150,195,245,0.08)';
+            ctx.fillRect(cx + 3, wy + 1, Math.max(2, cw - 6), 2);
+          }
+        }
+        // Razor-crisp dark architectural aluminum vertical mullion (heavier structural mega-column every 6 bays!)
+        ctx.fillStyle = (c % 6 === 0) ? '#03070e' : '#060c17';
+        ctx.fillRect(cx, y, (c % 6 === 0) ? 4 : 2, fh);
+      }
+    }
+    // Subtle dark vertical corner-edge framing so adjacent facade sides read with crisp 3D architectural edges
+    ctx.fillStyle = '#040812';
+    ctx.fillRect(0, 0, 5, h);
+    ctx.fillRect(w - 5, 0, 5, h);
+  }, 512, 1024);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 22. Architectural LED Curtain-Wall Media & Grazing Uplight Texture (crisp horizontal louver grille, NEVER flat neon paint!)
+// variant 0 = Subtle upper-crown & cornice grazing architectural uplight (for standard financial towers)
+// variant 1 = Flagship Bund LED Media Facade with fine horizontal dark louver bars & sweeping light curtain!
+export function getPudongLightWashTexture(variant = 0) {
+  return getCachedTexture(`pudong-light-wash-hd-v3-${variant}`, (ctx, w, h) => {
+    ctx.clearRect?.(0, 0, w, h);
+    const g = ctx.createLinearGradient ? ctx.createLinearGradient(0, 0, 0, h) : null;
+    if (g?.addColorStop) {
+      if (variant === 0) {
+        // Tasteful architectural crown & upper-tier floodlight grazing ONLY (keeps lower 75% office interiors crystal clear!)
+        g.addColorStop(0.00, 'rgba(255,255,255,0.92)');
+        g.addColorStop(0.06, 'rgba(255,255,255,0.52)');
+        g.addColorStop(0.22, 'rgba(255,255,255,0.22)');
+        g.addColorStop(0.55, 'rgba(255,255,255,0.07)');
+        g.addColorStop(1.00, 'rgba(255,255,255,0.00)');
+      } else {
+        // Flagship Bund media-wall facade (Citigroup / Shangri-La / BOC style flowing vertical light veil!)
+        g.addColorStop(0.00, 'rgba(255,255,255,0.95)');
+        g.addColorStop(0.12, 'rgba(255,255,255,0.68)');
+        g.addColorStop(0.52, 'rgba(255,255,255,0.48)');
+        g.addColorStop(0.84, 'rgba(255,255,255,0.22)');
+        g.addColorStop(1.00, 'rgba(255,255,255,0.02)');
+      }
+      ctx.fillStyle = g;
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    }
+    ctx.fillRect(0, 0, w, h);
+
+    // Architectural vertical fin accents on edges (gives sleek 3D silhouette emphasis!)
+    const leftEdge = ctx.createLinearGradient ? ctx.createLinearGradient(0, 0, 20, 0) : null;
+    if (leftEdge?.addColorStop) {
+      leftEdge.addColorStop(0, 'rgba(255,255,255,0.52)');
+      leftEdge.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = leftEdge;
+      ctx.fillRect(0, 0, 20, h);
+    }
+    const rightEdge = ctx.createLinearGradient ? ctx.createLinearGradient(w - 20, 0, w, 0) : null;
+    if (rightEdge?.addColorStop) {
+      rightEdge.addColorStop(0, 'rgba(255,255,255,0)');
+      rightEdge.addColorStop(1, 'rgba(255,255,255,0.52)');
+      ctx.fillStyle = rightEdge;
+      ctx.fillRect(w - 20, 0, 20, h);
+    }
+
+    if (variant === 1) {
+      // Crisp horizontal LED media-curtain pixel louvers (authentic Shanghai Bund LED screen look, NEVER flat paint!)
+      for (let y = 0; y < h; y += 6) {
+        ctx.clearRect?.(0, y, w, 2);
+      }
+      // Subtle diagonal architectural light ribbon sweeping across the media wall
+      for (let y = 0; y < h; y += 4) {
+        const cx = ((y / h) * 0.7 + 0.15) * w;
+        ctx.fillStyle = 'rgba(255,255,255,0.20)';
+        ctx.fillRect(Math.floor(cx - 18), y, 36, 3);
+      }
+    }
+  }, 256, 512);
+}
+
+// 23. Ultra-High-Res 512x1024 Jin Mao Tower Stepped Art-Deco Champagne-Gold Pagoda Facade Texture
+export function getJinMaoNightTexture() {
+  const tex = getCachedTexture('jinmao-pagoda-night-hd-v3', (ctx, w, h) => {
+    const rand = seededRand(8801);
+    // Deep metallic bronze-obsidian glass base so golden tiers & stainless ribs pop with true luxury contrast!
+    const bg = ctx.createLinearGradient ? ctx.createLinearGradient(0, 0, 0, h) : null;
+    if (bg?.addColorStop) {
+      bg.addColorStop(0.0, '#423522');
+      bg.addColorStop(0.25, '#261e13');
+      bg.addColorStop(0.65, '#17120c');
+      bg.addColorStop(1.0, '#0d0a07');
+      ctx.fillStyle = bg;
+    } else {
+      ctx.fillStyle = '#1f180f';
+    }
+    ctx.fillRect(0, 0, w, h);
+
+    const floors = 56;
+    const fh = h / floors;
+    const cols = 18;
+    const cw = w / cols;
+
+    for (let f = 0; f < floors; f++) {
+      const y = Math.floor(f * fh);
+      const isPagodaCornice = f % 7 === 0;
+      // Dark architectural horizontal spandrel
+      ctx.fillStyle = '#0b0806';
+      ctx.fillRect(0, y, w, Math.max(4, Math.floor(fh * 0.36)));
+
+      if (isPagodaCornice) {
+        // Signature Jin Mao stepped cornice warm golden uplight wash!
+        const tg = ctx.createLinearGradient ? ctx.createLinearGradient(0, y, 0, y + fh * 2.1) : null;
+        if (tg?.addColorStop) {
+          tg.addColorStop(0.0, 'rgba(255,252,238,0.98)');
+          tg.addColorStop(0.24, 'rgba(255,238,192,0.82)');
+          tg.addColorStop(0.60, 'rgba(255,220,152,0.34)');
+          tg.addColorStop(1.0, 'rgba(255,205,120,0.00)');
+          ctx.fillStyle = tg;
+        } else {
+          ctx.fillStyle = '#fff0c2';
+        }
+        ctx.fillRect(0, y, w, Math.ceil(fh * 2.1));
+      }
+
+      // Micro-crisp illuminated luxury hotel & office bays across the pagoda facade
+      const wy = y + Math.floor(fh * 0.36);
+      const wh = Math.max(5, Math.floor(fh * 0.56));
+      for (let c = 0; c < cols; c++) {
+        const cx = Math.floor(c * cw);
+        const lit = rand() < (f < 14 ? 0.86 : 0.62);
+        if (lit) {
+          const bright = rand();
+          ctx.fillStyle = bright > 0.55 ? 'rgba(255,250,232,0.92)' : bright > 0.22 ? 'rgba(255,232,175,0.74)' : 'rgba(185,152,98,0.52)';
+          ctx.fillRect(cx + 2, wy, Math.ceil(cw) - 4, wh);
+        }
+        // Crisp dark vertical structural mullions
+        ctx.fillStyle = '#090705';
+        ctx.fillRect(cx, y, 2, Math.ceil(fh));
+      }
+    }
+    // Iconic Jin Mao recessed vertical stainless-steel central rib & flanking Art-Deco vertical fins!
+    for (const fx of [0.18, 0.47, 0.53, 0.82]) {
+      ctx.fillStyle = 'rgba(255,248,225,0.34)';
+      ctx.fillRect(Math.floor(w * fx) - 3, 0, 6, h);
+    }
+  }, 512, 1024);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 24. Ultra-High-Res 512x1024 SWFC (Shanghai World Financial Center) Deep-Sapphire Architectural Curtain Wall Texture
+export function getSwfcNightTexture() {
+  const tex = getCachedTexture('swfc-facade-night-hd-v3', (ctx, w, h) => {
+    const rand = seededRand(4920);
+    // Deep reflective midnight-sapphire glass smoothly ascending into a crisp illuminated ice-blue louver chest
+    const bg = ctx.createLinearGradient ? ctx.createLinearGradient(0, 0, 0, h) : null;
+    if (bg?.addColorStop) {
+      bg.addColorStop(0.00, '#96d8ff');
+      bg.addColorStop(0.14, '#3a86cc');
+      bg.addColorStop(0.32, '#14335c');
+      bg.addColorStop(0.65, '#0a1930');
+      bg.addColorStop(1.00, '#060e1d');
+      ctx.fillStyle = bg;
+    } else {
+      ctx.fillStyle = '#0e2444';
+    }
+    ctx.fillRect(0, 0, w, h);
+
+    const floors = 64;
+    const fh = h / floors;
+    const cols = 24;
+    const cw = w / cols;
+    for (let f = 0; f < floors; f++) {
+      const y = Math.floor(f * fh);
+      const upperChest = f < 16;
+      ctx.fillStyle = upperChest ? 'rgba(215,246,255,0.26)' : 'rgba(6,13,26,0.72)';
+      ctx.fillRect(0, y, w, Math.max(3, Math.floor(fh * 0.34)));
+      const wy = y + Math.floor(fh * 0.34);
+      const wh = Math.max(4, Math.floor(fh * 0.56));
+      for (let c = 0; c < cols; c++) {
+        const cx = Math.floor(c * cw);
+        const lit = upperChest ? rand() < 0.72 : rand() < 0.42;
+        if (lit) {
+          ctx.fillStyle = upperChest
+            ? 'rgba(225,248,255,0.52)'
+            : (rand() < 0.50 ? 'rgba(255,244,218,0.78)' : 'rgba(175,226,255,0.72)');
+          ctx.fillRect(cx + 2, wy, Math.ceil(cw) - 3, wh);
+        }
+        ctx.fillStyle = 'rgba(5,11,22,0.55)';
+        ctx.fillRect(cx, y, 2, Math.ceil(fh));
+      }
+    }
+    // Crisp luminous vertical chamfer edge highlights along SWFC's iconic knife-edge corners
+    ctx.fillStyle = 'rgba(170,232,255,0.48)';
+    ctx.fillRect(0, 0, 5, h);
+    ctx.fillRect(w - 5, 0, 5, h);
+  }, 512, 1024);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 25. Ultra-High-Res 512x1024 Shanghai Tower 72-Story Twisted Double-Skin Curtain Wall Texture
+export function getShanghaiTowerNightTexture() {
+  const tex = getCachedTexture('shanghai-tower-night-hd-v3', (ctx, w, h) => {
+    const rand = seededRand(6320);
+    const bg = ctx.createLinearGradient ? ctx.createLinearGradient(0, 0, 0, h) : null;
+    if (bg?.addColorStop) {
+      bg.addColorStop(0.0, '#1f3a59');
+      bg.addColorStop(0.3, '#0e1d32');
+      bg.addColorStop(0.7, '#081221');
+      bg.addColorStop(1.0, '#050b15');
+      ctx.fillStyle = bg;
+    } else {
+      ctx.fillStyle = '#0b1728';
+    }
+    ctx.fillRect(0, 0, w, h);
+
+    // 72 ultra-fine architectural floors across 9 double-skin sky-garden zones (zero coarse blurry dots!)
+    const floors = 72;
+    const fh = h / floors;
+    const cols = 30;
+    const cw = w / cols;
+    for (let f = 0; f < floors; f++) {
+      const y = Math.floor(f * fh);
+      const isSkyZone = f % 8 === 0;
+      ctx.fillStyle = '#050b15';
+      ctx.fillRect(0, y, w, Math.max(3, Math.floor(fh * 0.36)));
+
+      if (isSkyZone) {
+        // Refined glowing double-height sky-garden atrium floor ring
+        const sg = ctx.createLinearGradient ? ctx.createLinearGradient(0, y, 0, y + fh * 1.4) : null;
+        if (sg?.addColorStop) {
+          sg.addColorStop(0.0, 'rgba(255,248,224,0.82)');
+          sg.addColorStop(0.45, 'rgba(255,235,188,0.44)');
+          sg.addColorStop(1.0, 'rgba(255,220,150,0.00)');
+          ctx.fillStyle = sg;
+        } else {
+          ctx.fillStyle = '#ffe9b4';
+        }
+        ctx.fillRect(0, y, w, Math.ceil(fh * 1.4));
+        continue;
+      }
+
+      const wy = y + Math.floor(fh * 0.36);
+      const wh = Math.max(3, Math.floor(fh * 0.54));
+      for (let c = 0; c < cols; c++) {
+        const cx = Math.floor(c * cw);
+        if (rand() < 0.48) {
+          ctx.fillStyle = rand() < 0.65 ? 'rgba(255,244,218,0.74)' : 'rgba(195,234,255,0.68)';
+          ctx.fillRect(cx + 1, wy, Math.ceil(cw) - 3, wh);
+        }
+        ctx.fillStyle = 'rgba(4,9,18,0.65)';
+        ctx.fillRect(cx, y, 2, Math.ceil(fh));
+      }
+    }
+    // Sleek continuous vertical double-skin glass-fin mullions
+    for (let x = 0; x < w; x += 24) {
+      ctx.fillStyle = 'rgba(180,220,255,0.08)';
+      ctx.fillRect(x, 0, 2, h);
+    }
+    // Iconic razor-clean glowing sweeping spiral atrium glass-seam!
+    for (let y = 0; y < h; y += 2) {
+      const u = ((y / h) * 0.45 + 0.18) % 1;
+      const sx = Math.floor(u * w);
+      const gr = ctx.createLinearGradient ? ctx.createLinearGradient(sx - 22, 0, sx + 22, 0) : null;
+      if (gr?.addColorStop) {
+        gr.addColorStop(0.00, 'rgba(255,255,255,0)');
+        gr.addColorStop(0.32, 'rgba(255,255,255,0.34)');
+        gr.addColorStop(0.50, 'rgba(255,255,255,0.98)');
+        gr.addColorStop(0.68, 'rgba(255,255,255,0.34)');
+        gr.addColorStop(1.00, 'rgba(255,255,255,0)');
+        ctx.fillStyle = gr;
+        ctx.fillRect(sx - 22, y, 44, 3);
+      } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sx - 5, y, 10, 3);
+      }
+    }
+  }, 512, 1024);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 26. Ultra-High-Res 512x256 Oriental Pearl Glossy Dark-Glass Geodesic Sphere + Sparkling Jewel LED Nodes
+export function getPearlSphereTexture() {
+  const tex = getCachedTexture('oriental-pearl-sphere-hd-v3', (ctx, w, h) => {
+    // Deep twilight plum-obsidian geodesic architectural glass dome with refined rim/pole uplighting
+    const g = ctx.createLinearGradient ? ctx.createLinearGradient(0, 0, 0, h) : null;
+    if (g?.addColorStop) {
+      g.addColorStop(0.00, '#fff2fa');
+      g.addColorStop(0.11, '#8c4472');
+      g.addColorStop(0.28, '#261022');
+      g.addColorStop(0.50, '#180b18');
+      g.addColorStop(0.72, '#34152c');
+      g.addColorStop(0.88, '#a65486');
+      g.addColorStop(1.00, '#ffe2f2');
+      ctx.fillStyle = g;
+    } else {
+      ctx.fillStyle = '#261022';
+    }
+    ctx.fillRect(0, 0, w, h);
+
+    // Fine geodesic space-frame structural steel glass ribs
+    ctx.fillStyle = 'rgba(255,215,240,0.14)';
+    for (let x = 0; x < w; x += 16) ctx.fillRect(x, 0, 1, h);
+    for (let y = 0; y < h; y += 16) ctx.fillRect(0, y, w, 1);
+
+    // Equatorial panoramic glass observation deck with warm golden interior lights & crisp glowing trims
+    ctx.fillStyle = 'rgba(255,245,255,0.92)';
+    ctx.fillRect(0, Math.floor(h * 0.41), w, 3);
+    ctx.fillRect(0, Math.floor(h * 0.58), w, 3);
+    ctx.fillStyle = 'rgba(10,7,16,0.82)';
+    ctx.fillRect(0, Math.floor(h * 0.43), w, Math.floor(h * 0.15));
+    for (let x = 0; x < w; x += 10) {
+      ctx.fillStyle = (x % 20 === 0) ? 'rgba(255,242,205,0.92)' : 'rgba(255,215,242,0.68)';
+      ctx.fillRect(x + 2, Math.floor(h * 0.46), 5, Math.floor(h * 0.09));
+    }
+
+    // Precision micro-sparkling jewel LED pixel nodes across both geodesic hemispheres!
+    for (let row = 0; row < 16; row++) {
+      if (row >= 6 && row <= 9) continue;
+      const y = Math.floor((row + 0.5) * (h / 16));
+      const shift = (row & 1) * 8;
+      for (let x = shift; x < w; x += 16) {
+        ctx.fillStyle = 'rgba(255,220,245,0.36)';
+        ctx.fillRect(x - 1, y - 1, 5, 5);
+        ctx.fillStyle = 'rgba(255,255,255,0.98)';
+        ctx.fillRect(x, y, 3, 3);
+      }
+    }
+  }, 512, 256);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 27. Deprecated fake water strip helper kept as clean no-op export for compatibility
+export function getRiverReflectionTexture() {
+  return getCachedTexture('huangpu-river-reflection-noop', (ctx, w, h) => {
+    ctx.clearRect?.(0, 0, w, h);
+  }, 8, 8);
+}
+
+// 28. Bund Heritage Directional Architectural Grazing Floodlight Map (256x512, additive — dramatic chiaroscuro, zero flat yellow wash!)
+export function getBundNightFloodTexture() {
+  const tex = getCachedTexture('bund-night-flood-grazing-v1', (ctx, w, h) => {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle overall warm stone ambiance floor so facades never look black, while keeping deep shadow recesses
+    const vGrad = ctx.createLinearGradient ? ctx.createLinearGradient(0, 0, 0, h) : null;
+    if (vGrad?.addColorStop) {
+      vGrad.addColorStop(0.00, 'rgba(255, 212, 128, 0.58)'); // Top cornice/parapet grazing halo
+      vGrad.addColorStop(0.10, 'rgba(235, 178, 88, 0.24)');
+      vGrad.addColorStop(0.32, 'rgba(218, 154, 68, 0.14)');
+      vGrad.addColorStop(0.66, 'rgba(244, 186, 94, 0.34)'); // Main entablature uplight bounce
+      vGrad.addColorStop(0.74, 'rgba(255, 208, 118, 0.50)');
+      vGrad.addColorStop(0.84, 'rgba(212, 148, 66, 0.16)'); // Recessed rusticated shadow belt
+      vGrad.addColorStop(1.00, 'rgba(255, 198, 102, 0.46)'); // Ground uplight grazing plinth
+      ctx.fillStyle = vGrad;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // Rhythmic vertical column/pilaster uplight grazing cones (5 classical shafts with deep dark troughs between!)
+    const shafts = [0.08, 0.29, 0.50, 0.71, 0.92];
+    for (const sx of shafts) {
+      const cx = sx * w;
+      const g = ctx.createRadialGradient ? ctx.createRadialGradient(cx, h * 0.74, 4, cx, h * 0.45, w * 0.18) : null;
+      if (g?.addColorStop) {
+        g.addColorStop(0.0, 'rgba(255, 224, 144, 0.52)');
+        g.addColorStop(0.45, 'rgba(242, 182, 86, 0.24)');
+        g.addColorStop(1.0, 'rgba(210, 140, 50, 0.00)');
+        ctx.fillStyle = g;
+        ctx.fillRect(cx - w * 0.20, 0, w * 0.40, h);
+      }
+      // Upper capital spotlight flare near top of each pilaster
+      const topG = ctx.createRadialGradient ? ctx.createRadialGradient(cx, h * 0.08, 2, cx, h * 0.12, w * 0.14) : null;
+      if (topG?.addColorStop) {
+        topG.addColorStop(0.0, 'rgba(255, 232, 162, 0.48)');
+        topG.addColorStop(0.6, 'rgba(236, 178, 86, 0.16)');
+        topG.addColorStop(1.0, 'rgba(200, 130, 45, 0.00)');
+        ctx.fillStyle = topG;
+        ctx.fillRect(cx - w * 0.16, 0, w * 0.32, h * 0.28);
+      }
+    }
+  }, 256, 512);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// 29. Neoclassical Ribbed Granite & Oxidized Bronze-Stone Dome Texture (512x256, replaces flat yellow HSBC cheese-ball!)
+export function getBundDomeTexture() {
+  const tex = getCachedTexture('bund-neoclassical-dome-hd-v1', (ctx, w, h) => {
+    const g = ctx.createLinearGradient ? ctx.createLinearGradient(0, 0, 0, h) : null;
+    if (g?.addColorStop) {
+      g.addColorStop(0.00, '#c8b892'); // Crown ring around cupola lantern
+      g.addColorStop(0.18, '#9e9278');
+      g.addColorStop(0.46, '#7d7768'); // Weathered bronze-granite dome belly
+      g.addColorStop(0.76, '#b39f78'); // Warm floodlit lower dome drum curve
+      g.addColorStop(1.00, '#dec99a'); // Illuminated cornice base ring
+      ctx.fillStyle = g;
+    } else {
+      ctx.fillStyle = '#9e9278';
+    }
+    ctx.fillRect(0, 0, w, h);
+
+    // 16 sculptural vertical classical stone dome ribs with deep side shadows & warm edge catch-lights
+    const ribs = 16;
+    const step = w / ribs;
+    for (let i = 0; i < ribs; i++) {
+      const rx = Math.round(i * step);
+      ctx.fillStyle = 'rgba(28, 24, 18, 0.56)';
+      ctx.fillRect(rx, 0, 4, h);
+      ctx.fillStyle = 'rgba(246, 232, 194, 0.64)';
+      ctx.fillRect(rx + 4, 0, 4, h);
+      ctx.fillStyle = 'rgba(42, 34, 24, 0.32)';
+      ctx.fillRect(rx + 8, 0, 3, h);
+    }
+
+    // Horizontal stone coffering tiers & classical ocular molding rings
+    for (const ry of [0.16, 0.34, 0.54, 0.74, 0.90]) {
+      const y = Math.round(ry * h);
+      ctx.fillStyle = 'rgba(32, 26, 18, 0.48)';
+      ctx.fillRect(0, y, w, 3);
+      ctx.fillStyle = 'rgba(250, 236, 198, 0.44)';
+      ctx.fillRect(0, y + 3, w, 2);
+    }
+  }, 512, 256);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 30. Bund Heritage Arched European Classical Window (256x384: recessed stone arch, bronze fanlight mullions & warm chandelier glow)
+export function getBundArchWindowTexture(night = false) {
+  const tex = getCachedTexture(`bund-arch-window-hd-${night ? 'night' : 'day'}`, (ctx, w, h) => {
+    // Carved warm sandstone exterior surround with deep recessed reveal shadow
+    ctx.fillStyle = night ? '#826e4e' : '#cfc5ad';
+    ctx.fillRect(0, 0, w, h);
+    // Stone voussoir surround lines along top & sides
+    ctx.fillStyle = night ? 'rgba(255, 224, 152, 0.28)' : 'rgba(255, 250, 236, 0.45)';
+    ctx.fillRect(4, 4, w - 8, 5);
+    ctx.fillRect(4, 4, 5, h - 8);
+    ctx.fillStyle = 'rgba(24, 18, 12, 0.52)';
+    ctx.fillRect(0, h - 10, w, 10);
+
+    // Deep dark bronze arched window recess
+    const padX = 20, padTop = 20, padBot = 24;
+    const innerW = w - padX * 2, innerH = h - padTop - padBot;
+    const archR = innerW / 2;
+    const archCy = padTop + archR;
+
+    const fillArchPath = (inset = 0) => {
+      if (!ctx.beginPath || !ctx.arc) {
+        ctx.fillRect(padX + inset, padTop + inset, innerW - inset * 2, innerH - inset * 2);
+        return;
+      }
+      ctx.beginPath();
+      ctx.arc(w / 2, archCy, Math.max(4, archR - inset), Math.PI, 0, false);
+      ctx.lineTo(w - padX - inset, h - padBot - inset);
+      ctx.lineTo(padX + inset, h - padBot - inset);
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    // Dark recessed stone jamb shadow
+    ctx.fillStyle = '#181411';
+    fillArchPath(0);
+
+    // Glazing interior (night: natural subdued warm interior amber — realistic hotel/bank lighting, not blinding neon orange!)
+    const grad = ctx.createRadialGradient
+      ? ctx.createRadialGradient(w * 0.5, h * 0.44, 10, w * 0.5, h * 0.52, w * 0.72)
+      : (ctx.createLinearGradient ? ctx.createLinearGradient(0, padTop, 0, h - padBot) : null);
+    if (grad?.addColorStop) {
+      if (night) {
+        grad.addColorStop(0.00, '#f7ecc4');
+        grad.addColorStop(0.30, '#e3be74');
+        grad.addColorStop(0.72, '#a97232');
+        grad.addColorStop(1.00, '#4f2f12');
+      } else {
+        grad.addColorStop(0.00, '#5a788a');
+        grad.addColorStop(0.45, '#334c5c');
+        grad.addColorStop(1.00, '#182630');
+      }
+      ctx.fillStyle = grad;
+    } else {
+      ctx.fillStyle = night ? '#d9b46c' : '#334c5c';
+    }
+    fillArchPath(8);
+
+    // Subtle interior chandelier crown / classical velvet drapery depth at night
+    if (night) {
+      ctx.fillStyle = 'rgba(42, 22, 10, 0.34)';
+      ctx.fillRect(padX + 8, archCy, 18, h - padBot - archCy - 6);
+      ctx.fillRect(w - padX - 26, archCy, 18, h - padBot - archCy - 6);
+      ctx.fillStyle = 'rgba(34, 18, 8, 0.28)';
+      ctx.fillRect(padX + 8, padTop + 8, innerW - 16, archR * 0.45);
+      ctx.fillStyle = 'rgba(255, 246, 214, 0.44)';
+      ctx.fillRect(w / 2 - 18, archCy + 26, 36, 10);
+    } else {
+      // Subtle daytime sky-angle reflection streak across upper panes
+      ctx.fillStyle = 'rgba(205, 232, 248, 0.20)';
+      ctx.fillRect(padX + 16, archCy + 8, innerW * 0.42, 46);
+    }
+
+    // Crisp dark cast-iron / bronze transom bar, vertical mullions & fanlight spokes
+    ctx.fillStyle = '#1e1915';
+    ctx.fillRect(padX + 4, archCy - 4, innerW - 8, 9);
+    ctx.fillRect(w / 2 - 4, archCy, 8, h - padBot - archCy);
+    ctx.fillRect(padX + 4, archCy + Math.round((h - padBot - archCy) * 0.48), innerW - 8, 6);
+    if (ctx.strokeStyle !== undefined && ctx.beginPath && ctx.moveTo && ctx.lineTo && ctx.stroke) {
+      ctx.strokeStyle = '#1e1915';
+      ctx.lineWidth = 5;
+      for (const deg of [30, 60, 90, 120, 150]) {
+        const rad = (deg * Math.PI) / 180;
+        ctx.beginPath();
+        ctx.moveTo(w / 2, archCy);
+        ctx.lineTo(w / 2 + Math.cos(rad) * (archR - 4), archCy - Math.sin(rad) * (archR - 4));
+        ctx.stroke();
+      }
+    }
+
+    // Carved projecting bottom sill shadow
+    ctx.fillStyle = night ? '#b59a68' : '#e4dcc7';
+    ctx.fillRect(6, h - padBot, w - 12, 10);
+  }, 256, 384);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+
+
 
