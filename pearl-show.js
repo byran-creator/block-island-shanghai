@@ -59,9 +59,9 @@ export function createPearlShow(scene){
  const dayGroup=new THREE.Group();dayGroup.name='pearl-day-architecture';dayGroup.userData.sealedHiddenInstances=true;dayGroup.matrixAutoUpdate=false;
  {const u=dayGroup.updateMatrixWorld;let sk=false;dayGroup.updateMatrixWorld=function(f){if(!this.visible){sk=true;return;}u.call(this,f||sk);sk=false;};}
  scene.add(dayGroup);
- const daySphereMat=new THREE.MeshStandardMaterial({color:'#d2b6c2',map:getPearlSphereDayTexture(),roughness:.48,metalness:.32,envMapIntensity:.20,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
- const dayShaftMat=new THREE.MeshStandardMaterial({color:'#d2cec8',map:getPearlShaftDayTexture(),roughness:.66,metalness:.10,envMapIntensity:.18,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
- const dayConcreteMat=new THREE.MeshStandardMaterial({color:'#ccc8c2',roughness:.68,metalness:.10,envMapIntensity:.18,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+ const daySphereMat=new THREE.MeshStandardMaterial({color:'#98828c',map:getPearlSphereDayTexture(),roughness:.48,metalness:.34,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+ const dayShaftMat=new THREE.MeshStandardMaterial({color:'#9a9690',map:getPearlShaftDayTexture(),roughness:.68,metalness:.10,envMapIntensity:.12,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+ const dayConcreteMat=new THREE.MeshStandardMaterial({color:'#94908a',roughness:.70,metalness:.10,envMapIntensity:.12,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
  const dayRawSpheres=[],dayRawShaft=[],dayRawConcrete=[];
  const addDay=(geometry,x,y,z,mat,bucket)=>{
   const m=new THREE.Mesh(geometry,mat);

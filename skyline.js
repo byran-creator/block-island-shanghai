@@ -20,17 +20,17 @@ export function createSkyline({scene,getPos,notify,pause,resume,teleport,grantGl
  // Calibrated PBR MeshStandardMaterial: metalness 0.24, roughness 0.58, envMapIntensity 0.22 — grounded dark-steel realism + bright 10AM sun contrast!
  const material=new THREE.MeshBasicMaterial({color:'#e6f3ff',fog:false});
  const shanghaiFaceMat=new THREE.MeshBasicMaterial({color:'#e6f3ff',map:getShanghaiTowerNightTexture(),fog:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
- const shanghaiDayMat=new THREE.MeshStandardMaterial({color:'#c4d2de',map:getShanghaiTowerDayTexture(),roughness:.48,metalness:.32,envMapIntensity:.20,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+ const shanghaiDayMat=new THREE.MeshStandardMaterial({color:'#8b9aa8',map:getShanghaiTowerDayTexture(),roughness:.46,metalness:.36,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
  const jinmaoFaceMat=new THREE.MeshBasicMaterial({color:'#ffd369',map:getJinMaoNightTexture(),fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});
- const jinmaoDayMat=new THREE.MeshStandardMaterial({color:'#ccd4dc',map:getJinMaoDayTexture(),roughness:.48,metalness:.32,envMapIntensity:.20,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});
+ const jinmaoDayMat=new THREE.MeshStandardMaterial({color:'#96a0aa',map:getJinMaoDayTexture(),roughness:.48,metalness:.34,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});
  const jinmaoSpireMat=new THREE.MeshBasicMaterial({color:'#ffe49a',fog:false});
- const jinmaoSpireDayMat=new THREE.MeshStandardMaterial({color:'#bfc8d0',roughness:.48,metalness:.32,envMapIntensity:.20});
+ const jinmaoSpireDayMat=new THREE.MeshStandardMaterial({color:'#8e98a2',roughness:.48,metalness:.34,envMapIntensity:.16});
  const swfcFaceMat=new THREE.MeshBasicMaterial({color:'#3ba8ff',map:getSwfcNightTexture(),fog:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
- const swfcDayMat=new THREE.MeshStandardMaterial({color:'#b4c6d6',map:getSwfcDayTexture(),roughness:.46,metalness:.34,envMapIntensity:.20,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+ const swfcDayMat=new THREE.MeshStandardMaterial({color:'#7c8e9e',map:getSwfcDayTexture(),roughness:.46,metalness:.36,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
  const swfcRimMat=new THREE.MeshBasicMaterial({color:'#66ccff',fog:false});
- const swfcRimDayMat=new THREE.MeshStandardMaterial({color:'#a4b4c2',roughness:.50,metalness:.30,envMapIntensity:.20});
+ const swfcRimDayMat=new THREE.MeshStandardMaterial({color:'#788896',roughness:.50,metalness:.32,envMapIntensity:.16});
  const haloNightMat=new THREE.MeshBasicMaterial({color:'#f0f9ff',fog:false});
- const haloDayMat=new THREE.MeshStandardMaterial({color:'#aebcc8',roughness:.50,metalness:.30,envMapIntensity:.20});
+ const haloDayMat=new THREE.MeshStandardMaterial({color:'#82909e',roughness:.50,metalness:.32,envMapIntensity:.16});
  const daySwaps=[],dayOnlyNodes=[];
  function sign(text,p){const root=createWorldCaption(text,{color:'#c2f1ff',width:5.7});root.position.set(p.x,p.y+3,p.z);root.updateMatrix();root.matrixAutoUpdate=false;scene.add(root);}
  sign('上海中心大厦 · V 乘电梯',LANDMARKS.shanghai);sign('空中花园 · V 换楼层',LANDMARKS.skyGarden);sign('巅峰观景台 · P 展开滑翔伞',LANDMARKS.skyDeck);
@@ -205,19 +205,19 @@ export function createSkyline({scene,getPos,notify,pause,resume,teleport,grantGl
  dayRiverfrontGroup.matrixAutoUpdate=false;
  {
   const glassMats={
-   'glass-sky':new THREE.MeshStandardMaterial({color:'#c4d2de',map:getPudongDayGlassTexture('glass-sky'),roughness:.46,metalness:.32,envMapIntensity:.20,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
-   'steel-teal':new THREE.MeshStandardMaterial({color:'#b4ccd4',map:getPudongDayGlassTexture('steel-teal'),roughness:.48,metalness:.34,envMapIntensity:.20,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
-   'steel-slate':new THREE.MeshStandardMaterial({color:'#bac8d6',map:getPudongDayGlassTexture('steel-slate'),roughness:.48,metalness:.34,envMapIntensity:.20,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
-   'steel-dark':new THREE.MeshStandardMaterial({color:'#b0becb',map:getPudongDayGlassTexture('steel-dark'),roughness:.50,metalness:.34,envMapIntensity:.18,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
-   'stone-white':new THREE.MeshStandardMaterial({color:'#cfd4da',map:getPudongDayGlassTexture('stone-white'),roughness:.72,metalness:.08,envMapIntensity:.18,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
-   'stone-cream':new THREE.MeshStandardMaterial({color:'#ccc6bc',map:getPudongDayGlassTexture('stone-cream'),roughness:.74,metalness:.08,envMapIntensity:.18,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
-   'warm-gold':new THREE.MeshStandardMaterial({color:'#d0be88',map:getPudongDayGlassTexture('warm-gold'),roughness:.46,metalness:.34,envMapIntensity:.22,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
-   'warm-bronze':new THREE.MeshStandardMaterial({color:'#c2b0a0',map:getPudongDayGlassTexture('warm-bronze'),roughness:.64,metalness:.18,envMapIntensity:.18,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4})
+   'glass-sky':new THREE.MeshStandardMaterial({color:'#8a99a8',map:getPudongDayGlassTexture('glass-sky'),roughness:.46,metalness:.36,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
+   'steel-teal':new THREE.MeshStandardMaterial({color:'#7d949c',map:getPudongDayGlassTexture('steel-teal'),roughness:.46,metalness:.36,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
+   'steel-slate':new THREE.MeshStandardMaterial({color:'#8292a2',map:getPudongDayGlassTexture('steel-slate'),roughness:.46,metalness:.36,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
+   'steel-dark':new THREE.MeshStandardMaterial({color:'#7a8a98',map:getPudongDayGlassTexture('steel-dark'),roughness:.48,metalness:.36,envMapIntensity:.14,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
+   'stone-white':new THREE.MeshStandardMaterial({color:'#989ea4',map:getPudongDayGlassTexture('stone-white'),roughness:.74,metalness:.08,envMapIntensity:.12,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
+   'stone-cream':new THREE.MeshStandardMaterial({color:'#969088',map:getPudongDayGlassTexture('stone-cream'),roughness:.76,metalness:.08,envMapIntensity:.12,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
+   'warm-gold':new THREE.MeshStandardMaterial({color:'#968860',map:getPudongDayGlassTexture('warm-gold'),roughness:.46,metalness:.36,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
+   'warm-bronze':new THREE.MeshStandardMaterial({color:'#8c7e72',map:getPudongDayGlassTexture('warm-bronze'),roughness:.66,metalness:.18,envMapIntensity:.14,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4})
   };
   const buckets={'glass-sky':{p:[],u:[],i:[]},'steel-teal':{p:[],u:[],i:[]},'steel-slate':{p:[],u:[],i:[]},'steel-dark':{p:[],u:[],i:[]},'stone-white':{p:[],u:[],i:[]},'stone-cream':{p:[],u:[],i:[]},'warm-gold':{p:[],u:[],i:[]},'warm-bronze':{p:[],u:[],i:[]}};
   const ribGroup=new THREE.Group(),roofGroup=new THREE.Group(),aoGroup=new THREE.Group();
-  const ribMat=new THREE.MeshStandardMaterial({color:'#94a0ac',roughness:.58,metalness:.26,envMapIntensity:.20});
-  const roofMat=new THREE.MeshStandardMaterial({color:'#48525c',roughness:.76,metalness:.12,envMapIntensity:.18});
+  const ribMat=new THREE.MeshStandardMaterial({color:'#6c7680',roughness:.60,metalness:.26,envMapIntensity:.14});
+  const roofMat=new THREE.MeshStandardMaterial({color:'#384048',roughness:.78,metalness:.12,envMapIntensity:.12});
   const aoMat=new THREE.MeshLambertMaterial({color:'#2c3846'});
   const boxG=new THREE.BoxGeometry(1,1,1);
   const addBox=(grp,m,x,y,z,sx,sy,sz)=>{const o=new THREE.Mesh(boxG,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);grp.add(o);};
@@ -294,10 +294,10 @@ export function createSkyline({scene,getPos,notify,pause,resume,teleport,grantGl
     ctx.fillStyle='#9c1e1a';ctx.font='bold 64px "Microsoft YaHei","SimHei",sans-serif';
     ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('震 旦',128,50);
     const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;
-    const crownBox=new THREE.Mesh(new THREE.BoxGeometry(rw+.3,5.2,rd+.3),new THREE.MeshStandardMaterial({color:'#c2ae7a',roughness:.52,metalness:.28,envMapIntensity:.22}));
+    const crownBox=new THREE.Mesh(new THREE.BoxGeometry(rw+.3,5.2,rd+.3),new THREE.MeshStandardMaterial({color:'#8c7c54',roughness:.52,metalness:.30,envMapIntensity:.16}));
     crownBox.position.set(b.x+.5,topY+2.6,b.z+.5);crownBox.userData.range=420;crownBox.updateMatrix();crownBox.matrixAutoUpdate=false;
     dayRiverfrontGroup.add(crownBox);
-    const signM=new THREE.Mesh(new THREE.PlaneGeometry(qTop.rz*1.95,4.8),new THREE.MeshStandardMaterial({map:t,color:'#d4c6a4',roughness:.58,metalness:.20,envMapIntensity:.20,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));
+    const signM=new THREE.Mesh(new THREE.PlaneGeometry(qTop.rz*1.95,4.8),new THREE.MeshStandardMaterial({map:t,color:'#9a8e72',roughness:.60,metalness:.20,envMapIntensity:.14,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));
     signM.position.set(b.x+.5-qTop.rx-1.08,topY+2.6,b.z+.5);
     signM.rotation.y=-Math.PI/2;signM.userData.range=420;signM.updateMatrix();signM.matrixAutoUpdate=false;
     dayRiverfrontGroup.add(signM);
