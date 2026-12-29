@@ -26,13 +26,27 @@ export function nearbyTraffic(agents,p,yaw=0){let best=null;for(const a of agent
 
 // Field-recorded garden birds/rain; other ambience is originally synthesized.
 export function createSceneAudio(getContext,{speech=globalThis.speechSynthesis,Utterance=globalThis.SpeechSynthesisUtterance,rainOptions={},gardenOptions={},getPeople=()=>[],surfaceAt=()=>3}={}){
- let ctx,master,playerBus,water,rainfall,garden,footsteps,crowd,cadence,engine,engineOsc,engineHarmonic,panner,noise,enabled=true,clock=0,lastDetail=0,lastCall=-25,lastHorn=-5,previous=null,previousScene='',ownSpeech=false,footstepsEnabled=true,resumePending=false,retryAt=0,disposed=false;
+ let ctx,master,playerBus,water,rainfall,garden,footsteps,crowd,cadence,engine,engineOsc,engineHarmonic,panner,noise,enabled=true,clock=0,lastDetail=0,lastCall=-25,lastHorn=-5,lastTramBell=-8,nextTramBell=12,previous=null,previousScene='',ownSpeech=false,footstepsEnabled=true,resumePending=false,retryAt=0,disposed=false;
  const effects=new Set(),KEY='block-island-ambient-preferences',STEP_KEY='block-island-player-footsteps-v1';try{enabled=localStorage.getItem(KEY)!=='off';footstepsEnabled=localStorage.getItem(STEP_KEY)!=='off';}catch{}
  function cancelCall(){if(ownSpeech){speech?.cancel();ownSpeech=false;}}
  function resumeContext(){if(disposed||resumePending||!ctx||ctx.state==='closed')return;resumePending=true;try{Promise.resolve(ctx.resume()).catch(()=>{}).finally(()=>{resumePending=false;});}catch{resumePending=false;}}
  function start(){if(disposed)return false;try{ctx??=getContext();if(!ctx)return false;if(!master){master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination);playerBus=ctx.createGain();playerBus.gain.value=0;playerBus.connect(ctx.destination);const buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),data=buffer.getChannelData(0);let seed=1743;for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=seed/2147483648-1;}noise=ctx.createBufferSource();noise.buffer=buffer;noise.loop=true;const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=470;water=ctx.createGain();water.gain.value=0;noise.connect(filter);filter.connect(water);water.connect(master);noise.start();rainfall=createRainAmbience(ctx,master,rainOptions);garden=createGardenAmbience(ctx,master,gardenOptions);footsteps=createFootsteps(ctx,master,{playerOutput:playerBus});cadence=createStepCadence(()=>footsteps.play({level:.085,surface:surfaceAt(previous),profile:'player'}));crowd=createNearbyFootsteps(options=>footsteps.play(options));engine=ctx.createGain();engine.gain.value=0;panner=ctx.createStereoPanner();engine.connect(panner);panner.connect(master);engineOsc=ctx.createOscillator();engineOsc.type='triangle';engineOsc.connect(engine);engineHarmonic=ctx.createOscillator();engineHarmonic.type='sine';engineHarmonic.connect(engine);engineOsc.start();engineHarmonic.start();}resumeContext();return true;}catch{return false;}}
- function tone(frequency,duration,level,type='sine',pan=0){if(!ctx||!master||!enabled)return;const osc=ctx.createOscillator(),gain=ctx.createGain(),stereo=ctx.createStereoPanner(),t=ctx.currentTime;osc.type=type;osc.frequency.value=frequency;gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(Math.max(.0001,level),t+.012);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);stereo.pan.value=pan;osc.connect(gain);gain.connect(stereo);stereo.connect(master);effects.add(osc);osc.onended=()=>{effects.delete(osc);osc.disconnect();gain.disconnect();stereo.disconnect();};osc.start(t);osc.stop(t+duration+.02);}
- function update(dt,{playing,hidden,sound=true,volume=.28,pos,yaw=0,agents=[],vendors=[],riding=false,walking=true,travel:walkTravel,dialogue=false,night=false,rain=0,rainExposure=1,weatherType=rain>.04?'rain':'clear'}){
+ function tone(frequency,duration,level,type='sine',pan=0,delay=0){if(!ctx||!master||!enabled)return;const osc=ctx.createOscillator(),gain=ctx.createGain(),stereo=ctx.createStereoPanner(),t=ctx.currentTime+delay;osc.type=type;osc.frequency.value=frequency;gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(Math.max(.0001,level),t+.008);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);stereo.pan.value=pan;osc.connect(gain);gain.connect(stereo);stereo.connect(master);effects.add(osc);osc.onended=()=>{effects.delete(osc);osc.disconnect();gain.disconnect();stereo.disconnect();};osc.start(t);osc.stop(t+duration+.02);}
+ // Classic vintage Shanghai Dingdang sightseeing tram brass bell ("叮—当!") with crisp metallic overtones
+ function tramBell(level=1,pan=0){
+  if(!ctx||!master||!enabled||ctx.state&&ctx.state!=='running'||clock-lastTramBell<2.2)return;
+  lastTramBell=clock;
+  const amp=Math.max(.002,Math.min(1,level))*.055;
+  // Strike 1 ("叮"): bright brass chime E6 + 2nd/metallic harmonics
+  tone(1318.5,.62,amp,'sine',pan,0);
+  tone(2637,.38,amp*.38,'sine',pan,0);
+  tone(3520,.20,amp*.16,'triangle',pan,0);
+  // Strike 2 ("当"): resonant warm chime D6 0.25s later
+  tone(1174.7,.74,amp*.92,'sine',pan,.25);
+  tone(2349.3,.44,amp*.32,'sine',pan,.25);
+  tone(3136,.22,amp*.14,'triangle',pan,.25);
+ }
+ function update(dt,{playing,hidden,sound=true,volume=.28,pos,yaw=0,agents=[],tram=null,vendors=[],riding=false,walking=true,travel:walkTravel,dialogue=false,night=false,rain=0,rainExposure=1,weatherType=rain>.04?'rain':'clear'}){
   if(disposed)return;
   const audible=playing&&!hidden&&sound&&(enabled||footstepsEnabled),ambienceAudible=audible&&enabled;
   if(master){master.gain.setTargetAtTime(ambienceAudible?volume:0,ctx.currentTime,.12);playerBus.gain.setTargetAtTime(audible&&footstepsEnabled?volume:0,ctx.currentTime,.04);}
@@ -58,6 +72,15 @@ export function createSceneAudio(getContext,{speech=globalThis.speechSynthesis,U
    else if(area.market||area.shop)tone(390,.07,.006,'triangle',Math.sin(clock));
    else if(near?.actor.kind==='bus'&&near.actor.dwell>0){tone(880,.22,.02,'sine',near.pan);tone(1175,.3,.012,'sine',near.pan);}
   }
+  if(tram?.root&&pos&&Math.abs(pos.y-tram.root.position.y)<5){
+   const tp=tram.root.position,td=Math.hypot(tp.x-pos.x,tp.z-pos.z);
+   if(td<42&&Math.abs(tram.speed??0)>.25&&clock-lastTramBell>=nextTramBell){
+    const pan=Math.max(-1,Math.min(1,((tp.x-pos.x)*Math.cos(yaw)-(tp.z-pos.z)*Math.sin(yaw))/14));
+    const atten=Math.max(.18,(1-td/42)**1.4);
+    tramBell(atten,pan);
+    nextTramBell=11+((Math.sin(clock*1.7)*.5+.5)*5);
+   }
+  }
   if(dialogue){cancelCall();return;}
   const callInterval=area.bazaar?12:24;
   if(clock-lastCall>callInterval&&Utterance&&speech&&!speech.speaking&&!speech.pending){
@@ -78,5 +101,5 @@ export function createSceneAudio(getContext,{speech=globalThis.speechSynthesis,U
  function setFootstepsEnabled(value){footstepsEnabled=!!value;try{localStorage.setItem(STEP_KEY,footstepsEnabled?'on':'off');}catch{}cadence?.reset();if(!footstepsEnabled&&playerBus)playerBus.gain.setValueAtTime(0,ctx.currentTime);}
  function suspend(){cancelCall();garden?.suspend();footsteps?.stop();crowd?.reset();cadence?.reset();previous=null;master?.gain.setTargetAtTime(0,ctx.currentTime,.08);playerBus?.gain.setTargetAtTime(0,ctx.currentTime,.04);}
  function dispose(){disposed=true;cancelCall();rainfall?.dispose();garden?.dispose();footsteps?.dispose();crowd?.reset();for(const node of [noise,engineOsc,engineHarmonic,...effects]){try{node?.stop();}catch{}node?.disconnect();}master?.disconnect();playerBus?.disconnect();}
- return {start,update,horn,setEnabled,setFootstepsEnabled,suspend,dispose,get enabled(){return enabled;},get footstepsEnabled(){return footstepsEnabled;}};
+ return {start,update,horn,tramBell,setEnabled,setFootstepsEnabled,suspend,dispose,get enabled(){return enabled;},get footstepsEnabled(){return footstepsEnabled;}};
 }

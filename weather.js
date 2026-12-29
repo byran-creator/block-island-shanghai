@@ -4,8 +4,9 @@ export const WEATHER_CYCLE_SECONDS=1200;
 export const DAY_CYCLE_SECONDS=1200;
 export const WEATHER_TYPES={clear:{name:'晴天',humidity:48,rain:0,fog:0},cloudy:{name:'多云',humidity:73,rain:0,fog:.2},rain:{name:'雨天',humidity:89,rain:1,fog:.48},fog:{name:'江雾',humidity:86,rain:0,fog:1}};
 export function setOutdoorFogRange(fog,{fog:amount,rain}){
- fog.near=48*(1-amount)+26*amount;
- fog.far=440*(1-amount)+185*amount;
+ const clear=Math.pow(Math.max(0,1-amount),1.6);
+ fog.near=135*clear+26*(1-clear);
+ fog.far=560*clear+185*(1-clear);
  fog.far-=rain*12;
 }
 export class WeatherState{
