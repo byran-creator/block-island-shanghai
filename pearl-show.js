@@ -59,23 +59,21 @@ export function createPearlShow(scene){
  const dayGroup=new THREE.Group();dayGroup.name='pearl-day-architecture';dayGroup.userData.sealedHiddenInstances=true;dayGroup.matrixAutoUpdate=false;
  {const u=dayGroup.updateMatrixWorld;let sk=false;dayGroup.updateMatrixWorld=function(f){if(!this.visible){sk=true;return;}u.call(this,f||sk);sk=false;};}
  scene.add(dayGroup);
- const daySphereMat=new THREE.MeshStandardMaterial({color:'#98828c',map:getPearlSphereDayTexture(),roughness:.48,metalness:.34,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
- const dayDeckMat=new THREE.MeshStandardMaterial({color:'#2e4052',roughness:.36,metalness:.42,envMapIntensity:.22,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+ const dayLowerSphereMat=new THREE.MeshStandardMaterial({color:'#ffffff',map:getPearlSphereDayTexture('lower'),roughness:.44,metalness:.24,envMapIntensity:.20,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+ const dayUpperSphereMat=new THREE.MeshStandardMaterial({color:'#ffffff',map:getPearlSphereDayTexture('upper'),roughness:.44,metalness:.24,envMapIntensity:.20,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
  const dayShaftMat=new THREE.MeshStandardMaterial({color:'#9a9690',map:getPearlShaftDayTexture(),roughness:.68,metalness:.10,envMapIntensity:.12,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
  const dayConcreteMat=new THREE.MeshStandardMaterial({color:'#94908a',roughness:.70,metalness:.10,envMapIntensity:.12,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
- const dayRawSpheres=[],dayRawDeck=[],dayRawShaft=[],dayRawConcrete=[];
+ const dayRawLower=[],dayRawUpper=[],dayRawShaft=[],dayRawConcrete=[];
  const addDay=(geometry,x,y,z,mat,bucket)=>{
   const m=new THREE.Mesh(geometry,mat);
   m.position.set(x+36.5,y+WORLD_SHIFT+.5,z+.5);
   m.userData.range=420;m.updateMatrix();m.matrixAutoUpdate=false;
   dayGroup.add(m);bucket.push(m);return m;
  };
- // Sleek, tightened real-photo Oriental Pearl spheres (5.38 / 4.62 / 2.28) + slim dark-glass equatorial sightseeing bands cleanly enclosing the 1-voxel deck ledge (ZERO bulging spheres, ZERO poking voxel teeth!)
- addDay(new THREE.SphereGeometry(5.38,28,18),90,26.1,42,daySphereMat,dayRawSpheres);
- addDay(new THREE.SphereGeometry(4.62,28,18),90,53.9,42,daySphereMat,dayRawSpheres);
- addDay(new THREE.SphereGeometry(2.28,18,12),90,67,42,daySphereMat,dayRawSpheres);
- addDay(new THREE.CylinderGeometry(6.14,6.14,1.16,28),90,27,42,dayDeckMat,dayRawDeck);
- addDay(new THREE.CylinderGeometry(5.16,5.16,1.12,28),90,53,42,dayDeckMat,dayRawDeck);
+ // Clean real-photo Oriental Pearl spheres (5.30 / 4.58 / 2.20) — NO chunky protruding dark-blue deck cylinder, dominant rose-red diamond domes + silver-grey lower sphere caps!
+ addDay(new THREE.SphereGeometry(5.30,32,20),90,26.1,42,dayLowerSphereMat,dayRawLower);
+ addDay(new THREE.SphereGeometry(4.58,32,20),90,53.9,42,dayUpperSphereMat,dayRawUpper);
+ addDay(new THREE.SphereGeometry(2.20,20,14),90,67,42,dayUpperSphereMat,dayRawUpper);
  // Clean unified concrete shaft with 5 dark recessed window bays between lower & upper spheres (NO white outer cage!)
  addDay(new THREE.CylinderGeometry(2.48,2.56,21.5,18),90,40.5,42,dayShaftMat,dayRawShaft);
  // Smooth upper concrete neck + slender mast & tall antenna spire
@@ -91,8 +89,8 @@ export function createPearlShow(scene){
   leg.userData.range=420;leg.updateMatrix();leg.matrixAutoUpdate=false;
   dayGroup.add(leg);dayRawConcrete.push(leg);
  }
- for(const m of batchMeshes(dayGroup,dayRawSpheres,'pearl-day-spheres',null,false,0)){m.userData.range=420;m.castShadow=true;m.receiveShadow=true;m.matrixAutoUpdate=false;}
- for(const m of batchMeshes(dayGroup,dayRawDeck,'pearl-day-deck',null,false,0)){m.userData.range=420;m.castShadow=true;m.receiveShadow=true;m.matrixAutoUpdate=false;}
+ for(const m of batchMeshes(dayGroup,dayRawLower,'pearl-day-lower-sphere',null,false,0)){m.userData.range=420;m.castShadow=true;m.receiveShadow=true;m.matrixAutoUpdate=false;}
+ for(const m of batchMeshes(dayGroup,dayRawUpper,'pearl-day-upper-spheres',null,false,0)){m.userData.range=420;m.castShadow=true;m.receiveShadow=true;m.matrixAutoUpdate=false;}
  for(const m of batchMeshes(dayGroup,dayRawShaft,'pearl-day-shaft',null,false,0)){m.userData.range=420;m.castShadow=true;m.receiveShadow=true;m.matrixAutoUpdate=false;}
  for(const m of batchMeshes(dayGroup,dayRawConcrete,'pearl-day-concrete',null,false,0)){m.userData.range=420;m.castShadow=true;m.receiveShadow=true;m.matrixAutoUpdate=false;}
 
