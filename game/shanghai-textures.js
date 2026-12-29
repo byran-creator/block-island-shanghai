@@ -3527,29 +3527,48 @@ export function getPearlSphereDayTexture(variant = 'upper') {
   return makePixelNearest(tex);
 }
 
-// 48b. Oriental Pearl Tower Daytime Clean Concrete Shaft with 5 Recessed Dark Window Bays
+// 48b. Oriental Pearl Tower Daytime 3-Column 120-Degree Concrete Shaft (外滩正视角仅见正中1道竖槽+5层红白横梁，两侧为完整浅灰双柱!)
 export function getPearlShaftDayTexture() {
-  const tex = getCachedTexture('lujiazui-pearl-shaft-optBp-64', (ctx, w, h) => {
-    ctx.fillStyle = '#ccc8c2';
+  const tex = getCachedTexture('lujiazui-pearl-shaft-3col-192', (ctx, w, h) => {
+    // Warm light-grey concrete pillar base across entire cylinder
+    ctx.fillStyle = '#cfc9c0';
     ctx.fillRect(0, 0, w, h);
-    for (let x = 0; x < w; x += 16) {
-      ctx.fillStyle = '#b4b0aa';
-      ctx.fillRect(x, 0, 2, h);
-      ctx.fillStyle = '#dad6d0';
-      ctx.fillRect(x + 2, 0, 3, h);
-      ctx.fillStyle = '#84868c';
-      ctx.fillRect(x + 6, 0, 8, h);
-      for (let slot = 0; slot < 5; slot++) {
-        const sy = 4 + slot * 12;
-        ctx.fillStyle = '#28303a';
-        ctx.fillRect(x + 6, sy, 8, 6);
-        ctx.fillStyle = '#9a3e60';
-        ctx.fillRect(x + 6, sy + 6, 8, 2);
-        ctx.fillStyle = '#ccc8c2';
-        ctx.fillRect(x + 6, sy + 8, 8, 4);
+    // Subtle cylindrical vertical shading on the 3 concrete pillars (centered at x = 48, 112, 176)
+    for (const px of [48, 112, 176]) {
+      ctx.fillStyle = '#dcd6ce';
+      ctx.fillRect(px - 10, 0, 20, h);
+      ctx.fillStyle = '#e4dfd7';
+      ctx.fillRect(px - 4, 0, 8, h);
+    }
+    // 3 recessed vertical slots spaced exactly 120° apart: x = 16, 80, 144 (x=144 -> u=0.75 facing -X Bund!)
+    // From Bund viewpoint only the central slot (x=144) faces camera; the other two sit ±120° behind the silhouette!
+    for (const cx of [16, 80, 144]) {
+      const sx = cx - 8, sw = 16;
+      // Soft dark concrete chamfer edges bordering the recessed slot
+      ctx.fillStyle = '#a8a29a';
+      ctx.fillRect(sx - 3, 0, 3, h);
+      ctx.fillRect(sx + sw, 0, 3, h);
+      // Recessed deep shadow core
+      ctx.fillStyle = '#1e2630';
+      ctx.fillRect(sx, 0, sw, h);
+      ctx.fillStyle = '#2d3744';
+      ctx.fillRect(sx + 3, 0, sw - 6, h);
+      // 5 horizontal white-red-white structural link bridges matching real photo
+      for (let i = 0; i < 5; i++) {
+        const by = 10 + i * 22;
+        ctx.fillStyle = '#141a22';
+        ctx.fillRect(sx, by - 2, sw, 2);
+        ctx.fillStyle = '#e6e2dc';
+        ctx.fillRect(sx - 1, by, sw + 2, 3);
+        ctx.fillStyle = '#8c2240';
+        ctx.fillRect(sx - 1, by + 3, sw + 2, 3);
+        ctx.fillStyle = '#e2ddd6';
+        ctx.fillRect(sx - 1, by + 6, sw + 2, 2);
+        ctx.fillStyle = '#131920';
+        ctx.fillRect(sx, by + 8, sw, 2);
       }
     }
-  }, 64, 64);
+  }, 192, 128);
   makePixelNearest(tex);
   tex.repeat.set(1, 1);
   return tex;
