@@ -3441,35 +3441,67 @@ export function getSwfcDayTexture() {
   return makePixelNearest(tex);
 }
 
-// 48. Oriental Pearl Tower Daytime Rich Rose-Ruby Geodesic Sphere
-export function getPearlSphereDayTexture() {
-  const tex = getCachedTexture('lujiazui-pearl-optBp-128', (ctx, w, h) => {
-    const rnd = pixelRand(404);
-    for (let y = 0; y < h; y += 8) {
-      const isBelt = y >= 56 && y < 72;
-      const isTrim = y === 48 || y === 72;
+// 48. Oriental Pearl Tower Daytime Real-Photo Spheres (下球上下银灰+中间大块玫瑰红，上球大头玫瑰红穹顶+极细暗窗线)
+export function getPearlSphereDayTexture(variant = 'upper') {
+  const key = `lujiazui-pearl-refmatch-${variant}-256`;
+  const tex = getCachedTexture(key, (ctx, w, h) => {
+    const isLower = variant === 'lower';
+    // Clean metallic silver-grey base shell
+    ctx.fillStyle = isLower ? '#cfd6de' : '#c8d0d9';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#adb7c2';
+    for (let y = 0; y < h; y += 8) ctx.fillRect(0, y, w, 1);
+    for (let x = 0; x < w; x += 8) ctx.fillRect(x, 0, 1, h);
+
+    // Dominant rose-red geodesic diamond lattice band:
+    // Lower orb: silver-grey top (0..25%), BIG rose-red middle (25..60%), thin dark window line (60..66%), silver-grey bottom (66..100%)
+    // Upper orb: BIG rose-red dome (8..63%), slim dark panoramic window line (63..73%), thin rose accent (73..77%), steel-grey bottom (77..100%)
+    const bandTop = isLower ? Math.round(h * 0.25) : Math.round(h * 0.08);
+    const bandBot = isLower ? Math.round(h * 0.60) : Math.round(h * 0.63);
+    const rnd = pixelRand(isLower ? 404 : 409);
+    for (let y = bandTop; y < bandBot; y += 8) {
       for (let x = 0; x < w; x += 8) {
-        if (isBelt) {
-          ctx.fillStyle = '#243446';
-          ctx.fillRect(x, y, 7, 8);
-          ctx.fillStyle = '#c2cad2';
-          ctx.fillRect(x + 7, y, 1, 8);
-        } else if (isTrim) {
-          ctx.fillStyle = '#c8d0d8';
-          ctx.fillRect(x, y, 8, 4);
-          ctx.fillStyle = '#9aa4ae';
-          ctx.fillRect(x, y + 4, 8, 4);
-        } else {
-          const r = rnd();
-          ctx.fillStyle = r < 0.35 ? '#903456' : r < 0.78 ? '#a44266' : '#b65277';
-          ctx.fillRect(x, y, 7, 7);
-          ctx.fillStyle = '#c2cad2';
-          ctx.fillRect(x + 7, y, 1, 8);
-          ctx.fillRect(x, y + 7, 8, 1);
-        }
+        const r = rnd();
+        ctx.fillStyle = r < 0.30 ? '#a82d5e' : r < 0.72 ? '#c03d72' : '#d65288';
+        ctx.fillRect(x, y, 8, 8);
       }
     }
-  }, 128, 128);
+    // Crisp bright silver diamond geodesic struts across the rose-red dome/band
+    ctx.strokeStyle = '#e0e6ee';
+    ctx.lineWidth = 1.6;
+    for (let x = -h; x < w + h; x += 16) {
+      ctx.beginPath(); ctx.moveTo(x, bandTop); ctx.lineTo(x + (bandBot - bandTop), bandBot); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + (bandBot - bandTop), bandTop); ctx.lineTo(x, bandBot); ctx.stroke();
+    }
+    // Subtle silver trim framing the rose band
+    ctx.fillStyle = '#dce2ea';
+    ctx.fillRect(0, bandTop - 2, w, 3);
+    ctx.fillRect(0, bandBot - 1, w, 2);
+
+    // SLIM dark-slate panoramic window strip (NOT a chunky thick blue band!)
+    const beltTop = bandBot + 1;
+    const beltBot = isLower ? Math.round(h * 0.66) : Math.round(h * 0.73);
+    ctx.fillStyle = '#222e3c';
+    ctx.fillRect(0, beltTop, w, beltBot - beltTop);
+    ctx.fillStyle = '#36485b';
+    for (let x = 0; x < w; x += 8) ctx.fillRect(x + 1, beltTop + 1, 5, Math.max(2, beltBot - beltTop - 2));
+    ctx.fillStyle = '#b4bec9';
+    for (let x = 0; x < w; x += 8) ctx.fillRect(x, beltTop, 1, beltBot - beltTop);
+
+    // Thin rose-red accent + silver lower collar
+    ctx.fillStyle = '#b63568';
+    ctx.fillRect(0, beltBot, w, 4);
+    ctx.fillStyle = '#d6dde5';
+    ctx.fillRect(0, beltBot + 4, w, 2);
+
+    // Lower hemisphere silver-grey metallic bowl
+    const bowlTop = beltBot + 6;
+    ctx.fillStyle = isLower ? '#bcc5cf' : '#7a8492';
+    ctx.fillRect(0, bowlTop, w, h - bowlTop);
+    ctx.fillStyle = isLower ? '#a2aebc' : '#636d7a';
+    for (let y = bowlTop; y < h; y += 8) ctx.fillRect(0, y, w, 1);
+    for (let x = 0; x < w; x += 12) ctx.fillRect(x, bowlTop, 1, h - bowlTop);
+  }, 256, 256);
   return makePixelNearest(tex);
 }
 
