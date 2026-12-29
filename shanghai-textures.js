@@ -3441,63 +3441,90 @@ export function getSwfcDayTexture() {
   return makePixelNearest(tex);
 }
 
-// 48. Oriental Pearl Tower Daytime Rich Rose-Ruby Geodesic Sphere
-export function getPearlSphereDayTexture() {
-  const tex = getCachedTexture('lujiazui-pearl-optBp-128', (ctx, w, h) => {
-    const rnd = pixelRand(404);
-    for (let y = 0; y < h; y += 8) {
-      const isBelt = y >= 56 && y < 72;
-      const isTrim = y === 48 || y === 72;
-      for (let x = 0; x < w; x += 8) {
-        if (isBelt) {
-          ctx.fillStyle = '#243446';
-          ctx.fillRect(x, y, 7, 8);
-          ctx.fillStyle = '#c2cad2';
-          ctx.fillRect(x + 7, y, 1, 8);
-        } else if (isTrim) {
-          ctx.fillStyle = '#c8d0d8';
-          ctx.fillRect(x, y, 8, 4);
-          ctx.fillStyle = '#9aa4ae';
-          ctx.fillRect(x, y + 4, 8, 4);
-        } else {
-          const r = rnd();
-          ctx.fillStyle = r < 0.35 ? '#903456' : r < 0.78 ? '#a44266' : '#b65277';
-          ctx.fillRect(x, y, 7, 7);
-          ctx.fillStyle = '#c2cad2';
-          ctx.fillRect(x + 7, y, 1, 8);
-          ctx.fillRect(x, y + 7, 8, 1);
-        }
+// 48. Oriental Pearl Tower Daytime Photorealistic Silver-Pearl & Rose-Magenta Diamond Lattice Spheres
+export function getPearlSphereDayTexture(variant = 'upper') {
+  const key = `lujiazui-pearl-real-${variant}-256`;
+  const tex = getCachedTexture(key, (ctx, w, h) => {
+    const isLower = variant === 'lower';
+    // Base metallic pearl-silver shell
+    ctx.fillStyle = isLower ? '#cfd6de' : '#c6ced7';
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle metallic panel grid across silver dome & bowl
+    ctx.fillStyle = '#adb7c2';
+    for (let y = 0; y < h; y += 8) ctx.fillRect(0, y, w, 1);
+    for (let x = 0; x < w; x += 8) ctx.fillRect(x, 0, 1, h);
+
+    // Iconic rose-magenta geodesic diamond lattice band (lower: 26%..54%, upper: 12%..56%)
+    const bandTop = isLower ? Math.round(h * 0.26) : Math.round(h * 0.10);
+    const bandBot = isLower ? Math.round(h * 0.54) : Math.round(h * 0.56);
+    const rnd = pixelRand(isLower ? 404 : 409);
+    const cell = 8;
+    for (let y = bandTop; y < bandBot; y += cell) {
+      for (let x = 0; x < w; x += cell) {
+        const r = rnd();
+        ctx.fillStyle = r < 0.30 ? '#a83464' : r < 0.72 ? '#be4478' : '#d2588c';
+        ctx.fillRect(x, y, cell, cell);
       }
     }
-  }, 128, 128);
+    // Crisp bright silver-white diagonal diamond geodesic struts across the rose band
+    ctx.strokeStyle = '#dde4ec';
+    ctx.lineWidth = 1.6;
+    const step = 16;
+    for (let x = -h; x < w + h; x += step) {
+      ctx.beginPath(); ctx.moveTo(x, bandTop); ctx.lineTo(x + (bandBot - bandTop), bandBot); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + (bandBot - bandTop), bandTop); ctx.lineTo(x, bandBot); ctx.stroke();
+    }
+    // Horizontal silver collar rims framing the rose band & panoramic belt
+    const beltTop = bandBot;
+    const beltBot = isLower ? Math.round(h * 0.64) : Math.round(h * 0.72);
+    ctx.fillStyle = '#dde3ea';
+    ctx.fillRect(0, bandTop - 3, w, 4);
+    ctx.fillRect(0, beltTop - 2, w, 3);
+    // Dark slate panoramic glass belt with crisp fine mullions
+    ctx.fillStyle = '#233140';
+    ctx.fillRect(0, beltTop + 1, w, beltBot - beltTop - 1);
+    ctx.fillStyle = '#384c60';
+    for (let x = 0; x < w; x += 8) ctx.fillRect(x + 1, beltTop + 2, 5, beltBot - beltTop - 4);
+    ctx.fillStyle = '#aeb8c4';
+    for (let x = 0; x < w; x += 8) ctx.fillRect(x, beltTop + 1, 1, beltBot - beltTop - 1);
+    // Crisp rose-accent + silver lower collar rim
+    ctx.fillStyle = '#b43d6e';
+    ctx.fillRect(0, beltBot, w, 4);
+    ctx.fillStyle = '#d6dde5';
+    ctx.fillRect(0, beltBot + 4, w, 3);
+
+    // Lower hemisphere metallic bowl shading (clean silver-grey on lower orb, deeper steel-slate on upper orb)
+    const bowlTop = beltBot + 7;
+    ctx.fillStyle = isLower ? '#b8c2cd' : '#6f7986';
+    ctx.fillRect(0, bowlTop, w, h - bowlTop);
+    ctx.fillStyle = isLower ? '#9eaab6' : '#58626e';
+    for (let y = bowlTop; y < h; y += 8) ctx.fillRect(0, y, w, 1);
+    for (let x = 0; x < w; x += 12) ctx.fillRect(x, bowlTop, 1, h - bowlTop);
+  }, 256, 256);
   return makePixelNearest(tex);
 }
 
-// 48b. Oriental Pearl Tower Daytime Clean Concrete Shaft with 5 Recessed Dark Window Bays
+// 48b. Oriental Pearl Tower Fluted Metallic Upper Neck Texture (between Upper Sphere & Space Capsule)
 export function getPearlShaftDayTexture() {
-  const tex = getCachedTexture('lujiazui-pearl-shaft-optBp-64', (ctx, w, h) => {
-    ctx.fillStyle = '#ccc8c2';
+  const tex = getCachedTexture('lujiazui-pearl-neck-fluted-64', (ctx, w, h) => {
+    ctx.fillStyle = '#8e96a0';
     ctx.fillRect(0, 0, w, h);
-    for (let x = 0; x < w; x += 16) {
-      ctx.fillStyle = '#b4b0aa';
-      ctx.fillRect(x, 0, 2, h);
-      ctx.fillStyle = '#dad6d0';
-      ctx.fillRect(x + 2, 0, 3, h);
-      ctx.fillStyle = '#84868c';
-      ctx.fillRect(x + 6, 0, 8, h);
-      for (let slot = 0; slot < 5; slot++) {
-        const sy = 4 + slot * 12;
-        ctx.fillStyle = '#28303a';
-        ctx.fillRect(x + 6, sy, 8, 6);
-        ctx.fillStyle = '#9a3e60';
-        ctx.fillRect(x + 6, sy + 6, 8, 2);
-        ctx.fillStyle = '#ccc8c2';
-        ctx.fillRect(x + 6, sy + 8, 8, 4);
-      }
+    for (let x = 0; x < w; x += 8) {
+      ctx.fillStyle = '#aab2bc';
+      ctx.fillRect(x, 0, 3, h);
+      ctx.fillStyle = '#5c6672';
+      ctx.fillRect(x + 4, 0, 3, h);
+    }
+    for (let y = 8; y < h; y += 16) {
+      ctx.fillStyle = '#cbd2da';
+      ctx.fillRect(0, y, w, 2);
+      ctx.fillStyle = '#434d58';
+      ctx.fillRect(0, y + 2, w, 2);
     }
   }, 64, 64);
   makePixelNearest(tex);
-  tex.repeat.set(1, 1);
+  tex.repeat.set(2, 1);
   return tex;
 }
 
