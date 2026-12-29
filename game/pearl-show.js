@@ -23,9 +23,9 @@ export function createPearlShow(scene){
   ledGroup.add(mesh);bucket.push(mesh);return mesh;
  }
  // 1. Glossy dark-glass geodesic spheres with sparkling diamond LED bead clusters (lower orb, upper orb, space capsule)
- addPart(new THREE.SphereGeometry(5.52,24,16),90,26,42,sphereMat,rawSpheres);
- addPart(new THREE.SphereGeometry(4.98,24,16),90,54,42,sphereMat,rawSpheres);
- addPart(new THREE.SphereGeometry(2.48,16,12),90,67,42,sphereMat,rawSpheres);
+ addPart(new THREE.SphereGeometry(4.55,24,16),90,26,42,sphereMat,rawSpheres);
+ addPart(new THREE.SphereGeometry(3.95,24,16),90,54,42,sphereMat,rawSpheres);
+ addPart(new THREE.SphereGeometry(1.76,16,12),90,67,42,sphereMat,rawSpheres);
  // 2. Crisp architectural horizontal floor-collar rings & slender column accent ribs (keeps real voxel concrete structure visible!)
  for(let y=31.5;y<=49.5;y+=3.6){
   const ring=addPart(new THREE.TorusGeometry(1.88,.12,5,28),90,y,42,accentMat,rawAccents);
@@ -60,28 +60,25 @@ export function createPearlShow(scene){
  {const u=dayGroup.updateMatrixWorld;let sk=false;dayGroup.updateMatrixWorld=function(f){if(!this.visible){sk=true;return;}u.call(this,f||sk);sk=false;};}
  scene.add(dayGroup);
  const daySphereMat=new THREE.MeshStandardMaterial({color:'#98828c',map:getPearlSphereDayTexture(),roughness:.48,metalness:.34,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
- const dayDeckMat=new THREE.MeshStandardMaterial({color:'#2e4052',roughness:.36,metalness:.42,envMapIntensity:.22,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
  const dayShaftMat=new THREE.MeshStandardMaterial({color:'#9a9690',map:getPearlShaftDayTexture(),roughness:.68,metalness:.10,envMapIntensity:.12,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
  const dayConcreteMat=new THREE.MeshStandardMaterial({color:'#94908a',roughness:.70,metalness:.10,envMapIntensity:.12,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
- const dayRawSpheres=[],dayRawDeck=[],dayRawShaft=[],dayRawConcrete=[];
+ const dayRawSpheres=[],dayRawShaft=[],dayRawConcrete=[];
  const addDay=(geometry,x,y,z,mat,bucket)=>{
   const m=new THREE.Mesh(geometry,mat);
   m.position.set(x+36.5,y+WORLD_SHIFT+.5,z+.5);
   m.userData.range=420;m.updateMatrix();m.matrixAutoUpdate=false;
   dayGroup.add(m);bucket.push(m);return m;
  };
- // Sleek, tightened real-photo Oriental Pearl spheres (5.38 / 4.62 / 2.28) + slim dark-glass equatorial sightseeing bands cleanly enclosing the 1-voxel deck ledge (ZERO bulging spheres, ZERO poking voxel teeth!)
- addDay(new THREE.SphereGeometry(5.38,28,18),90,26.1,42,daySphereMat,dayRawSpheres);
- addDay(new THREE.SphereGeometry(4.62,28,18),90,53.9,42,daySphereMat,dayRawSpheres);
- addDay(new THREE.SphereGeometry(2.28,18,12),90,67,42,daySphereMat,dayRawSpheres);
- addDay(new THREE.CylinderGeometry(6.14,6.14,1.16,28),90,27,42,dayDeckMat,dayRawDeck);
- addDay(new THREE.CylinderGeometry(5.16,5.16,1.12,28),90,53,42,dayDeckMat,dayRawDeck);
+ // True real-photo sleek Oriental Pearl spheres (4.45 / 3.85 / 1.68) — ZERO protruding saucer flange, ZERO voxel bleed!
+ addDay(new THREE.SphereGeometry(4.45,28,18),90,26.1,42,daySphereMat,dayRawSpheres);
+ addDay(new THREE.SphereGeometry(3.85,28,18),90,53.9,42,daySphereMat,dayRawSpheres);
+ addDay(new THREE.SphereGeometry(1.68,18,12),90,67,42,daySphereMat,dayRawSpheres);
  // Clean unified concrete shaft with 5 dark recessed window bays between lower & upper spheres (NO white outer cage!)
- addDay(new THREE.CylinderGeometry(2.48,2.56,21.5,18),90,40.5,42,dayShaftMat,dayRawShaft);
+ addDay(new THREE.CylinderGeometry(2.15,2.25,22.8,18),90,40.4,42,dayShaftMat,dayRawShaft);
  // Smooth upper concrete neck + slender mast & tall antenna spire
- addDay(new THREE.CylinderGeometry(1.66,1.76,9.4,14),90,61.0,42,dayConcreteMat,dayRawConcrete);
- addDay(new THREE.CylinderGeometry(.90,1.10,8.4,12),90,73.0,42,dayConcreteMat,dayRawConcrete);
- addDay(new THREE.CylinderGeometry(.16,.30,14.8,8),90,86.4,42,dayConcreteMat,dayRawConcrete);
+ addDay(new THREE.CylinderGeometry(1.35,1.45,10.2,14),90,60.8,42,dayConcreteMat,dayRawConcrete);
+ addDay(new THREE.CylinderGeometry(.72,.92,8.8,12),90,73.0,42,dayConcreteMat,dayRawConcrete);
+ addDay(new THREE.CylinderGeometry(.14,.26,15.4,8),90,86.4,42,dayConcreteMat,dayRawConcrete);
  for(const a of [0,2.094,4.189]){
   const top=new THREE.Vector3(90+Math.cos(a)*2.2+36.5,23.5+WORLD_SHIFT+.5,42+Math.sin(a)*2.2+.5);
   const bot=new THREE.Vector3(90+Math.cos(a)*8.2+36.5,10.8+WORLD_SHIFT+.5,42+Math.sin(a)*8.2+.5);
@@ -92,7 +89,6 @@ export function createPearlShow(scene){
   dayGroup.add(leg);dayRawConcrete.push(leg);
  }
  for(const m of batchMeshes(dayGroup,dayRawSpheres,'pearl-day-spheres',null,false,0)){m.userData.range=420;m.castShadow=true;m.receiveShadow=true;m.matrixAutoUpdate=false;}
- for(const m of batchMeshes(dayGroup,dayRawDeck,'pearl-day-deck',null,false,0)){m.userData.range=420;m.castShadow=true;m.receiveShadow=true;m.matrixAutoUpdate=false;}
  for(const m of batchMeshes(dayGroup,dayRawShaft,'pearl-day-shaft',null,false,0)){m.userData.range=420;m.castShadow=true;m.receiveShadow=true;m.matrixAutoUpdate=false;}
  for(const m of batchMeshes(dayGroup,dayRawConcrete,'pearl-day-concrete',null,false,0)){m.userData.range=420;m.castShadow=true;m.receiveShadow=true;m.matrixAutoUpdate=false;}
 
