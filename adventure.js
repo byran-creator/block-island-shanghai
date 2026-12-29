@@ -20,7 +20,7 @@ import {createCityMapViewport} from './city-map-viewport.js';
 import {YUYUAN_BUILDINGS,YUYUAN_SHIFT,WATER_GALLERY_BENDS,WATER_CORRIDOR} from './yuyuan-layout.js';
 const $=id=>document.getElementById(id);
 export function createAdventure({scene,world,notify,beep,teleport,setFlying,getFlying,pause,resume,burst,setNight,lookAt=()=>{},onProgress=()=>{},fastTravel=teleport,getQuestTarget=()=>null,getYaw=()=>0,grantPearlSnack=()=>{}}){
- createPearlObservation(scene);
+ const pearlObs=createPearlObservation(scene);pearlObs.root.visible=false;
  const state=new AdventureState(),crystals=[],markers=[],show=createPearlShow(scene);
  const gemGeo=new THREE.OctahedronGeometry(.43),beamGeo=new THREE.CylinderGeometry(.1,.1,6,6);
  let currentPos={...LANDMARKS.bund},lastPaint=0,lastSpring=-10,fireworkTime=0,wasComplete=false,currentPrompt='',panel=null;
@@ -108,7 +108,7 @@ export function createAdventure({scene,world,notify,beep,teleport,setFlying,getF
  document.querySelectorAll('[data-close-panel]').forEach(b=>b.onclick=close);for(const id of ['paint-dialog','map-dialog','race-dialog'])$(id).addEventListener('cancel',e=>{e.preventDefault();close()});
  function launch(view=false){if(view){cancelRace();resume();teleport(SHOW_VIEW);setFlying(false);}setNight();show.start();state.showWatched=true;onProgress();notify('42 秒夜空秀：三点烟花齐射、无人机与楼群联动灯光。暂停菜单可直达观赏点，K 重播。');}
  const worldPromptEl=$('world-prompt');let lastWorldPrompt=null;
- function tick(dt,pos,time,night=false){show.tick(dt,night,time);currentPos=pos;for(const c of crystals){c.group.visible=state.available(c.data);c.group.position.y=c.data.y+Math.sin(time*2+c.data.x)*.18;c.gem.rotation.y=time;c.gem.rotation.z=time*.4;}
+ function tick(dt,pos,time,night=false){show.tick(dt,night,time);currentPos=pos;pearlObs.root.visible=pos.y>=67&&pos.y<=75&&Math.hypot(pos.x-PEARL_DECK.x,pos.z-PEARL_DECK.z)<10;for(const c of crystals){c.group.visible=state.available(c.data);c.group.position.y=c.data.y+Math.sin(time*2+c.data.x)*.18;c.gem.rotation.y=time;c.gem.rotation.z=time*.4;}
   for(const c of state.collectAt(pos)){burst({x:c.x,y:c.y,z:c.z},'#dbff8c',15);beep(1);onProgress();notify(`获得「${c.name}」 · ${state.collected.size} / 5`);hud()}
   if(state.completed&&!wasComplete){wasComplete=true;launch();}
   const race=state.stepRace(dt,pos);if(race?.type==='fall'){teleport(race.point);notify('回到检查点，继续挑战！计时仍在进行。');}if(race?.type==='finish'){setFlying(race.restoreFlight);onProgress();notify(`跑酷完成！${race.time.toFixed(2)} 秒 · 最佳 ${state.bestTimes[race.course].toFixed(2)} 秒`);burst({x:pos.x,y:pos.y+1,z:pos.z},'#9ff4ff',20)}
