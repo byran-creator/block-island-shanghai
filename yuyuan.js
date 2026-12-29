@@ -12,6 +12,17 @@ import {batchMeshes,batchStockSeries,staticMeshes} from './mesh-batch.js';
 import {overlaps} from './world.js';
 import {styleNpc} from './npc-appearance.js';
 import {createYuyuanRickshaws} from './yuyuan-rickshaw.js';
+import {
+ createYuyuanArchitectMaterials,
+ makeTiledBox,
+ buildJiangnanRoof,
+ buildHuxintingOctagonal,
+ addYuyuanGalleryFacade,
+ addHuizhouMatouqiang,
+ buildYuyuanGrandPaifang,
+ addSilkPalaceLantern,
+ addGatewayLanternArch
+} from './yuyuan-architect-3d.js';
 import {YUYUAN,YUYUAN_SHIFT,YUYUAN_BUILDINGS,WATER_CORRIDOR,GARDEN_PONDS,JIUQU_BRIDGE,WATER_GALLERY_BENDS,YUYUAN_WALKS,YUYUAN_STATION_WALK,YUYUAN_STATION_WALK_SOUTH,pathContains,gardenPathContains} from './yuyuan-layout.js';
 export const YUYUAN_RIDDLES=[{question:'两岸不相连，走我能过河。猜一物。',answers:['桥','茶壶','灯笼'],correct:0},{question:'有脚不走路，安睡好帮手。猜一物。',answers:['鱼竿','床','竹子'],correct:1},{question:'白天藏起来，夜里满天开。猜一物。',answers:['小笼包','茶叶','星星'],correct:2}];
 export function createYuyuan({scene,world=null,getVehicles=()=>[],getPos,getState,setView=()=>{},notify=()=>{},pause=()=>{},resume=()=>{},onProgress=()=>{},onEvent=()=>{},getAudio=null,getSound=()=>true,getVolume=()=>.28,deferPondView=false,packStatic=false,simulationInterest=null}){
@@ -107,166 +118,155 @@ export function createYuyuan({scene,world=null,getVehicles=()=>[],getPos,getStat
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),material);
   mesh.position.set(x,y,z);mesh.rotation.y=yaw;mesh.userData.panel=true;root.add(mesh);registerWallTargets([mesh]);return mesh;
  }
- const roofMat=new THREE.MeshLambertMaterial({color:'#374543',side:THREE.DoubleSide}),roofCells=new Map();
- function roof(b,y,scale=1){const rx=(b.rx+1.2)*scale,rz=(b.rz+1.2)*scale,vertices=[];for(const side of [-1,1])for(let j=0;j<5;j++){const a=j/5,c=(j+1)/5,z1=b.z+side*rz*a,z2=b.z+side*rz*c,h=t=>y+2.3*(1-t)+.65*Math.pow(t,7);vertices.push(b.x-rx,h(a),z1,b.x+rx,h(a),z1,b.x-rx,h(c),z2,b.x-rx,h(c),z2,b.x+rx,h(a),z1,b.x+rx,h(c),z2);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.computeVertexNormals();const mesh=new THREE.Mesh(g,roofMat);root.add(mesh);const roofCellKey=`${Math.floor(b.x/84)}:${Math.floor(b.z/84)}`;let cellRoofs=roofCells.get(roofCellKey);if(!cellRoofs)roofCells.set(roofCellKey,cellRoofs=[]);cellRoofs.push(mesh);cube('#927b50',b.x,y+2.32,b.z,rx*2+.4,.14,.18);const eaveGlow=cube('#ffd75a',b.x,y+2.36,b.z,rx*2+.3,.06,.09,true);lights.push(eaveGlow);for(const side of [-1,1]){cube('#74644c',b.x,y+.66,b.z+side*rz,rx*2+.4,.12,.17);const sideEaveZ=cube('#ffc240',b.x,y+.7,b.z+side*rz,rx*2+.3,.06,.09,true);lights.push(sideEaveZ);const sideEaveX=cube('#ffc240',b.x+side*rx,y+.7,b.z,.09,.06,rz*2+.3,true);lights.push(sideEaveX);}for(const sx of [-1,1])for(const sz of [-1,1]){const cornerX=b.x+sx*rx,cornerZ=b.z+sz*rz,tipX=cornerX+sx*.55,tipZ=cornerZ+sz*.55,tipY=y+1.12;const wing=new THREE.Mesh(box,mat('#374543'));wing.position.set((cornerX+tipX)/2,(y+.66+tipY)/2,(cornerZ+tipZ)/2);wing.scale.set(.12,.16,.75);wing.rotation.y=Math.atan2(sz,sx);wing.rotation.z=sx*.28;root.add(wing);cube('#28332c',tipX,tipY+.12,tipZ,.15,.22,.15);const wingGlow=cube('#ffd75a',(cornerX+tipX)/2,(y+.72+tipY)/2,(cornerZ+tipZ)/2,.07,.07,.78,true);wingGlow.rotation.y=Math.atan2(sz,sx);wingGlow.rotation.z=sx*.28;lights.push(wingGlow);const cornerLantern=new THREE.Mesh(new THREE.CylinderGeometry(.16,.18,.35,6),mat('#e83a28',true));cornerLantern.position.set(tipX,tipY-.28,tipZ);root.add(cornerLantern);lanterns.push(cornerLantern);const core=cube('#fff5b8',tipX,tipY-.28,tipZ,.08,.22,.08,true);lights.push(core);cube('#d42d22',tipX,tipY-.52,tipZ,.03,.16,.03);}}
+ const archMats=createYuyuanArchitectMaterials(),roofCells=new Map();
+ function roof(b,y,scale=1,grand=false){
+  buildJiangnanRoof({root,b,y,scale,archMats,roofCells,cube,mat,lights,box,withLanterns:true,grand});
+ }
  const outerWalls=[];
- function solidShopWall(color,x,y,z,w,h,d){
-  outerWalls.push(cube(color,x,y,z,w,h,d));
+ function tiledCube(material,x,y,z,w,h,d,tileU=3.2,tileV=3.2){
+  const m=new THREE.Mesh(makeTiledBox(w,h,d,tileU,tileV),material);
+  m.position.set(x,y,z);root.add(m);return m;
+ }
+ function solidShopWall(materialOrColor,x,y,z,w,h,d){
+  const m=typeof materialOrColor==='string'?cube(materialOrColor,x,y,z,w,h,d):tiledCube(materialOrColor,x,y,z,w,h,d,3.2,3.4);
+  outerWalls.push(m);
   fixtureBounds.push({x,y:y-h/2,z,rx:Math.max(w/2,.22),rz:Math.max(d/2,.22),h});
  }
+ // Realistic Ming-Qing carved casement window: dark reflective glass by default (Photo 1!), warm accent ONLY when specified!
+ function addLatticeWin(x,y,z,w,h,sideZ,isSideX=false,warmAccent=false){
+  const repU=Math.max(1,Math.round(w/1.15)),repV=Math.max(1,Math.round(h/1.25));
+  const q=new THREE.PlaneGeometry(w,h);
+  const uv=q.attributes.uv;
+  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*repU,uv.getY(i)*repV);
+  const rot=isSideX?(sideZ>0?Math.PI/2:-Math.PI/2):(sideZ>0?0:Math.PI);
+  const nx=isSideX?sideZ:0,nz=isSideX?0:sideZ;
+  const md=new THREE.Mesh(q,archMats.winDay);
+  md.position.set(x+nx*.045,y,z+nz*.045);md.rotation.y=rot;root.add(md);outerWalls.push(md);
+  const mn=new THREE.Mesh(q.clone(),warmAccent?archMats.winNightWarm:archMats.winNightDark);
+  mn.position.set(x+nx*.062,y,z+nz*.062);mn.rotation.y=rot;root.add(mn);lights.push(mn);
+ }
+ const matouIds=new Set(['huabao-lou','tianyu-lou','shanghai-hotel','lubolang','old-city-west','old-city-east','old-city-south']);
   for(const b of YUYUAN_BUILDINGS){
    if(b.id==='huxinting'){
-    // Single-tier delicate open classical lakeside tea pavilion on Nine-turn Bridge (开放式水榭茶亭)
-    cube('#7a5638',b.x,25.88,b.z,7.8,.26,7.8);
-    cube('#5e3f26',b.x,25.68,b.z,8.1,.16,8.1);
-    for(const sx of [-1,1])for(const sz of [-1,1]){
-     const px=b.x+sx*(b.rx-.35), pz=b.z+sz*(b.rz-.35);
-     cube('#858a7e',px,23.5,pz,.58,5.0,.58);
-     cube('#822e23',px,28,pz,.28,3.6,.28);
-     cube('#6a241b',px,26.25,pz,.42,.5,.42);
-     fixtureBounds.push({x:px,z:pz,rx:.28,rz:.28,y:26,h:3.6});
-    }
-    roof(b,26+1*4,.96);
-    for(const side of [-1,1]){
-     cube('#6e462d',b.x,26.65,b.z+side*(b.rz-.22),b.rx*2-.7,.5,.1);
-     cube('#573520',b.x,26.96,b.z+side*(b.rz-.22),b.rx*2-.5,.08,.14);
-     fixtureBounds.push({x:b.x,z:b.z+side*(b.rz-.22),rx:b.rx-.35,rz:.18,y:26,h:1.1});
-    }
-    cube('#2e2118',b.x,29.7,b.z,0.024,0.76,0.024);
-    cube('#e5a93b',b.x,29.34,b.z,0.06,0.04,0.06,true);
-    const pavilionLantern=new THREE.Mesh(new THREE.CylinderGeometry(.18,.22,.45,8),mat('#e83a28',true));
-    pavilionLantern.position.set(b.x,29.1,b.z);root.add(pavilionLantern);lanterns.push(pavilionLantern);
+    buildHuxintingOctagonal({root,b,archMats,roofCells,cube,mat,lights,box,fixtureBounds,outerWalls});
     continue;
    }
    if(b.historic==='sansui'){
-    // 三穗堂: 乾隆五开间宽敞宏丽正堂 (粉墙青砖基座、落地雕花长窗、高敞朱红立柱)
-    outerWalls.push(cube('#edebe2',b.x,27.9,b.z,b.rx*2-.1,3.8,b.rz*2-.1));
-    outerWalls.push(cube('#636964',b.x,26.35,b.z,b.rx*2+.08,.7,b.rz*2+.08));
+    outerWalls.push(tiledCube(archMats.whitewash,b.x,27.9,b.z,b.rx*2-.1,3.8,b.rz*2-.1,3.2,3.8));
     for(const sx of [-1,1])for(const sz of [-1,1]){
-     cube('#78261e',b.x+sx*(b.rx-.2),28.2,b.z+sz*(b.rz-.2),.3,4.2,.3);
-     cube('#4a1611',b.x+sx*(b.rx-.2),26.35,b.z+sz*(b.rz-.2),.42,.5,.42);
+     cube('#82241b',b.x+sx*(b.rx-.18),28.1,b.z+sz*(b.rz-.18),.34,4.0,.34);
+     cube('#e2ddd0',b.x+sx*(b.rx-.18),26.28,b.z+sz*(b.rz-.18),.48,.48,.48);
     }
-    for(let xx=b.x-b.rx+1.0;xx<=b.x+b.rx-1.0;xx+=1.5){
-     cube('#503825',xx,27.8,b.z-b.rz-.04,.14,3.2,.12);
-     cube('#f2eee4',xx,27.8,b.z-b.rz-.02,1.3,2.4,.03);
-     for(const dy of [-.7,0,.7])cube('#d4b476',xx,27.8+dy,b.z-b.rz-.01,1.3,.04,.04);
-    }
-    roof(b,26+1*4,1.06);
-    board('三穗堂 · 乾隆名堂',b.x,30.3,b.z-b.rz-.15,3.6,.75,0);
+    addLatticeWin(b.x,27.9,b.z-b.rz-.04,b.rx*1.5,2.4,-1,false,true);
+    roof(b,26+1*4,1.06,true);
+    board('三穗堂 · 乾隆名堂',b.x,30.2,b.z-b.rz-.18,3.6,.75,0);
     continue;
    }
    if(b.historic==='yangshan'){
-    // 仰山堂与卷雨楼: 二层临水观山名楼 (一层仰山面水、二层卷雨倚假山、双层回廊)
-    outerWalls.push(cube('#edebe2',b.x,27.9,b.z,b.rx*2-.1,3.8,b.rz*2-.1));
-    outerWalls.push(cube('#edebe2',b.x,31.9,b.z,b.rx*2-.2,3.8,b.rz*2-.2));
-    outerWalls.push(cube('#636964',b.x,26.3,b.z,b.rx*2+.08,.6,b.rz*2+.08));
+    outerWalls.push(tiledCube(archMats.whitewash,b.x,27.9,b.z,b.rx*2-.1,3.8,b.rz*2-.1,3.2,3.8));
+    outerWalls.push(tiledCube(archMats.whitewash,b.x,31.9,b.z,b.rx*2-.2,3.8,b.rz*2-.2,3.2,3.8));
+    addLatticeWin(b.x,27.9,b.z-b.rz-.04,b.rx*1.4,2.2,-1,false,false);
+    addLatticeWin(b.x,31.9,b.z-b.rz-.08,b.rx*1.4,2.1,-1,false,true);
     cube('#704529',b.x,26.65,b.z+b.rz-.15,b.rx*2-.6,.5,.18);
     cube('#8a2a22',b.x,30.2,b.z,b.rx*2+.3,.14,b.rz*2+.3);
     cube('#7a241c',b.x,30.7,b.z-b.rz-.15,b.rx*2+.3,.8,.08);
-    roof(b,26+1*4,1.15);
-    roof(b,26+2*4,.98);
-    board('仰山堂 · 卷雨楼',b.x,34.2,b.z-b.rz-.2,3.8,.75,0);
+    roof(b,26+1*4,1.15,false);
+    roof(b,26+2*4,.98,true);
+    board('仰山堂 · 卷雨楼',b.x,34.2,b.z-b.rz-.22,3.8,.75,0);
     continue;
    }
    if(b.historic==='dianchun'){
-    // 点春堂: 小刀会起义指挥所旧址 (重檐朱柱、古戏台对景、肃穆大堂)
-    outerWalls.push(cube('#e8e5dc',b.x,27.9,b.z,b.rx*2-.1,3.8,b.rz*2-.1));
-    outerWalls.push(cube('#636964',b.x,26.3,b.z,b.rx*2+.08,.6,b.rz*2+.08));
-    for(const sx of [-1,1])cube('#802820',b.x+sx*(b.rx-.25),28.2,b.z-b.rz-.1,.32,4.2,.32);
-    roof(b,26+1*4,1.08);
-    board('点春堂 · 小刀会旧址',b.x,30.2,b.z-b.rz-.18,3.8,.75,0);
+    outerWalls.push(tiledCube(archMats.whitewash,b.x,27.9,b.z,b.rx*2-.1,3.8,b.rz*2-.1,3.2,3.8));
+    for(const sx of [-1,1]){
+     cube('#82241b',b.x+sx*(b.rx-.22),28.1,b.z-b.rz-.1,.36,4.0,.36);
+     cube('#e2ddd0',b.x+sx*(b.rx-.22),26.28,b.z-b.rz-.1,.50,.48,.50);
+    }
+    addLatticeWin(b.x,27.9,b.z-b.rz-.04,b.rx*1.4,2.3,-1,false,false);
+    roof(b,26+1*4,1.08,true);
+    board('点春堂 · 小刀会旧址',b.x,30.2,b.z-b.rz-.20,3.8,.75,0);
     continue;
    }
    if(b.historic==='yuhua'){
-    // 玉华堂: 潘允端明代书斋 (冰裂长窗对景玉玲珑名石)
-    outerWalls.push(cube('#f0ede4',b.x,27.9,b.z,b.rx*2-.1,3.8,b.rz*2-.1));
-    cube('#503825',b.x,27.8,b.z-b.rz-.04,b.rx*2-.6,3.0,.08);
-    for(let xx=b.x-b.rx+.9;xx<=b.x+b.rx-.9;xx+=1.4){
-     cube('#f5f2e8',xx,27.8,b.z-b.rz-.02,1.2,2.2,.02);
-     cube('#4a3321',xx,27.8,b.z-b.rz-.01,1.2,.04,.03);
-     cube('#4a3321',xx,27.4,b.z-b.rz-.01,.04,1.2,.03);
-    }
-    roof(b,26+1*4,1.02);
-    board('玉华堂 · 明代书斋',b.x,29.9,b.z-b.rz-.15,3.6,.75,0);
+    outerWalls.push(tiledCube(archMats.whitewash,b.x,27.9,b.z,b.rx*2-.1,3.8,b.rz*2-.1,3.2,3.8));
+    addLatticeWin(b.x,27.9,b.z-b.rz-.04,b.rx*1.5,2.4,-1,false,true);
+    roof(b,26+1*4,1.02,false);
+    board('玉华堂 · 明代书斋',b.x,29.9,b.z-b.rz-.18,3.6,.75,0);
     continue;
    }
    if(b.historic==='wangjiang'){
-    // 望江亭: 张南阳大假山绝顶四角攒尖古亭
-    roof(b,26+1*4,.94);
+    roof(b,26+1*4,.94,true);
     board('大假山 · 望江亭',b.x,34.8,b.z-b.rz-.15,3.0,.68,0);
     continue;
    }
-   const wallCol=b.id==='shanghai-hotel'?'#8d3c30':b.id==='huabao-lou'?'#7d2a24':(['#804432','#5a4233','#3f4c44','#783a2d','#8c5c36'][Math.abs(Math.round(b.x+b.z))%5]);
+   const bSeed=Math.abs(Math.round(b.x*17+b.z*31));
+   // Alternate high-contrast Jiangnan Whitewash Plaster (粉墙) & Rich Carved Mahogany Timber along street (Photo 1 & 2!)
+   const wallMat=(bSeed%3===0)?archMats.whitewash:((b.id==='shanghai-hotel'||b.id==='huabao-lou'||b.id==='lubolang'||b.id==='tianyu-lou')?archMats.timberCrimson:archMats.timberWalnut);
    const doorEast=[-107,8].includes(b.x),doorWest=[-86,25].includes(b.x)||b.id==='lubolang',doorNorth=b.z===271,doorSouth=b.id==='tea-gallery';
-   const topY=26+b.levels*4,wt=.42,inset=.16,upperWallCol=wallCol,timberCol='#4a2e1f',plinthCol='#5d615e';
+   const wt=.42,inset=.16,timberCol='#4a2414',plinthCol='#6b706d';
    for(const sx of [-1,1])for(const sz of [-1,1]){
-    outerWalls.push(cube(timberCol,b.x+sx*(b.rx-inset),26+b.levels*2,b.z+sz*(b.rz-inset),.34,b.levels*4,.34));
+    outerWalls.push(cube('#6e2017',b.x+sx*(b.rx-inset),26+b.levels*2,b.z+sz*(b.rz-inset),.40,b.levels*4,.40));
+    outerWalls.push(cube('#d6a442',b.x+sx*(b.rx-inset),26+b.levels*4-.25,b.z+sz*(b.rz-inset),.46,.14,.46));
    }
    for(const side of [-1,1]){
     const wx=b.x+side*(b.rx-inset),isDoorSide=(side===1&&doorEast)||(side===-1&&doorWest);
     if(isDoorSide){
      const flankLen=Math.max(0.4,b.rz-1.65);
-     for(const fz of [b.z-b.rz+flankLen/2,b.z+b.rz-flankLen/2])solidShopWall(wallCol,wx,27.5,fz,wt,3,flankLen);
-     solidShopWall(wallCol,wx,29.5,b.z,wt,1,b.rz*2+.1);
-     outerWalls.push(cube(timberCol,wx,29.1,b.z,wt,.22,3.4));
+     for(const fz of [b.z-b.rz+flankLen/2,b.z+b.rz-flankLen/2])solidShopWall(wallMat,wx,27.5,fz,wt,3,flankLen);
+     solidShopWall(wallMat,wx,29.5,b.z,wt,1,b.rz*2+.1);
+     outerWalls.push(cube(timberCol,wx,29.1,b.z,wt,.24,3.4));
     }else{
-     solidShopWall(wallCol,wx,28,b.z,wt,4,b.rz*2+.1);
+     solidShopWall(wallMat,wx,28,b.z,wt,4,b.rz*2+.1);
      outerWalls.push(cube(plinthCol,wx,26.27,b.z,wt+.1,.54,b.rz*2+.14));
     }
     if(b.levels>1){
-     solidShopWall(upperWallCol,wx,30+(b.levels-1)*2,b.z,wt,(b.levels-1)*4,b.rz*2+.06);
-     for(let lv=1;lv<b.levels;lv++)outerWalls.push(cube(timberCol,wx,26+lv*4,b.z,wt+.08,.28,b.rz*2+.14));
-    }
-    const roofR=(b.rz+1.2)*.96;
-    for(let k=0;k<4;k++){
-     const capZ=b.rz*(1-k*.24),t=Math.min(1,capZ/roofR),h=Math.max(.3,2.3*(1-t)+.65*Math.pow(t,7)-.06);
-     outerWalls.push(cube(upperWallCol,wx,topY+h/2,b.z,wt,h,capZ*2));
-     outerWalls.push(cube('#374543',wx,topY+h+.04,b.z,wt+.08,.08,capZ*2+.12));
+     solidShopWall(wallMat,wx,30+(b.levels-1)*2,b.z,wt,(b.levels-1)*4,b.rz*2+.06);
+     for(let lv=1;lv<b.levels;lv++)outerWalls.push(cube(timberCol,wx,26+lv*4,b.z,wt+.10,.28,b.rz*2+.14));
+     // True 3D projecting pierced carved rosewood balconies, hanging lotus pendants & relief bays on street-facing walls!
+     if(isDoorSide){
+      for(let lv=2;lv<=b.levels;lv++){
+       addYuyuanGalleryFacade({root,b,archMats,cube,lights,outerWalls,side,isSideX:true,level:lv,seed:bSeed+lv*7});
+      }
+     }
     }
    }
    for(const side of [-1,1]){
     const wz=b.z+side*(b.rz-inset),isDoorSide=(side===-1&&doorNorth)||(side===1&&doorSouth);
     if(isDoorSide){
      const flankW=Math.max(0.4,b.rx-1.65);
-     for(const sign of [-1,1])solidShopWall(wallCol,b.x+sign*(b.rx-flankW/2),27.5,wz,flankW,3,wt);
-     solidShopWall(wallCol,b.x,29.5,wz,b.rx*2+.1,1,wt);
-     outerWalls.push(cube(timberCol,b.x,29.1,wz,3.4,.22,wt));
+     for(const sign of [-1,1])solidShopWall(wallMat,b.x+sign*(b.rx-flankW/2),27.5,wz,flankW,3,wt);
+     solidShopWall(wallMat,b.x,29.5,wz,b.rx*2+.1,1,wt);
+     outerWalls.push(cube(timberCol,b.x,29.1,wz,3.4,.24,wt));
     }else{
-     solidShopWall(wallCol,b.x,28,wz,b.rx*2+.1,4,wt);
+     solidShopWall(wallMat,b.x,28,wz,b.rx*2+.1,4,wt);
      outerWalls.push(cube(plinthCol,b.x,26.27,wz,b.rx*2+.14,.54,wt+.1));
     }
     if(b.levels>1){
-     solidShopWall(upperWallCol,b.x,30+(b.levels-1)*2,wz,b.rx*2+.06,(b.levels-1)*4,wt);
-     for(let lv=1;lv<b.levels;lv++)outerWalls.push(cube(timberCol,b.x,26+lv*4,wz,b.rx*2+.14,.28,wt+.08));
+     solidShopWall(wallMat,b.x,30+(b.levels-1)*2,wz,b.rx*2+.06,(b.levels-1)*4,wt);
+     for(let lv=1;lv<b.levels;lv++)outerWalls.push(cube(timberCol,b.x,26+lv*4,wz,b.rx*2+.14,.28,wt+.10));
     }
    }
    for(let level=1;level<=b.levels;level++){
     outerWalls.push(cube('#483223',b.x,26+level*4-.16,b.z,b.rx*2-.3,.32,b.rz*2-.3));
-    roof(b,26+level*4,level===b.levels?.96:1.1);
+    roof(b,26+level*4,level===b.levels?.98:1.10,level===b.levels);
    }
+   if(matouIds.has(b.id))addHuizhouMatouqiang({root,b,archMats,cube,outerWalls});
+   // Ground-floor boutique windows (warm inviting ground-level glow, varied slightly!)
    for(const side of [-1,1]){
-    const outerZ=b.z+side*(b.rz+.06),isDoorSide=(side===-1&&doorNorth)||(side===1&&doorSouth);
+    const outerZ=b.z+side*(b.rz+.04),isDoorSide=(side===-1&&doorNorth)||(side===1&&doorSouth);
     for(let x=b.x-b.rx+1.2;x<=b.x+b.rx-1.2;x+=2.0){
      if(isDoorSide&&Math.abs(x-b.x)<1.65)continue;
-     outerWalls.push(cube('#593e2b',x,27.55,outerZ,.96,1.82,.06));
-     const winGlow=cube('#ffba54',x,27.55,outerZ+side*.035,.82,1.58,.02,true);
-     lights.push(winGlow);
-     outerWalls.push(cube('#d3ba77',x,27.55,outerZ+side*.05,.045,1.58,.03));
-     outerWalls.push(cube('#d3ba77',x,27.55,outerZ+side*.05,.82,.045,.03));
+     const warm1F=((Math.abs(Math.round(x*13+b.z))%10)<6);
+     addLatticeWin(x,27.6,outerZ,1.05,1.82,side,false,warm1F);
     }
    }
-   if(b.levels>=2)for(const side of [-1,1]){
-    outerWalls.push(cube('#8c5b32',b.x,30.05,b.z+side*(b.rz+.35),b.rx*2+.7,.12,.65));
-    outerWalls.push(cube('#76502c',b.x,30.9,b.z+side*(b.rz+.6),b.rx*2+.7,.09,.09));
-    for(let x=b.x-b.rx;x<=b.x+b.rx;x+=1.2)outerWalls.push(cube('#76502c',x,30.5,b.z+side*(b.rz+.6),.08,.75,.07));
-    const upperWin=cube('#ffba54',b.x,31.6,b.z+side*(b.rz+.07),b.rx*2-1.8,1.35,.02,true);lights.push(upperWin);
-   }
-   if(b.levels>=3)for(const side of [-1,1]){
-    outerWalls.push(cube('#8c5b32',b.x,34.05,b.z+side*(b.rz+.35),b.rx*2+.5,.12,.65));
-    const topWin=cube('#ffba54',b.x,35.6,b.z+side*(b.rz+.07),b.rx*2-1.8,1.35,.02,true);lights.push(topWin);
+   // 2F & 3F North/South lakeside & plaza facades with true 3D projecting pierced carved galleries!
+   for(let lv=2;lv<=b.levels;lv++){
+    for(const side of [-1,1]){
+     addYuyuanGalleryFacade({root,b,archMats,cube,lights,outerWalls,side,isSideX:false,level:lv,seed:bSeed+lv*11+side});
+    }
    }
   }
-  board('湖心亭',-46,30.3,178-2.65,2.6,.6);board('南翔小笼',-26,30,264.5,5.5,.9,Math.PI);board('江南手作',-62,30,264.5,5.5,.9,Math.PI);board('九曲桥',-65,28,173,3.4,.7,Math.PI/2);
+  board('湖心亭',-46,29.55,178-3.15,2.6,.62,Math.PI);board('湖心亭',-46,29.55,178+3.15,2.6,.62,0);board('南翔小笼',-26,30,264.5,5.5,.9,Math.PI);board('江南手作',-62,30,264.5,5.5,.9,Math.PI);board('九曲桥',-65,28,173,3.4,.7,Math.PI/2);
  const wayfinding=createYuyuanWayfinding();wayfinding.position.set(-35,26,10);root.add(wayfinding);
  board('华宝楼 · 百年商厦',-86,36.8,165.72,5.5,.9,Math.PI);board('天裕楼 · 豫园名阁',8,36.8,165.72,5.5,.9,Math.PI);board('和丰楼 · 美食雅集',8,32.8,183.72,5.5,.9,Math.PI);
  board('上海老饭店 · 百年名筵',8,36.8,197.72,5.5,.9,Math.PI);board('宁波汤团店 · 经典名点',8,32.8,215.72,5.5,.9,Math.PI);board('老庙黄金 · 百年祥瑞',8,32.8,247.72,5.5,.9,Math.PI);
@@ -274,17 +274,34 @@ export function createYuyuan({scene,world=null,getVehicles=()=>[],getPos,getStat
  board('大假山 · 望江亭',-72,30.5,220.8,4.5,.8);board('穿云龙墙 · 粉墙竹影',-62,29.8,217.2,4.2,.7);board('江南名石 · 玉玲珑',-36,29,244.5,4,.7);
  // Signature Huxinting & Lubolang waterside terrace cyan glow (水上露台水线蓝光 - 参考图 user_huxinting_night_water.png)
  for(const [wx,wz,ww,wd] of [[-46,178-2.6,5.4,.08],[-46,178+2.6,5.4,.08],[-46-2.6,178,.08,5.4],[-46+2.6,178,.08,5.4],[-20,188-4.1,10.2,.08],[-20-5.1,188,.08,8.2]]){const wg=cube('#2cb8ff',wx,22.35,wz,ww,.06,wd,true);lights.push(wg);}
- // Grand North Entrance Stone Paifang (豫园北门石木牌坊 - bazaar_gate.jpg)
+ // Grand North Entrance 3-Tier Imperial Ming-Qing Paifang + Whitewashed Garden Wall (豫园北门三楼冲天大牌坊)
  const gateX=-46.5,gateZ=149.2;
- for(const px of [gateX-3.8,gateX-1.6,gateX+1.6,gateX+3.8]){cube('#7b756b',px,26.3,gateZ,.55,.6,.55);cube('#653e2d',px,29.2,gateZ,.28,5.2,.28);fixtureBounds.push({x:px,z:gateZ,rx:.28,rz:.28,y:26,h:5.2});}
- cube('#5c3727',gateX,31.4,gateZ,8.4,.32,.36);cube('#5c3727',gateX,29.8,gateZ,8.4,.22,.26);
- for(const [cx,w,yLevel] of [[gateX,4.2,32.4],[gateX-2.7,2.8,31.2],[gateX+2.7,2.8,31.2]]){cube('#364940',cx,yLevel,gateZ,w,.22,.9);for(const sx of [-1,1]){const tip=cube('#364940',cx+sx*(w/2+.22),yLevel+.18,gateZ,.28,.14,.8);tip.rotation.z=sx*.35;cube('#23322a',cx+sx*(w/2+.32),yLevel+.32,gateZ,.14,.2,.14);}}
- board('豫园 · 海上名园',gateX,30.6,gateZ-.24,3.4,.72,Math.PI);
+ buildYuyuanGrandPaifang({root,gateX,gateZ,archMats,roofCells,cube,mat,board,lights,box,fixtureBounds,outerWalls});
  const waterArt=createYuyuanWater(root,{ponds:GARDEN_PONDS,deferView:deferPondView}),localPos=()=>({...getPos(),z:getPos().z-YUYUAN_SHIFT});
  const gates=createYuyuanGates(root,{cube,mat,getPos:localPos,onProgress,onEvent});
  board('内园检票 · V',-35,31.9,193.88,2.5,.48);board('内园检票 · V',-75.12,31.9,205,2.5,.48,-Math.PI/2);
- // Curve-following bridge posts sit outside its three-block walking deck.
- for(let i=1;i<JIUQU_BRIDGE.length;i++){const a=JIUQU_BRIDGE[i-1],b=JIUQU_BRIDGE[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]),dx=(b[0]-a[0])/length,dz=(b[1]-a[1])/length;for(let d=0;d<=length;d+=1.5)for(const side of [-1,1]){const x=a[0]+dx*d+dz*side*1.3,z=a[1]+dz*d-dx*side*1.3;if(Math.abs(x-WATER_CORRIDOR.x)<WATER_CORRIDOR.width/2+.3&&z>=WATER_CORRIDOR.z1&&z<=WATER_CORRIDOR.z2||pathContains(x,z,JIUQU_BRIDGE,1.05)||Math.abs(x+46)<4.5&&Math.abs(z-178)<4.5)continue;cube('#806a48',x,26.4,z,.09,.8,.09);fixtureBounds.push({x,z,rx:.05,rz:.05,y:26,h:.8});}for(const side of [-1,1])for(let d=.25;d<length;d+=.5){const x=a[0]+dx*d+dz*side*1.3,z=a[1]+dz*d-dx*side*1.3;if(Math.abs(x-WATER_CORRIDOR.x)<WATER_CORRIDOR.width/2+.3&&z>=WATER_CORRIDOR.z1&&z<=WATER_CORRIDOR.z2||pathContains(x,z,JIUQU_BRIDGE,1.05)||Math.abs(x+46)<4.5&&Math.abs(z-178)<4.5)continue;const m=cube('#8e7855',x,26.77,z,.53,.065,.07);m.rotation.y=-Math.atan2(dz,dx);fixtureBounds.push({x,z,rx:dx?.265:.035,rz:dx?.035:.265,y:26.72,h:.1});}}
+ // Authentic Shanghai Nine-Turn Bridge Carved White-Granite Balustrades & Lotus-Bud Posts (九曲桥汉白玉雕花栏杆 + 望柱莲花头)
+ for(let i=1;i<JIUQU_BRIDGE.length;i++){
+  const a=JIUQU_BRIDGE[i-1],b=JIUQU_BRIDGE[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]),dx=(b[0]-a[0])/length,dz=(b[1]-a[1])/length;
+  for(let d=0;d<=length;d+=1.5)for(const side of [-1,1]){
+   const x=a[0]+dx*d+dz*side*1.3,z=a[1]+dz*d-dx*side*1.3;
+   if(Math.abs(x-WATER_CORRIDOR.x)<WATER_CORRIDOR.width/2+.3&&z>=WATER_CORRIDOR.z1&&z<=WATER_CORRIDOR.z2||pathContains(x,z,JIUQU_BRIDGE,1.05)||Math.abs(x+46)<4.5&&Math.abs(z-178)<4.5)continue;
+   cube('#ded8ca',x,26.44,z,.14,.88,.14);
+   cube('#ece7db',x,26.94,z,.19,.10,.19);
+   cube('#e4ded0',x,27.05,z,.11,.13,.11); // Carved lotus-bud post finial (莲花望柱头)
+   fixtureBounds.push({x,z,rx:.05,rz:.05,y:26,h:.8});
+  }
+  for(const side of [-1,1])for(let d=.25;d<length;d+=.5){
+   const x=a[0]+dx*d+dz*side*1.3,z=a[1]+dz*d-dx*side*1.3;
+   if(Math.abs(x-WATER_CORRIDOR.x)<WATER_CORRIDOR.width/2+.3&&z>=WATER_CORRIDOR.z1&&z<=WATER_CORRIDOR.z2||pathContains(x,z,JIUQU_BRIDGE,1.05)||Math.abs(x+46)<4.5&&Math.abs(z-178)<4.5)continue;
+   const yaw=-Math.atan2(dz,dx);
+   const topRail=cube('#eae5d8',x,26.80,z,.53,.09,.11);topRail.rotation.y=yaw;
+   const botCurb=cube('#c8c1b2',x,26.12,z,.53,.14,.12);botCurb.rotation.y=yaw;
+   const panel=cube('#d8d2c3',x,26.46,z,.46,.42,.05);panel.rotation.y=yaw;
+   const coveGlow=cube('#ffcb6b',x,26.72,z,.50,.035,.04,true);coveGlow.rotation.y=yaw;lights.push(coveGlow);
+   fixtureBounds.push({x,z,rx:dx?.265:.035,rz:dx?.035:.265,y:26.72,h:.1});
+  }
+ }
 
  const stockSeries=[];
  const batchGoods=(goodsMap,prefix)=>{
@@ -334,46 +351,30 @@ export function createYuyuan({scene,world=null,getVehicles=()=>[],getPos,getStat
   return false;
  }
 
- // Spaced traditional glowing lanterns with suspension cables & drop wires (商街与湖心亭上空共享材质轻量化宫灯天幕)
- const CABLE_Y=30.6;
- const sharedTopCapGeo=new THREE.CylinderGeometry(0.168,0.208,0.048,6);
- const sharedBotCapGeo=new THREE.CylinderGeometry(0.192,0.144,0.048,6);
- const sharedInnerGeo=new THREE.SphereGeometry(0.28,6,4);
- const sharedOuterGeo=new THREE.SphereGeometry(0.40,6,4);
- const sharedWaistGeo=new THREE.TorusGeometry(0.336,0.024,3,8);
- const sharedTasselGeo=new THREE.CylinderGeometry(0.028,0.06,0.248,5);
- const sharedLanternMat=new THREE.MeshLambertMaterial({color:'#e53935',emissive:'#d84315',transparent:true,opacity:0.6,depthWrite:false});
+ // Keep overhead street sky canyons WIDE OPEN for dramatic interlocking crescent eaves (Photo 1 & 2)!
+ // Place refined silk palace lanterns along side eaves rather than blocking the central street sky with black wires!
  const lanternSkins=[];
-
- function hangingLantern(x,y,z,size=0.40){
-  cube('#2d2118',x,(CABLE_Y+y+size*0.52)/2,z,0.024,CABLE_Y-(y+size*0.52),0.024);
-  cube('#c89c38',x,y+size*0.58,z,0.065,0.045,0.065,true);
-  cube('#423528',x,y+size*0.72,z,0.038,size*0.55,0.038);
-  const topCap=new THREE.Mesh(sharedTopCapGeo,mat('#2b2016'));
-  topCap.position.set(x,y+size*0.52,z);root.add(topCap);
-  const innerCore=new THREE.Mesh(sharedInnerGeo,mat('#ffe066',true));
-  innerCore.scale.set(0.78,1.15,0.78);innerCore.position.set(x,y,z);root.add(innerCore);lights.push(innerCore);
-  const outerSkin=new THREE.Mesh(sharedOuterGeo,sharedLanternMat);
-  outerSkin.scale.set(0.85,1.25,0.85);outerSkin.position.set(x,y,z);root.add(outerSkin);
-  const waistHoop=new THREE.Mesh(sharedWaistGeo,mat('#e5a93b',true));
-  waistHoop.rotation.x=Math.PI/2;waistHoop.position.set(x,y,z);root.add(waistHoop);
-  const botCap=new THREE.Mesh(sharedBotCapGeo,mat('#2b2016'));
-  botCap.position.set(x,y-size*0.62,z);root.add(botCap);
-  const tassel=new THREE.Mesh(sharedTasselGeo,mat('#f0b840',true));
-  tassel.position.set(x,y-size*1.02,z);root.add(tassel);
-  lanternSkins.push(outerSkin);
- }
- const lanternSpans=[
-  ...[156,168,180,192,204,216,228,240,252,264].map(z=>({x1:-105,x2:-86,z,step:4.8})),
-  ...[156,168,180,192,204,216,228,240,252,264].map(z=>({x1:7,x2:26,z,step:4.8})),
-  ...[166,178,190].map(z=>({x1:-54,x2:-38,z,step:4.8}))
+ const eaveLanternPositions=[
+  // West street side eaves (tucked cleanly beside cantilevered balconies, leaving center street sky open!)
+  ...[156,168,180,192,204,216,228,240,252].flatMap(z=>[[-100.8,29.35,z,'crimson'],[-92.2,29.35,z,'amber']]),
+  // East street side eaves
+  ...[164,176,188,200,212,224,236,248].flatMap(z=>[[13.2,29.35,z,'crimson'],[19.8,29.35,z,'amber']])
  ];
- for(const {x1,x2,z,step} of lanternSpans){
-  const cx=(x1+x2)/2,len=Math.abs(x2-x1);
-  cube('#281f18',cx,CABLE_Y,z,len,0.035,0.035);
-  for(let x=x1+step/2;x<=x2;x+=step){
-   hangingLantern(x,29.15,z,0.40);
-  }
+ for(const [lx,ly,lz,variant] of eaveLanternPositions){
+  addSilkPalaceLantern({root,x:lx,y:ly,z:lz,archMats,cube,lights,variant,scale:1.05});
+ }
+ // Option C: Full-Street Elevated Festive Jewel-Tone Silk Palace Lantern Canopy (豫园灯会全街高挑多彩丝绸宫灯华盖!)
+ const gatewayArches=[
+  // West Street full festive canopy (8 high-altitude arches spaced 12-14m apart)
+  ...[160,174,188,202,216,230,242,254].map((z,i)=>({x1:-101.2,x2:-91.8,y:32.95,z,sag:.88,pattern:i})),
+  // East Street full festive canopy (7 high-altitude arches)
+  ...[166,180,194,208,222,236,248].map((z,i)=>({x1:12.6,x2:20.4,y:32.75,z,sag:.82,pattern:i+1})),
+  // North Paifang Grand Welcome Arches
+  {x1:-51.4,x2:-41.6,y:31.95,z:152,sag:.86,pattern:2},
+  {x1:-51.4,x2:-41.6,y:31.95,z:158,sag:.82,pattern:0}
+ ];
+ for(const arch of gatewayArches){
+  addGatewayLanternArch({root,...arch,archMats,cube,mat,lights,box});
  }
 
  const rickshaws=createYuyuanRickshaws({scene,root,getPos:localPos,setView,place:p=>{Object.assign(getPos(),{...p,z:p.z+YUYUAN_SHIFT});},notify,onEvent,getAudio,getSound,getVolume,getPedestrians:()=>actors,simulationInterest});
@@ -403,7 +404,7 @@ export function createYuyuan({scene,world=null,getVehicles=()=>[],getPos,getStat
  lights.splice(0,lights.length,...batchedLights);
  const batchedLanterns=registerWallTargets(batchMeshes(root,lanterns,'yuyuan-night-lanterns',glowPalette,false,96));
  lanterns.splice(0,lanterns.length,...batchedLanterns);
- const batchedSkins=batchMeshes(root,lanternSkins,'yuyuan-lantern-skins',new Set([sharedLanternMat]),false,96);
+ const batchedSkins=lanternSkins.length?batchMeshes(root,lanternSkins,'yuyuan-lantern-skins',null,false,96):[];
  lanternSkins.splice(0,lanternSkins.length,...batchedSkins);
  if(packStatic){
   for(const child of root.children){
@@ -524,6 +525,14 @@ export function createYuyuan({scene,world=null,getVehicles=()=>[],getPos,getStat
  }
  $('yuyuan-close').onclick=close;$('yuyuan-dialog').addEventListener('cancel',e=>{e.preventDefault();close();});
  let lastNightState=null;
+ function setNight(night){
+  const isNight=Boolean(night);
+  if(isNight===lastNightState)return;
+  lastNightState=isNight;
+  for(const l of lights)l.visible=isNight;
+  for(const l of lanterns)l.material=mat(isNight?'#ffc477':'#c17d57',isNight);
+  streetArt.setNight?.(isNight);
+ }
 
  // Comprehensive Solid Buildings Collision (建筑防穿模：商铺外墙、侧墙与背墙坚实防穿模、开敞门洞通畅、历史名堂全封闭防穿模)
  function buildingRoofFloor(x, lz, refY = getPos?.()?.y){
@@ -571,5 +580,5 @@ export function createYuyuan({scene,world=null,getVehicles=()=>[],getPos,getStat
   return false;
  }
 
- return {root,actors,shopArt,streetArt,rickshaws,cullView,isRiding:()=>rickshaws.isRiding(),cameraPose:(yaw,pitch)=>rickshaws.cameraPose(yaw,pitch),vendors:(streetArt.vendors??[]).map(v=>({...v,position:{x:v.position.x,y:v.position.y,z:v.position.z+YUYUAN_SHIFT},root:{position:{x:v.position.x,y:v.position.y,z:v.position.z+YUYUAN_SHIFT}}})),gardenArt,classicArt,waterArt,gates,visitors,crowd,get inventory(){return {...collectibles};},use,close,isPanelOpen:()=>panel,floorAt:(x,z)=>{const lz=z-YUYUAN_SHIFT;if(x<-135||x>40||lz<140||lz>290)return null;return moonBridgeFloor(x,lz)??galleryFloor(x,lz,.29)??buildingRoofFloor(x,lz);},collides:(x,y,z)=>{if(y<21||y>45)return false;const lz=z-YUYUAN_SHIFT;if(x<-135||x>40||lz<140||lz>290)return false;if(galleryFloor(x,lz)!==null)return false;return gates.collides(x,y,lz)||buildingCollides(x,y,lz)||collidesFixtures(x,y,lz);},tick(dt,{night=false,keys=new Set(),camera=null,highView=false,isMobile=false}={}){elapsed+=dt;if(camera)cullView(camera,highView,isMobile);const lp=localPos(),nearDistrict=dt<=0||(!lastFarCull&&(Math.max(-95-lp.x,lp.x-25,0)**2+Math.max(150-lp.z,lp.z-280,0)**2)<=10000);if(nearDistrict||dt<=0||rickshaws.isRiding()){gates.tick(dt);streetArt.tick?.(dt,{night});waterArt.tick(dt,{night});gardenArt.tick(dt,{night});visitors.tick(dt);crowd.tick(dt);rickshaws.tick(dt,keys);}if(night!==lastNightState){lastNightState=night;for(const l of lights)l.visible=night;for(const l of lanterns)l.material=mat(night?'#ffc477':'#c17d57',night);}},serialize:()=>({gardenEntry:gates.serialize(),elapsed,lastTea,lastSnack,orders,teas,stocks:{...stocks},collectibles:{...collectibles},solved:[...solved]}),restore(d){gates.restore(d?.gardenEntry);elapsed=Number.isFinite(d?.elapsed)?Math.max(0,d.elapsed):0;lastTea=Number.isFinite(d?.lastTea)?Math.min(elapsed,d.lastTea):-30;lastSnack=Number.isFinite(d?.lastSnack)?Math.min(elapsed,d.lastSnack):-30;orders=Math.max(0,Math.floor(d?.orders??0));teas=Math.max(0,Math.floor(d?.teas??0));solved=new Set((Array.isArray(d?.solved)?d.solved:[]).filter(i=>[0,1,2].includes(i)));for(const [key,max]of Object.entries(stockCaps))stocks[key]=Number.isInteger(d?.stocks?.[key])?Math.max(0,Math.min(max,d.stocks[key])):max;collectibles={};for(const name of collectibleNames)if(Number.isInteger(d?.collectibles?.[name])&&d.collectibles[name]>0)collectibles[name]=Math.min(99999,d.collectibles[name]);setStocks();}};
+ return {root,actors,shopArt,streetArt,rickshaws,cullView,setNight,isRiding:()=>rickshaws.isRiding(),cameraPose:(yaw,pitch)=>rickshaws.cameraPose(yaw,pitch),vendors:(streetArt.vendors??[]).map(v=>({...v,position:{x:v.position.x,y:v.position.y,z:v.position.z+YUYUAN_SHIFT},root:{position:{x:v.position.x,y:v.position.y,z:v.position.z+YUYUAN_SHIFT}}})),gardenArt,classicArt,waterArt,gates,visitors,crowd,get inventory(){return {...collectibles};},use,close,isPanelOpen:()=>panel,floorAt:(x,z)=>{const lz=z-YUYUAN_SHIFT;if(x<-135||x>40||lz<140||lz>290)return null;return moonBridgeFloor(x,lz)??galleryFloor(x,lz,.29)??buildingRoofFloor(x,lz);},collides:(x,y,z)=>{if(y<21||y>45)return false;const lz=z-YUYUAN_SHIFT;if(x<-135||x>40||lz<140||lz>290)return false;if(galleryFloor(x,lz)!==null)return false;return gates.collides(x,y,lz)||buildingCollides(x,y,lz)||collidesFixtures(x,y,lz);},tick(dt,{night=false,keys=new Set(),camera=null,highView=false,isMobile=false}={}){elapsed+=dt;if(camera)cullView(camera,highView,isMobile);const lp=localPos(),nearDistrict=dt<=0||(!lastFarCull&&(Math.max(-95-lp.x,lp.x-25,0)**2+Math.max(150-lp.z,lp.z-280,0)**2)<=10000);if(nearDistrict||dt<=0||rickshaws.isRiding()){gates.tick(dt);streetArt.tick?.(dt,{night});waterArt.tick(dt,{night});gardenArt.tick(dt,{night});visitors.tick(dt);crowd.tick(dt);rickshaws.tick(dt,keys);}setNight(night);},serialize:()=>({gardenEntry:gates.serialize(),elapsed,lastTea,lastSnack,orders,teas,stocks:{...stocks},collectibles:{...collectibles},solved:[...solved]}),restore(d){gates.restore(d?.gardenEntry);elapsed=Number.isFinite(d?.elapsed)?Math.max(0,d.elapsed):0;lastTea=Number.isFinite(d?.lastTea)?Math.min(elapsed,d.lastTea):-30;lastSnack=Number.isFinite(d?.lastSnack)?Math.min(elapsed,d.lastSnack):-30;orders=Math.max(0,Math.floor(d?.orders??0));teas=Math.max(0,Math.floor(d?.teas??0));solved=new Set((Array.isArray(d?.solved)?d.solved:[]).filter(i=>[0,1,2].includes(i)));for(const [key,max]of Object.entries(stockCaps))stocks[key]=Number.isInteger(d?.stocks?.[key])?Math.max(0,Math.min(max,d.stocks[key])):max;collectibles={};for(const name of collectibleNames)if(Number.isInteger(d?.collectibles?.[name])&&d.collectibles[name]>0)collectibles[name]=Math.min(99999,d.collectibles[name]);setStocks();}};
 }

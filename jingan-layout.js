@@ -108,10 +108,6 @@ function roof(w,x,z,y,rx,rz,layers,style='xieshan'){
  const topLayer=Math.max(0,rx-(layers-1));
  if(style==='square')w.set(x,y+layers,z,7);
  else w.fill(x-Math.max(1,topLayer-1),y+layers,z,x+Math.max(1,topLayer-1),y+layers,z,7);
- for(const sx of [-1,1])for(const sz of [-1,1]){
-  w.set(x+sx*rx,y+1,z+sz*rz,7);
-  if(layers>2&&rx>1)w.set(x+sx*(rx-1),y+2,z+sz*rz,7);
- }
 }
 
 function hall(w,h){

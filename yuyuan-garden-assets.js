@@ -15,22 +15,7 @@ export function createYuyuanGardenAssets(root,{cube,mat,buildings,batchDetails=b
  function leaves(x,y,z,rx,ry,rz,color='#476947',parent=garden){const mesh=new THREE.Mesh(leafGeometry,mat(color));mesh.position.set(x,y,z);mesh.scale.set(rx,ry,rz);parent.add(mesh);return mesh;}
  function trunk(x,z,height=5,width=.24){const mesh=new THREE.Mesh(stemGeometry,mat('#705b3f'));mesh.position.set(x,26+height/2,z);mesh.scale.set(width,height,width);garden.add(mesh);fixtures.push({x,z,rx:width,rz:width,y:26,h:height});}
 
- // The lines follow the same five roof segments as the main roof geometry.
- for(const b of buildings){for(let level=1;level<=b.levels;level++){
-  const scale=level===b.levels?.96:1.1,rx=(b.rx+1.2)*scale,rz=(b.rz+1.2)*scale,y=26+level*4,h=t=>y+2.3*(1-t)+.65*t**7;
-  for(const side of [-1,1]){
-   beam(night,'#ffc778',[b.x-rx-.08,h(1)+.04,b.z+side*rz],[b.x+rx+.08,h(1)+.04,b.z+side*rz],.11,true);
-   for(const edge of [-1,1])for(let i=0;i<5;i++){const a=i/5,c=(i+1)/5;beam(night,'#e6a95b',[b.x+edge*rx,h(a)+.045,b.z+side*rz*a],[b.x+edge*rx,h(c)+.045,b.z+side*rz*c],.085,true);}
-  }
-  beam(night,'#ffe0a1',[b.x-rx,y+2.39,b.z],[b.x+rx,y+2.39,b.z],.09,true);
- }
- for(let level=1;level<b.levels;level++)for(const side of [-1,1])for(let x=b.x-b.rx+1.1;x<=b.x+b.rx-1.1;x+=2.0){
-  const y=27.5+level*4,z=b.z+side*(b.rz+.085);
-  block(night,'#dca65e',x,y,z,.83,1.7,.018,true);
-  block(garden,'#493b2b',x,y,z+side*.02,.04,1.76,.025);
-  block(garden,'#493b2b',x,y,z+side*.02,.89,.045,.025);
- }
- }
+ // Legacy flat gable wireframe beams and solid window overlays replaced by textured 3D concave roofs and carved Ming-Qing lattice windows in yuyuan-architect-3d.js.
 
  // Water corridor supported deck and carved balustrades
  const corridorX=WATER_CORRIDOR.x,z1=WATER_CORRIDOR.z1,z2=WATER_CORRIDOR.z2,edge=WATER_CORRIDOR.width/2-.12,roofHalf=WATER_CORRIDOR.width/2+.7;
