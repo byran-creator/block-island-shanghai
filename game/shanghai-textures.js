@@ -2414,6 +2414,1243 @@ export function getBundArchWindowTexture(night = false) {
   return tex;
 }
 
+// 31. Wukang Mansion 1924 Hudec French-Renaissance Mottled Red Brick (512x512)
+export function getWukangBrickTexture() {
+  const tex = getCachedTexture('wukang-hudec-brick-512', (ctx, w, h) => {
+    // Warm aged lime-sand mortar bed
+    ctx.fillStyle = '#a89f8f';
+    ctx.fillRect(0, 0, w, h);
+    const rows = 16, cols = 8;
+    const rh = h / rows, cw = w / cols;
+    const palette = ['#8f4230', '#9c4b37', '#7f3828', '#a8563f', '#873d2c', '#954634', '#753425'];
+    for (let r = 0; r < rows; r++) {
+      const offset = (r % 2) * (cw * 0.5);
+      for (let c = -1; c <= cols; c++) {
+        const bx = c * cw + offset;
+        const by = r * rh;
+        const hash = Math.abs((r * 37 + c * 17) ^ (r * 13 - c * 29));
+        ctx.fillStyle = palette[hash % palette.length];
+        ctx.fillRect(bx + 2, by + 2, cw - 4, rh - 4);
+        // Subtle sunlit top lip & dark kiln-fired bottom edge
+        ctx.fillStyle = 'rgba(255, 228, 198, 0.13)';
+        ctx.fillRect(bx + 2, by + 2, cw - 4, 3);
+        ctx.fillStyle = 'rgba(28, 12, 8, 0.22)';
+        ctx.fillRect(bx + 2, by + rh - 5, cw - 4, 3);
+        // Natural mineral speckling / century patina
+        if (hash % 3 === 0) {
+          ctx.fillStyle = 'rgba(42, 22, 16, 0.16)';
+          ctx.fillRect(bx + 6 + (hash % 18), by + 5 + (hash % 9), 10, 6);
+        }
+      }
+    }
+    // Subtle vertical rain-weathering glaze
+    if (ctx.createLinearGradient) {
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, 'rgba(32, 18, 12, 0.10)');
+      g.addColorStop(0.5, 'rgba(255, 240, 220, 0.02)');
+      g.addColorStop(1, 'rgba(28, 14, 10, 0.14)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    }
+  }, 512, 512);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 32. Wukang Mansion French Concession Pebble-Dash Stone / Ashlar (水刷石, 512x512)
+export function getWukangStuccoTexture() {
+  const tex = getCachedTexture('wukang-shuishuashi-512', (ctx, w, h) => {
+    ctx.fillStyle = '#cfc5b0';
+    ctx.fillRect(0, 0, w, h);
+    const rows = 8, cols = 4;
+    const rh = h / rows, cw = w / cols;
+    const tones = ['#d5cbb6', '#cbc1ac', '#d9d0bc', '#c4ba9f', '#d1c7b2'];
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * (cw * 0.5);
+      for (let c = -1; c <= cols; c++) {
+        const bx = c * cw + off, by = r * rh;
+        const hsh = Math.abs(r * 23 + c * 41);
+        ctx.fillStyle = tones[hsh % tones.length];
+        ctx.fillRect(bx + 2, by + 2, cw - 4, rh - 4);
+        // Rusticated chamfer bevel highlights & recessed joint shadow
+        ctx.fillStyle = 'rgba(255, 252, 242, 0.36)';
+        ctx.fillRect(bx + 2, by + 2, cw - 4, 3);
+        ctx.fillRect(bx + 2, by + 2, 3, rh - 4);
+        ctx.fillStyle = 'rgba(58, 50, 38, 0.36)';
+        ctx.fillRect(bx, by + rh - 3, cw, 3);
+        ctx.fillRect(bx + cw - 3, by, 3, rh);
+      }
+    }
+    // Fine granite pebble-dash aggregate grain (水刷石质感)
+    for (let i = 0; i < 1400; i++) {
+      const gx = (i * 197 + 31) % w;
+      const gy = (i * 313 + 73) % h;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,250,238,0.22)' : 'rgba(68,60,48,0.16)';
+      ctx.fillRect(gx, gy, 2, 2);
+    }
+  }, 512, 512);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 33. Wukang Mansion French Casement Apartment Window (256x384, day & night variants)
+export function getWukangWindowTexture(night = false, dim = false) {
+  const key = `wukang-french-win-${night ? (dim ? 'night-dim' : 'night-lit') : 'day'}`;
+  const tex = getCachedTexture(key, (ctx, w, h) => {
+    // Stone window surround reveal
+    ctx.fillStyle = night ? '#6f5f46' : '#d5ccb7';
+    ctx.fillRect(0, 0, w, h);
+    // Dark espresso French wooden outer casing
+    const px = 16, pt = 16, pb = 22;
+    ctx.fillStyle = '#261b14';
+    ctx.fillRect(px, pt, w - px * 2, h - pt - pb);
+
+    // Glazing interior
+    const gx = px + 10, gy = pt + 10, gw = w - (px + 10) * 2, gh = h - pt - pb - 20;
+    if (ctx.createLinearGradient) {
+      const gr = ctx.createLinearGradient(0, gy, 0, gy + gh);
+      if (night && !dim) {
+        gr.addColorStop(0.0, '#fae9be');
+        gr.addColorStop(0.45, '#e2b262');
+        gr.addColorStop(0.82, '#ad6e2c');
+        gr.addColorStop(1.0, '#5a3212');
+      } else if (night && dim) {
+        gr.addColorStop(0.0, '#2a3444');
+        gr.addColorStop(0.55, '#1d2532');
+        gr.addColorStop(1.0, '#121822');
+      } else {
+        gr.addColorStop(0.0, '#526f7f');
+        gr.addColorStop(0.42, '#344c59');
+        gr.addColorStop(0.85, '#1c2b35');
+        gr.addColorStop(1.0, '#131d24');
+      }
+      ctx.fillStyle = gr;
+    } else {
+      ctx.fillStyle = night ? (dim ? '#1f2836' : '#dfa957') : '#344c59';
+    }
+    ctx.fillRect(gx, gy, gw, gh);
+
+    // Subtle interior curtains / sunlit reflection
+    if (night && !dim) {
+      ctx.fillStyle = 'rgba(48, 24, 10, 0.30)';
+      ctx.fillRect(gx, gy, 22, gh);
+      ctx.fillRect(gx + gw - 22, gy, 22, gh);
+      ctx.fillStyle = 'rgba(255, 248, 224, 0.45)';
+      ctx.fillRect(gx + gw * 0.34, gy + gh * 0.22, gw * 0.32, 16);
+    } else if (!night) {
+      ctx.fillStyle = 'rgba(218, 238, 250, 0.20)';
+      ctx.fillRect(gx + 10, gy + 12, gw * 0.44, gh * 0.26);
+      // Hints of folded cream apartment curtains
+      ctx.fillStyle = 'rgba(232, 224, 206, 0.14)';
+      ctx.fillRect(gx, gy, 18, gh);
+      ctx.fillRect(gx + gw - 18, gy, 18, gh);
+    }
+
+    // French double-casement muntins (classic cream-white inner grid + central stile)
+    ctx.fillStyle = night && !dim ? '#3b2819' : '#dfd7c5';
+    // Transom bar at 26% down
+    const transomY = gy + Math.round(gh * 0.26);
+    ctx.fillRect(gx, transomY, gw, 9);
+    // Center meeting stile
+    ctx.fillRect(gx + Math.round(gw * 0.5) - 5, gy, 10, gh);
+    // Thin French horizontal glazing bars
+    for (const frac of [0.51, 0.76]) {
+      ctx.fillRect(gx, gy + Math.round(gh * frac), gw, 5);
+    }
+    // Outer frame inner highlight
+    ctx.fillStyle = night ? '#9b8359' : '#e6dec9';
+    ctx.fillRect(6, h - pb, w - 12, 12);
+  }, 256, 384);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 34. Jing'an Temple Imperial Burnished Copper & 24K Gold-Leaf Cylindrical Barrel Roof Tiles (鎏金铜瓦, 512x512)
+export function getJinganGoldTileTexture(night = false) {
+  const tex = getCachedTexture(`jingan-gold-tile-512-v2-${night ? 'night' : 'day'}`, (ctx, w, h) => {
+    // Rich dark antique bronze-copper shadow trough between barrel ribs
+    ctx.fillStyle = night ? '#6b3e09' : '#4a2c09';
+    ctx.fillRect(0, 0, w, h);
+
+    // 16 vertical cylindrical copper-gold barrel tile ribs with realistic metallic sheen
+    const ribs = 16;
+    const rw = w / ribs;
+    for (let i = 0; i < ribs; i++) {
+      const rx = i * rw;
+      if (ctx.createLinearGradient) {
+        const g = ctx.createLinearGradient(rx, 0, rx + rw, 0);
+        if (night) {
+          g.addColorStop(0.00, '#5a3206');
+          g.addColorStop(0.24, '#d99824');
+          g.addColorStop(0.46, '#ffea94');
+          g.addColorStop(0.72, '#bd7b16');
+          g.addColorStop(1.00, '#442304');
+        } else {
+          g.addColorStop(0.00, '#3e2306');
+          g.addColorStop(0.22, '#a8721b');
+          g.addColorStop(0.44, '#e8bc54');
+          g.addColorStop(0.54, '#f8dc84');
+          g.addColorStop(0.76, '#966214');
+          g.addColorStop(1.00, '#331c04');
+        }
+        ctx.fillStyle = g;
+      } else {
+        ctx.fillStyle = '#c89228';
+      }
+      ctx.fillRect(rx + 2, 0, rw - 4, h);
+    }
+
+    // Crisp horizontal overlapping tile-course shadow grooves every 44px
+    for (let y = 40; y < h - 42; y += 44) {
+      ctx.fillStyle = 'rgba(30, 14, 2, 0.52)';
+      ctx.fillRect(0, y, w, 4);
+      ctx.fillStyle = 'rgba(255, 240, 176, 0.28)';
+      ctx.fillRect(0, y + 4, w, 2);
+    }
+
+    // Refined dark-bronze eave band with carved golden lotus medallions (瓦当 & 滴水)
+    const bandY = h - 40;
+    ctx.fillStyle = night ? '#73450b' : '#4a2b08';
+    ctx.fillRect(0, bandY, w, 40);
+    ctx.fillStyle = night ? '#f7cf64' : '#d6a136';
+    ctx.fillRect(0, bandY, w, 3);
+    for (let i = 0; i < ribs; i++) {
+      const cx = i * rw + rw * 0.5;
+      if (ctx.beginPath && ctx.arc) {
+        ctx.fillStyle = night ? '#ffe482' : '#e6b84c';
+        ctx.beginPath();
+        ctx.arc(cx, bandY + 20, rw * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#5e360a';
+        ctx.beginPath();
+        ctx.arc(cx, bandY + 20, rw * 0.19, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff2b0';
+        ctx.beginPath();
+        ctx.arc(cx, bandY + 20, rw * 0.09, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#e6b84c';
+        ctx.fillRect(cx - 7, bandY + 8, 14, 22);
+      }
+    }
+  }, 512, 512);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 35. Jing'an Temple Burmese Teak Timber, Imperial Ochre Wall & Vermilion Carved Lattice (512x512)
+export function getJinganWallTexture(variant = 'teak') {
+  const tex = getCachedTexture(`jingan-wall-${variant}-512`, (ctx, w, h) => {
+    if (variant === 'ochre') {
+      // Imperial temple golden-ochre plaster wall (静安寺皇家明黄围墙)
+      ctx.fillStyle = '#cf9734';
+      ctx.fillRect(0, 0, w, h);
+      if (ctx.createLinearGradient) {
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0.00, '#c28826');
+        g.addColorStop(0.18, '#dda63f');
+        g.addColorStop(0.80, '#cb9230');
+        g.addColorStop(1.00, '#8f6420');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      }
+      // Subtle plaster grain & decorative top gilded frieze band
+      for (let i = 0; i < 900; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,235,170,0.12)' : 'rgba(92,58,12,0.12)';
+        ctx.fillRect((i * 173) % w, (i * 271) % h, 3, 2);
+      }
+      ctx.fillStyle = '#6c4214';
+      ctx.fillRect(0, 0, w, 24);
+      ctx.fillStyle = '#f0c457';
+      ctx.fillRect(0, 24, w, 10);
+      // Granite plinth dado at bottom
+      ctx.fillStyle = '#c8c0ad';
+      ctx.fillRect(0, h - 64, w, 64);
+      ctx.fillStyle = '#928876';
+      ctx.fillRect(0, h - 68, w, 6);
+    } else if (variant === 'vermilion') {
+      // Song-dynasty carved vermilion temple doors & golden geometric lattice (朱红隔扇门窗)
+      ctx.fillStyle = '#7e1f18';
+      ctx.fillRect(0, 0, w, h);
+      // Outer teak & gold trim frame
+      ctx.fillStyle = '#4e2712';
+      ctx.fillRect(0, 0, w, 26);
+      ctx.fillRect(0, h - 26, w, 26);
+      ctx.fillRect(0, 0, 22, h);
+      ctx.fillRect(w - 22, 0, 22, h);
+      // Upper carved latticework panels (top 58%)
+      const splitY = Math.round(h * 0.58);
+      ctx.fillStyle = '#40140e';
+      ctx.fillRect(34, 38, w - 68, splitY - 52);
+      ctx.fillStyle = '#d9a444';
+      for (let gx = 34; gx <= w - 34; gx += 44) ctx.fillRect(gx - 3, 38, 6, splitY - 52);
+      for (let gy = 38; gy <= splitY - 14; gy += 44) ctx.fillRect(34, gy - 3, w - 68, 6);
+      // Central waist panel with gold rosette
+      ctx.fillStyle = '#5c1812';
+      ctx.fillRect(28, splitY, w - 56, 46);
+      ctx.fillStyle = '#eac05c';
+      ctx.fillRect(28, splitY, w - 56, 5);
+      ctx.fillRect(28, splitY + 41, w - 56, 5);
+      // Lower lacquered wooden panels with golden door-stud rows
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 6; c++) {
+          ctx.fillStyle = '#f2ca62';
+          ctx.fillRect(58 + c * 74, splitY + 68 + r * 42, 16, 16);
+        }
+      }
+    } else {
+      // Rich Burmese Teak vertical plank paneling (缅甸柚木)
+      ctx.fillStyle = '#56311a';
+      ctx.fillRect(0, 0, w, h);
+      const planks = 12;
+      const pw = w / planks;
+      const shades = ['#5a341c', '#4f2c17', '#633a20', '#543019', '#4a2915'];
+      for (let i = 0; i < planks; i++) {
+        ctx.fillStyle = shades[(i * 7 + 3) % shades.length];
+        ctx.fillRect(i * pw + 2, 0, pw - 4, h);
+        // Fine vertical wood grain streaks
+        ctx.fillStyle = 'rgba(28, 12, 4, 0.25)';
+        ctx.fillRect(i * pw, 0, 2, h);
+        ctx.fillStyle = 'rgba(180, 122, 64, 0.14)';
+        ctx.fillRect(i * pw + 5, 0, 3, h);
+      }
+      // Horizontal carved teak rail beams + brass bosses
+      for (const ry of [24, Math.round(h * 0.52), h - 32]) {
+        ctx.fillStyle = '#3b1e0d';
+        ctx.fillRect(0, ry, w, 18);
+        ctx.fillStyle = '#d49f41';
+        ctx.fillRect(0, ry + 18, w, 4);
+      }
+    }
+  }, 512, 512);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 36. Jing'an Temple High-Res Carved Gold-Leaf Calligraphy Plaques (静安古寺 / 大雄宝殿 / 正法久住)
+export function getJinganPlaqueTexture(text, vertical = false, night = false) {
+  const key = `jingan-plaque-${text}-${vertical ? 'v' : 'h'}-${night ? 'n' : 'd'}`;
+  const tw = vertical ? 192 : 512;
+  const th = vertical ? 640 : 208;
+  const tex = getCachedTexture(key, (ctx, w, h) => {
+    if (vertical) {
+      // Carved granite Ashoka Pillar inscription panel (正法久住)
+      ctx.fillStyle = night ? '#8f8368' : '#c7c0ae';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = night ? '#ffd973' : '#b88628';
+      ctx.lineWidth = 8;
+      if (ctx.strokeRect) ctx.strokeRect(12, 12, w - 24, h - 24);
+      ctx.fillStyle = '#2d1c08';
+      ctx.font = '700 94px "STKaiti","KaiTi","SimSun","Microsoft YaHei",serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const chars = Array.from(text);
+      const step = (h - 90) / chars.length;
+      chars.forEach((ch, idx) => {
+        const cy = 48 + step * (idx + 0.5);
+        ctx.fillStyle = 'rgba(38, 22, 4, 0.72)';
+        ctx.fillText(ch, w * 0.5 + 3, cy + 4);
+        ctx.fillStyle = night ? '#ffe680' : '#d89b26';
+        ctx.fillText(ch, w * 0.5, cy);
+      });
+    } else {
+      // Grand Burmese teak lacquer & gold-leaf horizontal temple plaque (静安古寺 / 大雄宝殿)
+      if (ctx.createLinearGradient) {
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, '#3a1d0d');
+        g.addColorStop(0.5, '#2a1308');
+        g.addColorStop(1, '#1d0c04');
+        ctx.fillStyle = g;
+      } else {
+        ctx.fillStyle = '#2a1308';
+      }
+      ctx.fillRect(0, 0, w, h);
+      // Ornate double carved gold-leaf frame
+      ctx.strokeStyle = night ? '#ffe484' : '#e0ab3c';
+      ctx.lineWidth = 10;
+      if (ctx.strokeRect) ctx.strokeRect(10, 10, w - 20, h - 20);
+      ctx.strokeStyle = night ? '#ffd052' : '#b88220';
+      ctx.lineWidth = 4;
+      if (ctx.strokeRect) ctx.strokeRect(24, 24, w - 48, h - 48);
+      // Corner lotus studs
+      ctx.fillStyle = night ? '#fff0a8' : '#f2c85b';
+      for (const [cx, cy] of [[24, 24], [w - 24, 24], [24, h - 24], [w - 24, h - 24]]) {
+        ctx.fillRect(cx - 7, cy - 7, 14, 14);
+      }
+      // Radiant metallic gold calligraphy
+      ctx.font = '700 92px "STKaiti","KaiTi","SimSun","Microsoft YaHei",serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const chars = Array.from(text);
+      const spacing = (w - 110) / Math.max(1, chars.length);
+      chars.forEach((ch, idx) => {
+        const cx = 55 + spacing * (idx + 0.5);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+        ctx.fillText(ch, cx + 3, h * 0.52 + 4);
+        ctx.fillStyle = night ? '#ffea8c' : '#f4c54c';
+        ctx.fillText(ch, cx, h * 0.52);
+      });
+    }
+  }, tw, th);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 37. Yuyuan Glossy Ink-Black Jiangnan Clay Barrel Roof Tiles (油润墨黑黛瓦, 512x512 — crisp dark slate day & night!)
+export function getYuyuanSlateTileTexture(night = false) {
+  const tex = getCachedTexture(`yuyuan-slate-tile-v2-${night ? 'night' : 'day'}`, (ctx, w, h) => {
+    // Deep ink-charcoal slate base (stays rich dark glossy slate at night, never muddy brown!)
+    ctx.fillStyle = night ? '#0e1316' : '#161e22';
+    ctx.fillRect(0, 0, w, h);
+
+    // 18 crisp glossy cylindrical small clay barrel tiles (小青瓦)
+    const ribs = 18;
+    const rw = w / ribs;
+    for (let i = 0; i < ribs; i++) {
+      const rx = i * rw;
+      const g = ctx.createLinearGradient?.(rx, 0, rx + rw, 0);
+      if (g?.addColorStop) {
+        if (night) {
+          g.addColorStop(0.00, '#0c1013');
+          g.addColorStop(0.28, '#1e272c');
+          g.addColorStop(0.48, '#38464e');
+          g.addColorStop(0.56, '#4d5c64');
+          g.addColorStop(0.78, '#182024');
+          g.addColorStop(1.00, '#0a0d10');
+        } else {
+          g.addColorStop(0.00, '#141c20');
+          g.addColorStop(0.25, '#2e3c42');
+          g.addColorStop(0.48, '#4c5e66');
+          g.addColorStop(0.76, '#263338');
+          g.addColorStop(1.00, '#11181b');
+        }
+        ctx.fillStyle = g;
+      } else {
+        ctx.fillStyle = night ? '#232e34' : '#35444a';
+      }
+      ctx.fillRect(rx + 1.5, 0, rw - 3, h);
+    }
+
+    // Horizontal overlapping small clay tile courses every 34px
+    for (let y = 30; y < h - 36; y += 34) {
+      ctx.fillStyle = 'rgba(6, 8, 10, 0.56)';
+      ctx.fillRect(0, y, w, 3);
+      ctx.fillStyle = night ? 'rgba(220, 210, 190, 0.14)' : 'rgba(155, 178, 186, 0.16)';
+      ctx.fillRect(0, y + 3, w, 2);
+    }
+
+    // Subtle warm champagne glint ONLY along the very bottom eave drip-tiles at night
+    const ng = night ? ctx.createLinearGradient?.(0, h, 0, h - 96) : null;
+    if (ng?.addColorStop) {
+      ng.addColorStop(0.00, 'rgba(255, 222, 158, 0.34)');
+      ng.addColorStop(0.45, 'rgba(210, 148, 72, 0.12)');
+      ng.addColorStop(1.00, 'rgba(14, 18, 22, 0.00)');
+      ctx.fillStyle = ng;
+      ctx.fillRect(0, h - 96, w, 96);
+    }
+
+    // Bottom carved Jiangnan eave drip tiles (花边瓦当 & 滴水)
+    const bandY = h - 34;
+    ctx.fillStyle = night ? '#1b2024' : '#202b2f';
+    ctx.fillRect(0, bandY, w, 34);
+    ctx.fillStyle = night ? '#d9be88' : '#5f7278';
+    ctx.fillRect(0, bandY, w, 3);
+    for (let i = 0; i < ribs; i++) {
+      const cx = i * rw + rw * 0.5;
+      if (ctx.beginPath && ctx.arc) {
+        ctx.fillStyle = night ? '#ffe4ad' : '#6f8288';
+        ctx.beginPath();
+        ctx.arc(cx, bandY + 17, rw * 0.33, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#181e22';
+        ctx.beginPath();
+        ctx.arc(cx, bandY + 17, rw * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = night ? '#ffe4ad' : '#6f8288';
+        ctx.fillRect(cx - 5, bandY + 7, 10, 18);
+      }
+    }
+  }, 512, 512);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 38. Yuyuan Ming-Qing Carved Rosewood Casement Window (day / night-dark reflective / night-warm subdued accent!)
+export function getYuyuanLatticeWindowTexture(mode = 'day') {
+  const m = mode === true ? 'night-warm' : (mode === false ? 'day' : mode);
+  const tex = getCachedTexture(`yuyuan-lattice-win-v2-${m}`, (ctx, w, h) => {
+    // Deep carved mahogany/rosewood outer frame
+    ctx.fillStyle = m === 'night-dark' ? '#3d1f11' : '#321a0e';
+    ctx.fillRect(0, 0, w, h);
+    const pad = 16;
+    const iw = w - pad * 2, ih = h - pad * 2;
+
+    const gr = ctx.createRadialGradient?.(w * 0.5, h * 0.45, 12, w * 0.5, h * 0.5, w * 0.65);
+    if (gr?.addColorStop) {
+      if (m === 'night-warm') {
+        // Subdued, upscale warm gallery amber (used sparingly on ~22% accent bays & 1F luxury shops!)
+        gr.addColorStop(0.00, '#fbe6b2');
+        gr.addColorStop(0.38, '#d99a44');
+        gr.addColorStop(0.76, '#874518');
+        gr.addColorStop(1.00, '#361608');
+      } else if (m === 'night-dark') {
+        // Authentic Photo-1 dark reflective carved wooden casement glass (NOT loud yellow!)
+        gr.addColorStop(0.00, '#332924');
+        gr.addColorStop(0.45, '#201a17');
+        gr.addColorStop(0.85, '#141110');
+        gr.addColorStop(1.00, '#0d0b0a');
+      } else {
+        // Daytime dark-reflective classical wooden casement panes
+        gr.addColorStop(0.00, '#495a61');
+        gr.addColorStop(0.48, '#2d393f');
+        gr.addColorStop(1.00, '#182024');
+      }
+      ctx.fillStyle = gr;
+    } else {
+      ctx.fillStyle = m === 'night-warm' ? '#c88b3a' : (m === 'night-dark' ? '#1e1815' : '#2d393f');
+    }
+    ctx.fillRect(pad, pad, iw, ih);
+
+    // Subtle glass reflection glint on dark panes (gives realistic glossy depth like Photo 1!)
+    if (m === 'night-dark') {
+      ctx.fillStyle = 'rgba(255, 206, 134, 0.11)';
+      ctx.fillRect(pad + 10, pad + 10, iw * 0.36, ih * 0.42);
+      ctx.fillStyle = 'rgba(180, 198, 214, 0.08)';
+      ctx.fillRect(pad + iw * 0.54, pad + ih * 0.12, iw * 0.32, ih * 0.36);
+    } else if (m === 'day') {
+      ctx.fillStyle = 'rgba(205, 226, 236, 0.16)';
+      ctx.fillRect(pad + 12, pad + 12, iw * 0.42, ih * 0.32);
+    }
+
+    // Intricate carved dark rosewood Ming-Qing lattice mullions (catching warm amber edge rim at night!)
+    const woodMain = m === 'night-dark' ? '#5c311b' : '#351b0e';
+    const woodRim = m === 'night-dark' ? '#a66232' : (m === 'night-warm' ? '#633418' : '#5e3c24');
+    ctx.fillStyle = woodMain;
+    ctx.fillRect(w * 0.5 - 5, pad, 10, ih);
+    ctx.fillRect(pad, h * 0.5 - 5, iw, 10);
+    for (const f of [0.25, 0.75]) {
+      ctx.fillRect(pad + iw * f - 3, pad, 6, ih);
+      ctx.fillRect(pad, pad + ih * f - 3, iw, 6);
+    }
+    // Delicate warm light catching the bottom/side edges of carved woodwork
+    ctx.fillStyle = woodRim;
+    ctx.fillRect(pad, h * 0.5 + 3, iw, 2);
+    ctx.fillRect(pad, pad + ih * 0.75 + 2, iw, 2);
+    ctx.fillRect(pad, pad + ih - 5, iw, 4);
+
+    ctx.strokeStyle = woodMain;
+    ctx.lineWidth = 4;
+    if (ctx.strokeRect) {
+      ctx.strokeRect(pad + 18, pad + 18, iw - 36, ih - 36);
+      ctx.strokeRect(w * 0.5 - 30, h * 0.5 - 30, 60, 60);
+    }
+    ctx.strokeStyle = m === 'night-dark' ? '#c88844' : '#8f6930';
+    ctx.lineWidth = 3;
+    if (ctx.strokeRect) ctx.strokeRect(7, 7, w - 14, h - 14);
+  }, 256, 256);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 39. Yuyuan Jiangnan Mottled Whitewashed Garden Plaster (粉墙 + 水磨青砖勒脚, 512x512)
+export function getYuyuanWhitewashTexture() {
+  const tex = getCachedTexture('yuyuan-whitewash-512', (ctx, w, h) => {
+    ctx.fillStyle = '#ece7d8';
+    ctx.fillRect(0, 0, w, h);
+    const g = ctx.createLinearGradient?.(0, 0, 0, h);
+    if (g?.addColorStop) {
+      g.addColorStop(0.00, '#dcd5c3');
+      g.addColorStop(0.14, '#f0ece0');
+      g.addColorStop(0.76, '#e6e0d0');
+      g.addColorStop(0.84, '#cfc9b8');
+      g.addColorStop(1.00, '#c6c0b0');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    }
+    for (let i = 0; i < 850; i++) {
+      const gx = (i * 193 + 17) % w;
+      const gy = (i * 277 + 43) % (h - 86);
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,253,246,0.28)' : 'rgba(118,112,96,0.09)';
+      ctx.fillRect(gx, gy, 3 + (i % 5), 2 + (i % 4));
+    }
+    const dadoY = h - 78;
+    ctx.fillStyle = '#5c6361';
+    ctx.fillRect(0, dadoY, w, 78);
+    ctx.fillStyle = '#3d4442';
+    ctx.fillRect(0, dadoY - 4, w, 5);
+    const bh = 19.5, bw = 64;
+    for (let r = 0; r < 4; r++) {
+      const off = (r % 2) * (bw * 0.5);
+      for (let c = -1; c <= 8; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? '#68706e' : '#5f6765';
+        ctx.fillRect(c * bw + off + 1.5, dadoY + r * bh + 1.5, bw - 3, bh - 3);
+      }
+    }
+  }, 512, 512);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 40. Yuyuan Ming-Qing Commercial Timber & Carved Vermilion Facade (雕梁画栋老字号壁板, 512x512)
+export function getYuyuanTimberWallTexture(tone = 'crimson') {
+  const tex = getCachedTexture(`yuyuan-timber-${tone}-512`, (ctx, w, h) => {
+    const base = tone === 'crimson' ? '#6c241d' : (tone === 'ochre' ? '#7a4a2a' : '#4a3122');
+    const dark = tone === 'crimson' ? '#491510' : (tone === 'ochre' ? '#523019' : '#311e14');
+    const lite = tone === 'crimson' ? '#853228' : (tone === 'ochre' ? '#925b36' : '#60422f');
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, w, h);
+
+    const planks = 12, pw = w / planks;
+    for (let i = 0; i < planks; i++) {
+      ctx.fillStyle = i % 3 === 0 ? lite : (i % 3 === 1 ? base : dark);
+      ctx.fillRect(i * pw + 2, 0, pw - 4, h);
+      ctx.fillStyle = 'rgba(18, 8, 4, 0.28)';
+      ctx.fillRect(i * pw, 0, 2, h);
+    }
+    for (const ry of [14, Math.round(h * 0.48), h - 42]) {
+      ctx.fillStyle = '#331a0d';
+      ctx.fillRect(0, ry, w, 24);
+      ctx.fillStyle = '#d4a348';
+      ctx.fillRect(0, ry + 4, w, 3);
+      ctx.fillRect(0, ry + 18, w, 3);
+    }
+    ctx.fillStyle = '#676b68';
+    ctx.fillRect(0, h - 22, w, 22);
+  }, 512, 512);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 41. Yuyuan Dense Carved Mahogany Under-Eave Rafters (密排红木飞椽檐底 — Photo 2 signature fiery redwood uplight!)
+export function getYuyuanRafterSoffitTexture(night = false) {
+  const tex = getCachedTexture(`yuyuan-rafter-soffit-512-${night ? 'night' : 'day'}`, (ctx, w, h) => {
+    // Deep recessed eaves shadow between rafters
+    ctx.fillStyle = night ? '#260b04' : '#1f0e08';
+    ctx.fillRect(0, 0, w, h);
+
+    // 20 dense carved redwood/mahogany rafter beams (密排飞椽) running perpendicular to wall
+    const count = 20;
+    const rw = w / count;
+    for (let i = 0; i < count; i++) {
+      const rx = i * rw;
+      const g = ctx.createLinearGradient?.(rx, 0, rx + rw, 0);
+      if (g?.addColorStop) {
+        if (night) {
+          g.addColorStop(0.00, '#290903');
+          g.addColorStop(0.24, '#8c280c');
+          g.addColorStop(0.50, '#d96924');
+          g.addColorStop(0.76, '#751f0a');
+          g.addColorStop(1.00, '#1f0702');
+        } else {
+          g.addColorStop(0.00, '#2b130a');
+          g.addColorStop(0.26, '#6e2a17');
+          g.addColorStop(0.50, '#8d3b22');
+          g.addColorStop(0.76, '#5c2112');
+          g.addColorStop(1.00, '#220e07');
+        }
+        ctx.fillStyle = g;
+      } else {
+        ctx.fillStyle = night ? '#c45b1e' : '#732e1a';
+      }
+      ctx.fillRect(rx + 2, 0, rw - 4, h);
+    }
+
+    // Horizontal gilded purlin tie-beams & carved bracket cross-strips
+    for (const by of [28, Math.round(h * 0.56), h - 30]) {
+      ctx.fillStyle = night ? '#5e1e0c' : '#3a170c';
+      ctx.fillRect(0, by, w, 16);
+      ctx.fillStyle = night ? '#ffd068' : '#b88636';
+      ctx.fillRect(0, by + 3, w, 3);
+    }
+
+    // Warm architectural cove uplight wash concentrated near the wall side (top of texture) at night!
+    const ug = night ? ctx.createLinearGradient?.(0, 0, 0, h) : null;
+    if (ug?.addColorStop) {
+      ug.addColorStop(0.00, 'rgba(255, 198, 102, 0.42)');
+      ug.addColorStop(0.45, 'rgba(195, 76, 18, 0.22)');
+      ug.addColorStop(1.00, 'rgba(28, 7, 2, 0.14)');
+      ctx.fillStyle = ug;
+      ctx.fillRect(0, 0, w, h);
+    }
+  }, 512, 256);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 42. Yuyuan 3D Pierced Carved Rosewood Balcony Fretwork (真镂空万字纹雕花木栏杆, alphaTest cutout!)
+export function getYuyuanBalconyFretTexture(night = false) {
+  const tex = getCachedTexture(`yuyuan-balcony-fret-512-${night ? 'night' : 'day'}`, (ctx, w, h) => {
+    // Fully transparent background so carved fretwork holes reveal real 3D wall & columns behind!
+    ctx.clearRect?.(0, 0, w, h);
+
+    const wood = night ? '#7a3516' : '#532515';
+    const hi = night ? '#eb9b46' : '#854528';
+    const dark = night ? '#361306' : '#2d1209';
+
+    // Top carved handrail + bottom plinth bar
+    ctx.fillStyle = wood;
+    ctx.fillRect(0, 0, w, 28);
+    ctx.fillRect(0, h - 34, w, 34);
+    ctx.fillStyle = hi;
+    ctx.fillRect(0, 0, w, 6);
+    ctx.fillRect(0, h - 34, w, 7);
+    ctx.fillStyle = dark;
+    ctx.fillRect(0, 24, w, 5);
+
+    // 4 ornate Ming-Qing carved Wanzi (万字纹 / 步步锦) fretwork bays with genuine pierced cutouts!
+    const bays = 4, bw = w / bays;
+    for (let b = 0; b < bays; b++) {
+      const bx = b * bw;
+      // Vertical framing stiles
+      ctx.fillStyle = wood;
+      ctx.fillRect(bx, 24, 14, h - 54);
+      ctx.fillRect(bx + bw - 14, 24, 14, h - 54);
+      ctx.fillStyle = hi;
+      ctx.fillRect(bx + 2, 26, 3, h - 58);
+
+      const ix = bx + 14, iy = 28, iw = bw - 28, ih = h - 62;
+      const bar = 10;
+      // Outer inner-ring frame
+      ctx.fillStyle = wood;
+      ctx.fillRect(ix, iy + ih * 0.5 - bar * 0.5, iw, bar);
+      ctx.fillRect(ix + iw * 0.5 - bar * 0.5, iy, bar, ih);
+      // Intricate Wanzi interlocking inner step bars (leaving rich see-through cutouts!)
+      ctx.fillRect(ix + iw * 0.22, iy + 14, bar, ih - 28);
+      ctx.fillRect(ix + iw * 0.78 - bar, iy + 14, bar, ih - 28);
+      ctx.fillRect(ix + 14, iy + ih * 0.24, iw - 28, bar);
+      ctx.fillRect(ix + 14, iy + ih * 0.76 - bar, iw - 28, bar);
+      // Warm amber uplight glint catching underside of carved mahogany fretwork
+      ctx.fillStyle = hi;
+      ctx.fillRect(ix, iy + ih * 0.5 + bar * 0.3, iw, 3);
+      ctx.fillRect(ix + 14, iy + ih * 0.76, iw - 28, 3);
+      // Central carved golden lotus rosette medallion
+      ctx.fillStyle = night ? '#ffd46e' : '#c49642';
+      ctx.fillRect(ix + iw * 0.5 - 9, iy + ih * 0.5 - 9, 18, 18);
+    }
+  }, 512, 256);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 43. Yuyuan Whitewashed Plaster + Vertical Carved Golden Wood Relief Panel (白粉墙嵌描金浮雕板 + 夜间暖金洗墙 — Photo 1!)
+export function getYuyuanPlasterReliefTexture(night = false) {
+  const tex = getCachedTexture(`yuyuan-plaster-relief-512-${night ? 'night' : 'day'}`, (ctx, w, h) => {
+    // Creamy white Jiangnan plaster washed from below with warm golden architectural cornice uplight at night!
+    const g = ctx.createLinearGradient?.(0, h, 0, 0);
+    if (g?.addColorStop) {
+      if (night) {
+        g.addColorStop(0.00, '#fff4cf');
+        g.addColorStop(0.28, '#f5d692');
+        g.addColorStop(0.66, '#d4aa6c');
+        g.addColorStop(1.00, '#967248');
+      } else {
+        g.addColorStop(0.00, '#ddd6c5');
+        g.addColorStop(0.20, '#f2ede0');
+        g.addColorStop(0.85, '#eae4d6');
+        g.addColorStop(1.00, '#d5cebc');
+      }
+      ctx.fillStyle = g;
+    } else {
+      ctx.fillStyle = night ? '#e5be75' : '#eee9dc';
+    }
+    ctx.fillRect(0, 0, w, h);
+
+    // Deep mahogany framing pilasters left & right + top cornice beam
+    ctx.fillStyle = night ? '#4a1e0e' : '#4a2515';
+    ctx.fillRect(0, 0, 34, h);
+    ctx.fillRect(w - 34, 0, 34, h);
+    ctx.fillRect(0, 0, w, 28);
+    ctx.fillRect(0, h - 22, w, 22);
+
+    // Ornate Vertical Carved Golden Ming-Qing Relief Plaque inlaid in the white plaster (Photo 1 center-left!)
+    const px = 86, py = 58, pw = w - 172, ph = h - 116;
+    ctx.fillStyle = night ? '#5e2b0a' : '#583214';
+    ctx.fillRect(px - 12, py - 12, pw + 24, ph + 24);
+    ctx.strokeStyle = night ? '#ffd878' : '#cfa042';
+    ctx.lineWidth = 4;
+    if (ctx.strokeRect) ctx.strokeRect(px - 8, py - 8, pw + 16, ph + 16);
+
+    const rg = ctx.createLinearGradient?.(px, py + ph, px, py);
+    if (rg?.addColorStop) {
+      rg.addColorStop(0.00, night ? '#ffea9e' : '#deb052');
+      rg.addColorStop(0.45, night ? '#e6a83a' : '#c28e30');
+      rg.addColorStop(1.00, night ? '#965c16' : '#8c601c');
+      ctx.fillStyle = rg;
+    } else {
+      ctx.fillStyle = '#d4a13c';
+    }
+    ctx.fillRect(px, py, pw, ph);
+
+    // Recessed carved lacquer relief background + intricate gilded cloud-scroll & double-lotus latticework
+    const ix = px + 18, iy = py + 18, iw = pw - 36, ih = ph - 36;
+    ctx.fillStyle = night ? '#73380d' : '#633816';
+    ctx.fillRect(ix, iy, iw, ih);
+    ctx.strokeStyle = night ? '#fff2b8' : '#f0ca6c';
+    ctx.lineWidth = 5;
+    if (ctx.strokeRect) {
+      ctx.strokeRect(ix, iy, iw, ih);
+      ctx.strokeRect(ix + 12, iy + 12, iw - 24, ih - 24);
+    }
+    // Corner Ru-yi gilded filigree L-brackets
+    ctx.fillStyle = night ? '#ffea98' : '#e8bd5a';
+    for (const cx of [ix + 14, ix + iw - 38]) {
+      for (const cy of [iy + 14, iy + ih - 38]) {
+        ctx.fillRect(cx, cy, 24, 6);
+        ctx.fillRect(cx, cy, 6, 24);
+        ctx.fillRect(cx + 10, cy + 10, 12, 12);
+      }
+    }
+    // 3 carved circular/octagonal gilded floral medallions with interlaced fretwork bars
+    const medCount = 3;
+    const medStep = (ih - 64) / medCount;
+    for (let m = 0; m < medCount; m++) {
+      const my = iy + 32 + (m + 0.5) * medStep;
+      const mx = w * 0.5;
+      ctx.strokeStyle = night ? '#ffea94' : '#e4b854';
+      ctx.lineWidth = 4;
+      if (ctx.beginPath && ctx.arc) {
+        ctx.beginPath(); ctx.arc(mx, my, 42, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(mx, my, 24, 0, Math.PI * 2); ctx.stroke();
+      } else if (ctx.strokeRect) {
+        ctx.strokeRect(mx - 38, my - 38, 76, 76);
+      }
+      ctx.fillStyle = night ? '#ffd86e' : '#d6a442';
+      ctx.fillRect(mx - 44, my - 3, 88, 6);
+      ctx.fillRect(mx - 3, my - 44, 6, 88);
+      ctx.fillStyle = night ? '#fff6c8' : '#f0ca6c';
+      ctx.fillRect(mx - 10, my - 10, 20, 20);
+    }
+  }, 512, 512);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 44. Yuyuan High-End Silk & Carved Rosewood Palace Lantern Texture (非遗丝绸雕花宫灯 — crimson / amber / jade / lotus!)
+export function getYuyuanSilkLanternTexture(variant = 'crimson', night = false) {
+  const tex = getCachedTexture(`yuyuan-silk-lantern-v3-${variant}-${night ? 'n' : 'd'}`, (ctx, w, h) => {
+    const palettes = {
+      crimson: { n: ['#fff4bf', '#ffb248', '#c72614', '#590a06'], d: ['#cf3e2a', '#961c14', '#4f0c08'], fb: '#b8241a' },
+      amber:   { n: ['#fffce0', '#ffdf78', '#de821c', '#6e2806'], d: ['#f0cc74', '#c89238', '#784c14'], fb: '#dfa038' },
+      lotus:   { n: ['#fff0f8', '#ff94c8', '#d42672', '#5c0a32'], d: ['#d95994', '#a32860', '#541030'], fb: '#cf3878' },
+      jade:    { n: ['#f0fff8', '#8cf0d4', '#1c9e84', '#083b36'], d: ['#52b8a4', '#2c8272', '#124038'], fb: '#2ca08c' }
+    };
+    const pal = palettes[variant] || palettes.crimson;
+    // Deep carved mahogany base
+    ctx.fillStyle = '#240c06';
+    ctx.fillRect(0, 0, w, h);
+
+    // 6 sculpted hexagonal silk window panes with authentic internal radial candlelight glow!
+    const panels = 6, pw = w / panels;
+    for (let i = 0; i < panels; i++) {
+      const px = i * pw;
+      const gx = px + 9, gy = 26, gw = pw - 18, gh = h - 52;
+      const cx = gx + gw * 0.5, cy = gy + gh * 0.52;
+
+      const rg = ctx.createRadialGradient?.(cx, cy, 4, cx, cy, Math.max(gw, gh) * 0.64);
+      if (rg?.addColorStop) {
+        if (night) {
+          rg.addColorStop(0.00, pal.n[0]);
+          rg.addColorStop(0.28, pal.n[1]);
+          rg.addColorStop(0.64, pal.n[2]);
+          rg.addColorStop(1.00, pal.n[3]);
+        } else {
+          rg.addColorStop(0.00, pal.d[0]);
+          rg.addColorStop(0.58, pal.d[1]);
+          rg.addColorStop(1.00, pal.d[2]);
+        }
+        ctx.fillStyle = rg;
+      } else {
+        ctx.fillStyle = pal.fb;
+      }
+      ctx.fillRect(gx, gy, gw, gh);
+
+      // Subtle vertical woven silk grain ribs inside each translucent panel
+      for (let sx = gx + 6; sx < gx + gw - 4; sx += 8) {
+        ctx.fillStyle = night ? 'rgba(255, 242, 205, 0.12)' : 'rgba(255, 232, 185, 0.08)';
+        ctx.fillRect(sx, gy, 2, gh);
+      }
+
+      // Delicate inner gilded frame on the silk pane
+      ctx.strokeStyle = night ? 'rgba(255, 226, 138, 0.88)' : 'rgba(212, 162, 68, 0.80)';
+      ctx.lineWidth = 2;
+      if (ctx.strokeRect) ctx.strokeRect(gx + 5, gy + 6, gw - 10, gh - 12);
+
+      // Ornate carved wooden corner brackets (宫灯雕花角牙)
+      ctx.fillStyle = '#381308';
+      ctx.fillRect(gx, gy, 10, 14); ctx.fillRect(gx + gw - 10, gy, 10, 14);
+      ctx.fillRect(gx, gy + gh - 14, 10, 14); ctx.fillRect(gx + gw - 10, gy + gh - 14, 10, 14);
+
+      // Central delicate auspicious golden diamond-cloud crest
+      ctx.strokeStyle = night ? '#fff3bd' : '#d8a646';
+      ctx.lineWidth = 2;
+      if (ctx.beginPath && ctx.moveTo) {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 20); ctx.lineTo(cx + 15, cy);
+        ctx.lineTo(cx, cy + 20); ctx.lineTo(cx - 15, cy); ctx.closePath();
+        ctx.stroke();
+      }
+      ctx.fillStyle = night ? '#fff8d4' : '#e0b452';
+      ctx.fillRect(cx - 3, cy - 3, 6, 6);
+
+      // Carved rosewood vertical stile + fine gold bead trim
+      ctx.fillStyle = '#2d1007';
+      ctx.fillRect(px, 0, 9, h);
+      ctx.fillStyle = night ? '#ffd872' : '#c9973b';
+      ctx.fillRect(px + 3, 24, 2, h - 48);
+    }
+
+    // Top & bottom carved dark-rosewood & gilded lotus-petal collars
+    ctx.fillStyle = '#240d06';
+    ctx.fillRect(0, 0, w, 26);
+    ctx.fillRect(0, h - 26, w, 26);
+    ctx.fillStyle = night ? '#ffe082' : '#d4a244';
+    ctx.fillRect(0, 21, w, 5);
+    ctx.fillRect(0, h - 26, w, 5);
+    for (let x = 8; x < w; x += 24) {
+      ctx.fillStyle = night ? '#ffd264' : '#b88630';
+      ctx.fillRect(x, 8, 10, 8);
+      ctx.fillRect(x, h - 16, 10, 8);
+    }
+  }, 512, 256);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// Helper: configure crisp voxel-pixel NearestFilter (ZERO linear blur, uniform pixel density!)
+function makePixelNearest(tex) {
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+// Deterministic pixel PRNG for procedural curtain-wall window cells
+function pixelRand(seed) {
+  let s = seed >>> 0;
+  return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+// 45. Shanghai Tower Daytime Clear Grounded Silver-Steel Glass (B+12%: 晴朗通透深钢质感!)
+export function getShanghaiTowerDayTexture() {
+  const tex = getCachedTexture('lujiazui-shanghai-optBp-64', (ctx, w, h) => {
+    const rnd = pixelRand(101);
+    ctx.fillStyle = '#587186';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 4) {
+      const isMech = (y % 32) === 0;
+      for (let x = 0; x < w; x += 4) {
+        if (isMech) {
+          ctx.fillStyle = '#8096aa';
+          ctx.fillRect(x, y, 4, 2);
+          ctx.fillStyle = '#3c5062';
+          ctx.fillRect(x, y + 2, 4, 2);
+        } else {
+          const r = rnd();
+          ctx.fillStyle = r < 0.30 ? '#4a6276' : r < 0.72 ? '#587186' : '#68839a';
+          ctx.fillRect(x, y, 4, 3);
+          ctx.fillStyle = '#465d70';
+          ctx.fillRect(x, y + 3, 4, 1);
+        }
+      }
+    }
+  }, 64, 64);
+  makePixelNearest(tex);
+  tex.repeat.set(3, 8);
+  return tex;
+}
+
+// 46. Jin Mao Tower Daytime Crisp Pewter-Silver Aluminum Grid
+export function getJinMaoDayTexture() {
+  const tex = getCachedTexture('lujiazui-jinmao-optBp-64', (ctx, w, h) => {
+    const rnd = pixelRand(202);
+    ctx.fillStyle = '#a2aeb8';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 4) {
+      const isBand = (y % 24) === 0;
+      for (let x = 0; x < w; x += 4) {
+        if (isBand) {
+          ctx.fillStyle = '#bcc6d0';
+          ctx.fillRect(x, y, 4, 2);
+          ctx.fillStyle = '#687684';
+          ctx.fillRect(x, y + 2, 4, 2);
+        } else {
+          const r = rnd();
+          ctx.fillStyle = '#aebac4';
+          ctx.fillRect(x, y, 2, 4);
+          ctx.fillStyle = r < 0.5 ? '#556575' : '#667788';
+          ctx.fillRect(x + 2, y, 2, 4);
+        }
+      }
+    }
+  }, 64, 64);
+  return makePixelNearest(tex);
+}
+
+// 47. SWFC Daytime Crisp Steel-Navy Glass
+export function getSwfcDayTexture() {
+  const tex = getCachedTexture('lujiazui-swfc-optBp-64', (ctx, w, h) => {
+    const rnd = pixelRand(303);
+    ctx.fillStyle = '#374f68';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 4) {
+      const isBelt = (y % 32) === 0;
+      for (let x = 0; x < w; x += 4) {
+        if (isBelt) {
+          ctx.fillStyle = '#56728e';
+          ctx.fillRect(x, y, 4, 2);
+          ctx.fillStyle = '#283c50';
+          ctx.fillRect(x, y + 2, 4, 2);
+        } else {
+          const r = rnd();
+          ctx.fillStyle = r < 0.35 ? '#2e455c' : r < 0.78 ? '#39526c' : '#46627e';
+          ctx.fillRect(x, y, 4, 3);
+          ctx.fillStyle = '#2c4157';
+          ctx.fillRect(x, y + 3, 4, 1);
+        }
+      }
+    }
+  }, 64, 64);
+  return makePixelNearest(tex);
+}
+
+// 48. Oriental Pearl Tower Daytime Rich Rose-Ruby Geodesic Sphere
+export function getPearlSphereDayTexture() {
+  const tex = getCachedTexture('lujiazui-pearl-optBp-128', (ctx, w, h) => {
+    const rnd = pixelRand(404);
+    for (let y = 0; y < h; y += 8) {
+      const isBelt = y >= 56 && y < 72;
+      const isTrim = y === 48 || y === 72;
+      for (let x = 0; x < w; x += 8) {
+        if (isBelt) {
+          ctx.fillStyle = '#243446';
+          ctx.fillRect(x, y, 7, 8);
+          ctx.fillStyle = '#c2cad2';
+          ctx.fillRect(x + 7, y, 1, 8);
+        } else if (isTrim) {
+          ctx.fillStyle = '#c8d0d8';
+          ctx.fillRect(x, y, 8, 4);
+          ctx.fillStyle = '#9aa4ae';
+          ctx.fillRect(x, y + 4, 8, 4);
+        } else {
+          const r = rnd();
+          ctx.fillStyle = r < 0.35 ? '#903456' : r < 0.78 ? '#a44266' : '#b65277';
+          ctx.fillRect(x, y, 7, 7);
+          ctx.fillStyle = '#c2cad2';
+          ctx.fillRect(x + 7, y, 1, 8);
+          ctx.fillRect(x, y + 7, 8, 1);
+        }
+      }
+    }
+  }, 128, 128);
+  return makePixelNearest(tex);
+}
+
+// 48b. Oriental Pearl Tower Daytime Clean Concrete Shaft with 5 Recessed Dark Window Bays
+export function getPearlShaftDayTexture() {
+  const tex = getCachedTexture('lujiazui-pearl-shaft-optBp-64', (ctx, w, h) => {
+    ctx.fillStyle = '#ccc8c2';
+    ctx.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 16) {
+      ctx.fillStyle = '#b4b0aa';
+      ctx.fillRect(x, 0, 2, h);
+      ctx.fillStyle = '#dad6d0';
+      ctx.fillRect(x + 2, 0, 3, h);
+      ctx.fillStyle = '#84868c';
+      ctx.fillRect(x + 6, 0, 8, h);
+      for (let slot = 0; slot < 5; slot++) {
+        const sy = 4 + slot * 12;
+        ctx.fillStyle = '#28303a';
+        ctx.fillRect(x + 6, sy, 8, 6);
+        ctx.fillStyle = '#9a3e60';
+        ctx.fillRect(x + 6, sy + 6, 8, 2);
+        ctx.fillStyle = '#ccc8c2';
+        ctx.fillRect(x + 6, sy + 8, 8, 4);
+      }
+    }
+  }, 64, 64);
+  makePixelNearest(tex);
+  tex.repeat.set(1, 1);
+  return tex;
+}
+
+// 49. Pudong Supporting Towers — B+12% Clear Grounded Steel-Slate Palette (晴朗通透+稳重深钢对比!)
+export function getPudongDayGlassTexture(tone = 'steel-slate') {
+  const tex = getCachedTexture(`lujiazui-pudong-optBp-64-${tone}`, (ctx, w, h) => {
+    const seedMap = { 'glass-sky': 600, 'steel-teal': 601, 'steel-slate': 602, 'steel-dark': 603, 'stone-white': 604, 'stone-cream': 605, 'warm-gold': 606, 'warm-bronze': 607 };
+    const rnd = pixelRand(seedMap[tone] || 609);
+
+    if (tone === 'stone-white') {
+      ctx.fillStyle = '#c6ccd2';
+      ctx.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 8) {
+        ctx.fillStyle = '#d2d8de';
+        ctx.fillRect(0, y, w, 3);
+        for (let x = 0; x < w; x += 8) {
+          ctx.fillStyle = rnd() < 0.5 ? '#2a3846' : '#364656';
+          ctx.fillRect(x + 1, y + 3, 5, 5);
+          ctx.fillStyle = '#c6ccd2';
+          ctx.fillRect(x + 6, y + 3, 2, 5);
+        }
+      }
+    } else if (tone === 'stone-cream') {
+      ctx.fillStyle = '#bab4aa';
+      ctx.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 8) {
+        ctx.fillStyle = (y % 24 === 0) ? '#c8c2b8' : '#bab4aa';
+        ctx.fillRect(0, y, w, 4);
+        for (let x = 0; x < w; x += 8) {
+          ctx.fillStyle = rnd() < 0.55 ? '#48545e' : '#56636e';
+          ctx.fillRect(x, y + 4, 7, 3);
+          ctx.fillStyle = '#bab4aa';
+          ctx.fillRect(x + 7, y + 4, 1, 4);
+        }
+      }
+    } else if (tone === 'warm-gold') {
+      ctx.fillStyle = '#b89e5e';
+      ctx.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 4) {
+        const isBelt = (y % 28) === 0;
+        if (isBelt) {
+          ctx.fillStyle = '#d0b674';
+          ctx.fillRect(0, y, w, 2);
+          ctx.fillStyle = '#927c46';
+          ctx.fillRect(0, y + 2, w, 2);
+        } else {
+          for (let x = 0; x < w; x += 4) {
+            const r = rnd();
+            ctx.fillStyle = r < 0.35 ? '#a68d52' : r < 0.78 ? '#b89e5e' : '#c6ac6a';
+            ctx.fillRect(x, y, 4, 3);
+            ctx.fillStyle = '#967e48';
+            ctx.fillRect(x, y + 3, 4, 1);
+          }
+        }
+      }
+    } else if (tone === 'warm-bronze') {
+      ctx.fillStyle = '#947e6c';
+      ctx.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 4) {
+        const isBelt = (y % 24) === 0;
+        if (isBelt) {
+          ctx.fillStyle = '#ac9682';
+          ctx.fillRect(0, y, w, 2);
+          ctx.fillStyle = '#705e50';
+          ctx.fillRect(0, y + 2, w, 2);
+        } else {
+          for (let x = 0; x < w; x += 4) {
+            const r = rnd();
+            ctx.fillStyle = r < 0.35 ? '#826e5e' : r < 0.78 ? '#947e6c' : '#a48d7a';
+            ctx.fillRect(x, y, 3, 3);
+            ctx.fillStyle = '#625246';
+            ctx.fillRect(x + 3, y, 1, 3);
+            ctx.fillStyle = '#726052';
+            ctx.fillRect(x, y + 3, 4, 1);
+          }
+        }
+      }
+    } else {
+      const palMap = {
+        'glass-sky':   { a: '#5c7892', b: '#6986a0', c: '#7896b0', sp: '#4e6880', belt: '#8eaac4' },
+        'steel-teal':  { a: '#2e5968', b: '#37697a', c: '#447a8c', sp: '#254a57', belt: '#588c9e' },
+        'steel-slate': { a: '#384f66', b: '#435c75', c: '#506b86', sp: '#2e4256', belt: '#66819c' },
+        'steel-dark':  { a: '#283c50', b: '#31475e', c: '#3c5670', sp: '#203142', belt: '#506982' }
+      };
+      const pal = palMap[tone] || palMap['steel-slate'];
+      ctx.fillStyle = pal.b;
+      ctx.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 4) {
+        const isBelt = (y % 28) === 0;
+        if (isBelt) {
+          ctx.fillStyle = pal.belt;
+          ctx.fillRect(0, y, w, 2);
+          ctx.fillStyle = pal.a;
+          ctx.fillRect(0, y + 2, w, 2);
+        } else {
+          for (let x = 0; x < w; x += 4) {
+            const r = rnd();
+            ctx.fillStyle = r < 0.35 ? pal.a : r < 0.78 ? pal.b : pal.c;
+            ctx.fillRect(x, y, 4, 3);
+            ctx.fillStyle = pal.sp;
+            ctx.fillRect(x, y + 3, 4, 1);
+          }
+        }
+      }
+    }
+  }, 64, 64);
+  return makePixelNearest(tex);
+}
+
+// 50. China Art Museum ("中华艺术宫 · 东方之冠") Architectural China-Red Ribbed Aluminum Louvers Texture
+export function getChinaRedLouversTexture(night = false) {
+  const tex = getCachedTexture(`expo-china-red-louvers-256-${night ? 'n' : 'd'}`, (ctx, w, h) => {
+    const g = ctx.createLinearGradient?.(0, h, 0, 0);
+    if (g?.addColorStop) {
+      if (night) {
+        g.addColorStop(0.00, '#ff6848');
+        g.addColorStop(0.35, '#d9281e');
+        g.addColorStop(0.75, '#9e1512');
+        g.addColorStop(1.00, '#6e0c0a');
+      } else {
+        g.addColorStop(0.00, '#8f1614');
+        g.addColorStop(0.30, '#bd221c');
+        g.addColorStop(0.75, '#cf2a22');
+        g.addColorStop(1.00, '#a61c18');
+      }
+      ctx.fillStyle = g;
+    } else {
+      ctx.fillStyle = night ? '#d4261c' : '#b8201a';
+    }
+    ctx.fillRect(0, 0, w, h);
+
+    // Crisp fine horizontal slatted architectural aluminum louver ribs (中国红金属百叶肌理)
+    for (let y = 0; y < h; y += 8) {
+      ctx.fillStyle = 'rgba(42, 4, 4, 0.36)';
+      ctx.fillRect(0, y, w, 2);
+      ctx.fillStyle = night ? 'rgba(255, 178, 128, 0.26)' : 'rgba(255, 140, 120, 0.20)';
+      ctx.fillRect(0, y + 2, w, 2);
+    }
+    // Vertical modular architectural panel seams
+    for (let x = 0; x < w; x += 64) {
+      ctx.fillStyle = 'rgba(48, 6, 6, 0.42)';
+      ctx.fillRect(x, 0, 2, h);
+    }
+  }, 256, 256);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+
+
+
 
 
 

@@ -40,6 +40,7 @@ import {beijingEastChunk,beijingEastTile,beijingEastLightBounds,beijingEastLight
 import {jiujiangHankouChunk,jiujiangHankouTile,jiujiangHankouLightBounds,jiujiangHankouLightSources,drawBookshopTile,HISTORIC_STREET_SIGNS} from './jiujiang-hankou-layout.js';
 import {createJinganNight} from './jingan-night.js';
 import {addJinganEaves} from './jingan-eaves.js';
+import {addJinganSculpted3D} from './jingan-details.js';
 import {createJinganOfficeTiles,drawJinganOfficeTiles} from './jingan-office.js';
 import {createJinganUplighting,jinganLightChunk} from './jingan-uplighting.js';
 import {addCenturyParkDetails} from './century-park-details.js';
@@ -50,6 +51,8 @@ import {addSihangDetails} from './sihang-details.js';
 import {WUKANG,PUXI_RESIDENCES,wukangChunk,wukangShade,wukangTreeTile} from './wukang-layout.js';
 import {drawPlaneTreeTiles} from './plane-tree-tiles.js';
 import {createWukangShopkeepers} from './wukang-street-life.js';
+import {addWukangSculpted3D} from './wukang-details.js';
+import {addExpoSculpted3D} from './expo-details.js';
 import {westStreetChunk,westStreetShade,expoStreetShade} from './city-layout.js';
 import {createParkLife} from './park-life.js';
 import {createWorldCaption} from './world-caption.js';
@@ -185,13 +188,29 @@ let renderWidth=initialForced?innerHeight:innerWidth,renderHeight=initialForced?
 renderer.setPixelRatio(initialRenderProfile.pixelRatio);
 renderer.setSize(renderWidth,renderHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMappingExposure=1.0;
 if(isMobile&&$('render-mode'))$('render-mode').textContent=isWeChat?'微信触控模式':'移动端触控模式';
-let streetBounce=null,photo=null,rainCrowd=null,jinganNight=null;
-const scene=new THREE.Scene();scene.background=new THREE.Color('#a0d6ed');scene.fog=new THREE.Fog('#a0d6ed',isMobile?36:48,isMobile?150:190);
-const camera=new THREE.PerspectiveCamera(72,initialForced?innerHeight/innerWidth:innerWidth/innerHeight,0.06,270);camera.rotation.order='YXZ';camera.userData.probeYuyuanExpandedCull=true;
+let streetBounce=null,photo=null,rainCrowd=null,jinganNight=null,jinganSculpted=null,wukangSculpted=null,expoSculpted=null;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#8ba8c8');scene.fog=new THREE.Fog('#8ba8c8',isMobile?90:220,isMobile?260:560);
+let daySkyEnvMap=null;
+if(renderer.isWebGLRenderer&&typeof document!=='undefined'&&THREE.PMREMGenerator){
+ try{
+  const ec=document.createElement('canvas');ec.width=64;ec.height=32;
+  const ectx=ec.getContext('2d');
+  const eg=ectx.createLinearGradient(0,0,0,32);
+  eg.addColorStop(0,'#5478a6');eg.addColorStop(.48,'#92aecb');eg.addColorStop(.55,'#748494');eg.addColorStop(1,'#3e4a56');
+  ectx.fillStyle=eg;ectx.fillRect(0,0,64,32);
+  const etex=new THREE.CanvasTexture(ec);etex.colorSpace=THREE.SRGBColorSpace;etex.mapping=THREE.EquirectangularReflectionMapping;
+  const pmrem=new THREE.PMREMGenerator(renderer);
+  daySkyEnvMap=pmrem.fromEquirectangular(etex).texture;
+  etex.dispose();pmrem.dispose();
+  scene.environment=daySkyEnvMap;
+ }catch(_){}
+}
+const camera=new THREE.PerspectiveCamera(48,initialForced?innerHeight/innerWidth:innerWidth/innerHeight,0.06,270);camera.rotation.order='YXZ';camera.userData.probeYuyuanExpandedCull=true;
 const simulationInterest=createSimulationInterest(camera,()=>pos);
-const ambient=new THREE.HemisphereLight('#fff9dd','#6d9277',1.6);scene.add(ambient);
-const sun=new THREE.DirectionalLight('#fff0c7',1.5);sun.position.set(-20,65,30);scene.add(sun);
+const ambient=new THREE.HemisphereLight('#a4c4e4','#2e3a4a',.38);scene.add(ambient);
+const sun=new THREE.DirectionalLight('#fff8eb',2.65);sun.position.set(-78,76,-20);if(renderer.isWebGLRenderer&&!isMobile){renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.near=10;sun.shadow.camera.far=360;const sc=140;sun.shadow.camera.left=-sc;sun.shadow.camera.right=sc;sun.shadow.camera.top=sc;sun.shadow.camera.bottom=-sc;sun.shadow.bias=-.0005;}scene.add(sun);
 const world=await loadWorld(message=>{$('play').textContent=message;}),initialWorld=createWorldBaseline(world.data,world.baseline),savedEdits=new Map();let adventure,saves,life,skyline,civil,weather,restaurant,activity,commute,npcGuides,metro,quests,handbook,yuyuan,story;let runLocked=false,isScrubbingTime=false;
 const atlasCanvas=document.createElement('canvas');atlasCanvas.width=16*14;atlasCanvas.height=32;const ctx=atlasCanvas.getContext('2d');
 const tiles=['#77ad42','#956a45','#939e9c','#88603d','#498548','#e5d59b','#c29b61','#b76950','#956a45','#bb9259','#deded5','#db6594','#61c9df','#c4f77c'];
@@ -398,12 +417,22 @@ function retainChunk(key,point,cx,cz,nearbyBuildings){const [x,z]=key.split(',')
 let lastChunkPlan=null;
 const wukangShops=createWukangShopkeepers();
 function addJinganDetails(group){
- const eaves=addJinganEaves(group);
- eaves.updateWorldMatrix(true,false);
- jinganWash.bakeMesh(eaves,{strength:.24});
+ jinganSculpted=addJinganSculpted3D(group);
+ if(jinganSculpted.trimMesh){
+  jinganSculpted.trimMesh.updateWorldMatrix(true,false);
+  jinganWash.bakeMesh(jinganSculpted.trimMesh,{strength:.24});
+ }
+ jinganSculpted.setNight(dayClock>=120);
+ skipHiddenMatrices(jinganSculpted.nightGroup);
  jinganNight=createJinganNight(group,world);
  jinganNight.visible=dayClock>=120;
  skipHiddenMatrices(jinganNight);
+}
+function addWukangDetails(group){
+ wukangShops.decorate(group);
+ wukangSculpted=addWukangSculpted3D(group);
+ wukangSculpted.setNight(dayClock>=120);
+ skipHiddenMatrices(wukangSculpted.nightGroup);
 }
 function addExhibitionStar(group){
  const shape=new THREE.Shape();
@@ -419,13 +448,19 @@ function addExhibitionStar(group){
  star.updateMatrix();star.matrixAutoUpdate=false;
  group.add(star);
 }
-const regionalSigns=[[EXPO,28,4.6],[CENTURY_PARK,20,5,addCenturyParkDetails],[XINTIANDI,32,4.7,addXintiandiPlaques],[WUKANG,13,4.2,wukangShops.decorate,wukangShops.setNear],[PUXI_RESIDENCES,10,3.5],[FUXING_PARK,10,4.2],[JINGAN,18,5,addJinganDetails],[NANJING_WEST,45,6,addExhibitionStar],[SIHANG,18,4.7,addSihangDetails],
+function addExpoDetails(group){
+ expoSculpted=addExpoSculpted3D(group);
+ expoSculpted.setNight(dayClock>=120);
+ skipHiddenMatrices(expoSculpted.nightGroup);
+}
+const regionalSigns=[[EXPO,28,4.6,addExpoDetails],[CENTURY_PARK,20,5,addCenturyParkDetails],[XINTIANDI,32,4.7,addXintiandiPlaques],[WUKANG,13,4.2,addWukangDetails,wukangShops.setNear],[PUXI_RESIDENCES,10,3.5],[FUXING_PARK,10,4.2],[JINGAN,18,5,addJinganDetails],[NANJING_WEST,45,6,addExhibitionStar],[SIHANG,18,4.7,addSihangDetails],
  ...HISTORIC_STREET_SIGNS.map(district=>[district,18,5.6])]
  .map(([region,margin,width,decorate,setNear])=>({region,margin,width,decorate,setNear,group:null}));
 function updateRegionalSigns(point){
  for(const entry of regionalSigns){
   const {minX,maxX,minZ,maxZ}=entry.region.bounds;
-  const margin=(entry.region===JINGAN||entry.region===NANJING_WEST)?Math.max(entry.margin,isMobile?75:110):entry.margin;
+  const isMajorLandmark=entry.region===WUKANG||entry.region===JINGAN||entry.region===NANJING_WEST||entry.region===XINTIANDI||entry.region===SIHANG||entry.region===EXPO||entry.region===CENTURY_PARK;
+  const margin=isMajorLandmark?Math.max(entry.margin,isMobile?145:285):Math.max(entry.margin,isMobile?80:180);
   const near=point.x>=minX-margin&&point.x<=maxX+margin&&point.z>=minZ-margin&&point.z<=maxZ+margin;
   if(near&&!entry.group){
    entry.group=new THREE.Group();skipHiddenMatrices(entry.group);
@@ -439,7 +474,7 @@ function updateRegionalSigns(point){
   if(entry.group&&entry.group.visible!==near){entry.group.visible=near;entry.setNear?.(near);}
  }
 }
-function ensureChunks(point,force=false,immediate=false){if(isMobile&&!needsChunkPlan(lastChunkPlan,point,force,immediate))return;lastChunkPlan={x:point.x,y:point.y,z:point.z};updateRegionalSigns(point);const cx=Math.floor(point.x/CHUNK),cz=Math.floor(point.z/CHUNK),needed=new Set();const lookRadius=isMobile?mobileChunkDistances.nearRadius:5,maxDist=isMobile?mobileChunkDistances.buildingRange:360;for(let x=cx-lookRadius;x<=cx+lookRadius;x++)for(let z=cz-lookRadius;z<=cz+lookRadius;z++)if(x>=WORLD_MIN/CHUNK&&z>=WORLD_MIN_Z/CHUNK&&x<WORLD_MAX/CHUNK&&z<WORLD_MAX/CHUNK)needed.add(x+','+z);for(const p of Object.values(CITY))if(Math.hypot(point.x-p.x,point.z-p.z)<(isMobile?mobileChunkDistances.landmarkRange:maxDist))for(let x=Math.floor((p.x-14)/CHUNK);x<=Math.floor((p.x+14)/CHUNK);x++)for(let z=Math.floor((p.z-14)/CHUNK);z<=Math.floor((p.z+14)/CHUNK);z++)needed.add(x+','+z);if(Math.hypot(point.x-LANDMARKS.tower.x,point.z-42)<(isMobile?240:340))for(let x=7;x<=8;x++)for(let z=1;z<=4;z++)needed.add(x+','+z);for(const b of ALL_BUILDINGS)if(Math.hypot(point.x-b.x,point.z-b.z)<(isMobile&&b.id==='pudong-infill-southeast-2'?260:maxDist))for(let x=Math.floor((b.x-9)/CHUNK);x<=Math.floor((b.x+9)/CHUNK);x++)for(let z=Math.floor((b.z-8)/CHUNK);z<=Math.floor((b.z+8)/CHUNK);z++)needed.add(x+','+z);const riverSpanDist=(point.y>=32||(typeof camera!=='undefined'&&camera?.position?.y>=32))?(isMobile?150:280):(isMobile?105:140);for(let z=-144;z<=240;z+=16){for(const x of [riverWestEdge(z)-12,riverEastEdge(z)+12])if(Math.hypot(point.x-x,point.z-z)<maxDist){const sx=Math.floor(x/CHUNK),sz=Math.floor(z/CHUNK);for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)if(sx+dx>=WORLD_MIN/CHUNK&&sx+dx<WORLD_MAX/CHUNK&&sz+dz>=WORLD_MIN_Z/CHUNK&&sz+dz<WORLD_MAX/CHUNK)needed.add((sx+dx)+','+(sz+dz));}const rw=Math.min(riverWestEdge(z),riverWestEdge(z+15)),re=Math.max(riverEastEdge(z),riverEastEdge(z+15)),sz=Math.floor(z/CHUNK);if(sz>=WORLD_MIN_Z/CHUNK&&sz<WORLD_MAX/CHUNK&&Math.hypot(point.x-(rw+re)/2,point.z-z)<riverSpanDist){const sxMin=Math.max(WORLD_MIN/CHUNK,Math.floor(rw/CHUNK)),sxMax=Math.min(WORLD_MAX/CHUNK-1,Math.floor(re/CHUNK));for(let sx=sxMin;sx<=sxMax;sx++)needed.add(sx+','+sz);}}addExpoLandmarkChunks(needed,point,CHUNK);addCenturyParkApproachChunks(needed,point,CHUNK,lookRadius);addJinganBackdropChunks(needed,point,CHUNK,lookRadius);const scenicPriority=point.y>=60?new Set():null;addScenicLandmarkChunks(needed,point,CHUNK,scenicPriority);const nearbyBuildings=ALL_BUILDINGS.filter(b=>Math.hypot(point.x-b.x,point.z-b.z)<(isMobile?260:380));for(const [key,mesh] of chunks)if(!needed.has(key)&&!retainChunk(key,point,cx,cz,nearbyBuildings)){const [dx,dz]=key.split(',').map(Number),sgKey=superGroupKey(dx,dz);dissolveSuperGroup(sgKey);scene.remove(mesh);mesh.geometry.dispose();chunks.delete(key);chunksByNum.delete(chunkNum(dx,dz));distantGround.update(key);if(!editedSuperGroups.has(sgKey))dirtySuperGroups.add(sgKey);}chunkWork.setDesired(needed,point,CHUNK,force);
+function ensureChunks(point,force=false,immediate=false){if(isMobile&&!needsChunkPlan(lastChunkPlan,point,force,immediate))return;lastChunkPlan={x:point.x,y:point.y,z:point.z};updateRegionalSigns(point);const cx=Math.floor(point.x/CHUNK),cz=Math.floor(point.z/CHUNK),needed=new Set();const lookRadius=isMobile?mobileChunkDistances.nearRadius:5,maxDist=isMobile?mobileChunkDistances.buildingRange:360;for(let x=cx-lookRadius;x<=cx+lookRadius;x++)for(let z=cz-lookRadius;z<=cz+lookRadius;z++)if(x>=WORLD_MIN/CHUNK&&z>=WORLD_MIN_Z/CHUNK&&x<WORLD_MAX/CHUNK&&z<WORLD_MAX/CHUNK)needed.add(x+','+z);for(const p of Object.values(CITY))if(Math.hypot(point.x-p.x,point.z-p.z)<(isMobile?mobileChunkDistances.landmarkRange:maxDist))for(let x=Math.floor((p.x-14)/CHUNK);x<=Math.floor((p.x+14)/CHUNK);x++)for(let z=Math.floor((p.z-14)/CHUNK);z<=Math.floor((p.z+14)/CHUNK);z++)needed.add(x+','+z);if(Math.hypot(point.x-LANDMARKS.tower.x,point.z-42)<(isMobile?240:340))for(let x=7;x<=8;x++)for(let z=1;z<=4;z++)needed.add(x+','+z);for(const b of ALL_BUILDINGS)if(Math.hypot(point.x-b.x,point.z-b.z)<(isMobile&&b.id==='pudong-infill-southeast-2'?260:maxDist))for(let x=Math.floor((b.x-9)/CHUNK);x<=Math.floor((b.x+9)/CHUNK);x++)for(let z=Math.floor((b.z-8)/CHUNK);z<=Math.floor((b.z+8)/CHUNK);z++)needed.add(x+','+z);const riverSpanDist=(point.y>=32||(typeof camera!=='undefined'&&camera?.position?.y>=32))?(isMobile?150:280):(isMobile?105:140);for(let z=-144;z<=240;z+=16){for(const x of [riverWestEdge(z)-12,riverEastEdge(z)+12])if(Math.hypot(point.x-x,point.z-z)<maxDist){const sx=Math.floor(x/CHUNK),sz=Math.floor(z/CHUNK);for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)if(sx+dx>=WORLD_MIN/CHUNK&&sx+dx<WORLD_MAX/CHUNK&&sz+dz>=WORLD_MIN_Z/CHUNK&&sz+dz<WORLD_MAX/CHUNK)needed.add((sx+dx)+','+(sz+dz));}const rw=Math.min(riverWestEdge(z),riverWestEdge(z+15)),re=Math.max(riverEastEdge(z),riverEastEdge(z+15)),sz=Math.floor(z/CHUNK);if(sz>=WORLD_MIN_Z/CHUNK&&sz<WORLD_MAX/CHUNK&&Math.hypot(point.x-(rw+re)/2,point.z-z)<riverSpanDist){const sxMin=Math.max(WORLD_MIN/CHUNK,Math.floor(rw/CHUNK)),sxMax=Math.min(WORLD_MAX/CHUNK-1,Math.floor(re/CHUNK));for(let sx=sxMin;sx<=sxMax;sx++)needed.add(sx+','+sz);}}addExpoLandmarkChunks(needed,point,CHUNK);addCenturyParkApproachChunks(needed,point,CHUNK,lookRadius);addJinganBackdropChunks(needed,point,CHUNK,lookRadius);for(const reg of [WUKANG.mansion.bounds,XINTIANDI.bounds,SIHANG.bounds]){const rx=(reg.minX+reg.maxX)*.5,rz=(reg.minZ+reg.maxZ)*.5;if(Math.hypot(point.x-rx,point.z-rz)<(isMobile?180:320))for(let x=Math.floor((reg.minX-6)/CHUNK);x<=Math.floor((reg.maxX+6)/CHUNK);x++)for(let z=Math.floor((reg.minZ-6)/CHUNK);z<=Math.floor((reg.maxZ+6)/CHUNK);z++)if(x>=WORLD_MIN/CHUNK&&z>=WORLD_MIN_Z/CHUNK&&x<WORLD_MAX/CHUNK&&z<WORLD_MAX/CHUNK)needed.add(x+','+z);}const scenicPriority=point.y>=60?new Set():null;addScenicLandmarkChunks(needed,point,CHUNK,scenicPriority);const nearbyBuildings=ALL_BUILDINGS.filter(b=>Math.hypot(point.x-b.x,point.z-b.z)<(isMobile?260:380));for(const [key,mesh] of chunks)if(!needed.has(key)&&!retainChunk(key,point,cx,cz,nearbyBuildings)){const [dx,dz]=key.split(',').map(Number),sgKey=superGroupKey(dx,dz);dissolveSuperGroup(sgKey);scene.remove(mesh);mesh.geometry.dispose();chunks.delete(key);chunksByNum.delete(chunkNum(dx,dz));distantGround.update(key);if(!editedSuperGroups.has(sgKey))dirtySuperGroups.add(sgKey);}chunkWork.setDesired(needed,point,CHUNK,force);
  if(scenicPriority?.size&&[...scenicPriority].some(key=>!chunks.has(key))){
   for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++)scenicPriority.add(x+','+z);
   chunkWork.prioritize(scenicPriority);
@@ -450,7 +485,7 @@ await Promise.race([new Promise(requestAnimationFrame),new Promise(r=>setTimeout
 if($('play'))$('play').textContent='正在加载地貌与建筑…';
 ensureChunks(LANDMARKS.bund,false,true);
 function updateBlock(x,y,z,id){world.set(x,y,z,id);savedEdits.set(`${x},${y},${z}`,id);const affected=new Set([[x,z],[x-1,z],[x+1,z],[x,z-1],[x,z+1]].map(([a,b])=>Math.floor(a/CHUNK)+','+Math.floor(b/CHUNK)));for(const key of affected){const [ax,az]=key.split(',').map(Number),sgKey=superGroupKey(ax,az);editedSuperGroups.add(sgKey);dirtySuperGroups.delete(sgKey);dissolveSuperGroup(sgKey);distantGround.invalidate(key);chunkWork.invalidate(key);if(chunks.has(key))rebuild(ax,az);}}
-const water=new THREE.Mesh(createRiverWaterGeometry({size:SIZE*1.4,centerX:(WORLD_MIN+WORLD_MAX)/2,centerZ:(WORLD_MIN_Z+WORLD_MAX)/2,ponds:GARDEN_PONDS,shift:YUYUAN_SHIFT}),new THREE.MeshPhongMaterial({color:'#3daabe',transparent:true,opacity:.67,shininess:90,depthWrite:false,side:THREE.DoubleSide}));water.rotation.x=-Math.PI/2;water.position.set((WORLD_MIN+WORLD_MAX)/2,WATER_LEVEL,(WORLD_MIN_Z+WORLD_MAX)/2);water.updateMatrix();water.matrixAutoUpdate=false;scene.add(water);scene.userData.water=water;
+const water=new THREE.Mesh(createRiverWaterGeometry({size:SIZE*1.4,centerX:(WORLD_MIN+WORLD_MAX)/2,centerZ:(WORLD_MIN_Z+WORLD_MAX)/2,ponds:GARDEN_PONDS,shift:YUYUAN_SHIFT}),new THREE.MeshPhongMaterial({color:'#256c84',transparent:true,opacity:.91,shininess:105,depthWrite:false,side:THREE.DoubleSide}));water.rotation.x=-Math.PI/2;water.position.set((WORLD_MIN+WORLD_MAX)/2,WATER_LEVEL,(WORLD_MIN_Z+WORLD_MAX)/2);water.updateMatrix();water.matrixAutoUpdate=false;scene.add(water);scene.userData.water=water;
 const {clouds,cloudMat,bellyMat}=createClouds(camera);clouds.visible=!renderer.isSoftware;skipHiddenMatrices(clouds);scene.add(clouds);
 const sunBlock=new THREE.Mesh(new THREE.SphereGeometry(7,32,20),new THREE.MeshBasicMaterial({color:'#fff8ce'}));sunBlock.position.set(-12,43,-20);scene.add(sunBlock);
 const outline=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.008,1.008,1.008)),new THREE.LineBasicMaterial({color:'#172e33',transparent:true,opacity:.8}));scene.add(outline);outline.visible=false;
@@ -510,12 +545,13 @@ function syncCameraClip(cam=camera){
  }
  return highView;
 }
-const SKY_NIGHT_COL=new THREE.Color('#14233f'),SKY_DAY_COL=new THREE.Color('#9fd4e8'),SKY_DUSK_COL=new THREE.Color('#eaae8c'),SKY_WATER_COL=new THREE.Color('#3296a7'),skyTmpCol=new THREE.Color();
+const SKY_NIGHT_COL=new THREE.Color('#14233f'),SKY_DAY_COL=new THREE.Color('#8ba8c8'),SKY_DUSK_COL=new THREE.Color('#eaae8c'),SKY_WATER_COL=new THREE.Color('#3296a7'),skyTmpCol=new THREE.Color();
 function updateSky(dt){
  dayClock=advanceDay(dayClock,dt,timeOptions);
  const night=dayClock>=120;
- streetBounce?.setNight(night);jinganWash.setNight(night);beijingEastWash.setNight(night);jiujiangHankouWash.setNight(night);if(jinganNight)jinganNight.visible=night;
- const label=clockLabel(dayClock);if(label!==lastClockLabel){$('clock-quick').textContent=label+' · 调整时间';lastClockLabel=label;}const phase=dayClock/240,alt=Math.sin(phase*Math.PI*2),day=Math.max(0,alt);sun.intensity=.15+day*1.7;ambient.intensity=.48+day*1.2;sun.position.set(40+Math.cos(phase*Math.PI*2)*50,10+alt*65,30);sunBlock.position.copy(sun.position);scene.userData.softwareLight=.38+day*.62;skyTmpCol.copy(SKY_NIGHT_COL).lerp(SKY_DAY_COL,Math.max(.08,day));if(alt>0&&alt<.3)skyTmpCol.lerp(SKY_DUSK_COL,.3);const underground=metroInterior(pos)&&started;const underwater=!underground&&camera.position.y<WATER_LEVEL&&active;const scenic=started&&(privateSuites?.scenicView()||towerInteriors?.scenicView());scene.fog.near=underwater?0:scenic?145:135;scene.fog.far=underwater?(life?.state.equipped?55:20):(scenic?580:isMobile?310:540);scene.fog.color.copy(underwater?SKY_WATER_COL:skyTmpCol);if(underground){scene.fog.near=8;scene.fog.far=105;scene.fog.color.set('#202c36');}water.visible=!underground;scene.background.copy(scene.fog.color);const segment=Math.floor(dayClock/60);if(segment!==lastSky){const skyTxt=['晴朗 · 上午','暖阳 · 午后','宁静 · 夜晚','夜色 · 深夜'][segment];$('daytime').textContent=skyTxt;const sDay=$('settings-daytime');if(sDay)sDay.textContent=skyTxt;lastSky=segment;}syncCameraClip();}
+ if(daySkyEnvMap)scene.environment=night?null:daySkyEnvMap;
+ streetBounce?.setNight(night);jinganWash.setNight(night);beijingEastWash.setNight(night);jiujiangHankouWash.setNight(night);if(jinganNight)jinganNight.visible=night;jinganSculpted?.setNight(night);wukangSculpted?.setNight(night);expoSculpted?.setNight(night);yuyuan?.setNight?.(night);
+ const label=clockLabel(dayClock);if(label!==lastClockLabel){$('clock-quick').textContent=label+' · 调整时间';lastClockLabel=label;}const phase=dayClock/240,alt=Math.sin(phase*Math.PI*2),day=Math.max(0,alt);sun.intensity=.18+day*2.50;ambient.intensity=.22+day*.20;sun.position.set(-76+Math.cos(phase*Math.PI*2)*48,34+alt*56,-22);sunBlock.position.copy(sun.position);scene.userData.softwareLight=.38+day*.62;skyTmpCol.copy(SKY_NIGHT_COL).lerp(SKY_DAY_COL,Math.max(.08,day));if(alt>0&&alt<.28)skyTmpCol.lerp(SKY_DUSK_COL,.3);const underground=metroInterior(pos)&&started;const underwater=!underground&&camera.position.y<WATER_LEVEL&&active;const scenic=started&&(privateSuites?.scenicView()||towerInteriors?.scenicView());scene.fog.near=underwater?0:scenic?220:(night?135:220);scene.fog.far=underwater?(life?.state.equipped?55:20):(scenic?600:isMobile?310:(night?540:560));scene.fog.color.copy(underwater?SKY_WATER_COL:skyTmpCol);if(underground){scene.fog.near=8;scene.fog.far=105;scene.fog.color.set('#202c36');}water.visible=!underground;scene.background.copy(scene.fog.color);const segment=Math.floor(dayClock/60);if(segment!==lastSky){const skyTxt=['晴朗 · 上午','暖阳 · 午后','宁静 · 夜晚','夜色 · 深夜'][segment];$('daytime').textContent=skyTxt;const sDay=$('settings-daytime');if(sDay)sDay.textContent=skyTxt;lastSky=segment;}syncCameraClip();}
 
 function notify(msg){$('toast').textContent=msg;$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),2400)}
 function getAudio(){
@@ -843,9 +879,9 @@ if(['localhost','127.0.0.1'].includes(location.hostname))window.__game={
   setPos:(x,y,z)=>{teleport({x,y,z});pos.x=x;pos.y=y;pos.z=z;ensureChunks({x,y,z},true,true);camera.position.set(x,y+1.62,z);},
  setLujiazuiPhase,
   lookAt:(x,y,z)=>{lookTowards({x,y,z});camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld();renderScene();},
-  setTime:(min)=>{dayClock=phaseFromMinutes(min);updateSky(0);},
-  setNight:()=>{dayClock=165;updateSky(0);},
-  setDay:()=>{dayClock=36;updateSky(0);},
+  setTime:(min)=>{dayClock=phaseFromMinutes(min);updateSky(0);const n=dayClock>=120;skyline?.tick?.(0,{night:n,festival:false,time:0,showTime:0});adventure?.show?.tick?.(0,n,0);civil?.tick?.(0,{night:n,rain:0,dayClock,festival:false,showTime:0,time:0});},
+  setNight:()=>{dayClock=165;updateSky(0);skyline?.tick?.(0,{night:true,festival:false,time:0,showTime:0});adventure?.show?.tick?.(0,true,0);civil?.tick?.(0,{night:true,rain:0,dayClock:165,festival:false,showTime:0,time:0});},
+  setDay:()=>{dayClock=36;updateSky(0);skyline?.tick?.(0,{night:false,festival:false,time:0,showTime:0});adventure?.show?.tick?.(0,false,0);civil?.tick?.(0,{night:false,rain:0,dayClock:36,festival:false,showTime:0,time:0});},
   render:()=>{camera.position.set(pos.x,pos.y+1.62,pos.z);camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld();renderScene();},
   scene,renderer,enter:()=>enter(),terrainChunkKeys:()=>[...chunks.keys()]
 };

@@ -1,5 +1,6 @@
 import * as THREE from './three.module.js';
 import {YUYUAN_BUILDINGS,GARDEN_PONDS} from './yuyuan-layout.js';
+import {getYuyuanSilkLanternTexture} from './shanghai-textures.js';
 
 // Geometry stays in district-local coordinates; the district root supplies Z+60.
 export function createYuyuanStreetAssets(root,{cube,mat,board,getPos=null,simulationInterest=null}){
@@ -19,6 +20,13 @@ export function createYuyuanStreetAssets(root,{cube,mat,board,getPos=null,simula
  ];
 
  const boxGeometry=new THREE.BoxGeometry(1,1,1),sphere=new THREE.SphereGeometry(1,5,4),cylinder=new THREE.CylinderGeometry(1,1,1,6),ring=new THREE.TorusGeometry(1,.075,3,8);
+ const lanternBodyGeo=new THREE.CylinderGeometry(.21,.16,.44,6,1,true);
+ const lanternCrownGeo=new THREE.CylinderGeometry(.12,.26,.085,6);
+ const lanternBaseGeo=new THREE.CylinderGeometry(.18,.11,.065,6);
+ const hasDoc=typeof document!=='undefined';
+ const lanternSilkDayMat=new THREE.MeshLambertMaterial({color:'#ffffff',map:hasDoc?getYuyuanSilkLanternTexture('crimson',false):null});
+ const lanternSilkNightMat=new THREE.MeshBasicMaterial({color:'#fff0d6',map:hasDoc?getYuyuanSilkLanternTexture('crimson',true):null,toneMapped:false});
+ const swayingLanternBodies=[];
  const glassMaterial=new THREE.MeshLambertMaterial({color:'#d9ece8',transparent:true,opacity:.2,depthWrite:false});
  const gauzeMat=new THREE.MeshLambertMaterial({color:'#e53935',emissive:'#b71c1c',transparent:true,opacity:0.65,depthWrite:false});
  const timber='#57372a',gold='#c8a663',cream='#eee1bd';
@@ -229,24 +237,26 @@ export function createYuyuanStreetAssets(root,{cube,mat,board,getPos=null,simula
   }
  }
 
- // Helper to create a swaying lantern group
+ // Helper to create a swaying sculpted silk & carved rosewood palace lantern (非遗六角丝绸雕花宫灯)
  function createSwayingLantern(parent, x, y, z, color='#e83424', scale=1.0, phaseOffset=0){
   const g = new THREE.Group();
   g.position.set(x, y, z);
   parent.add(g);
   dynamicRoots.add(g);
 
-  // Hook / cable
-  box(g, '#785b3b', 0, -0.06, 0, .02, .12, .02);
-
-  // Warm golden-amber glowing luminous inner core (暖金黄发光内核)
-  const body = new THREE.Mesh(cylinder, mat(color, true));
-  body.position.set(0, -0.36*scale, 0);
-  body.scale.set(.26*scale, .52*scale, .26*scale);
-  g.add(body);
-  disk(g, gold, 0, -0.1*scale, 0, .2*scale, .04*scale);
-  disk(g, gold, 0, -0.62*scale, 0, .19*scale, .04*scale);
-  box(g, '#d82d22', 0, -0.82*scale, 0, .05*scale, .36*scale, .05*scale);
+  // Suspension rod + flared carved dark-rosewood crown + gilded lotus collars + silk-textured body + gold bead + silk tassel
+  box(g, '#2a180d', 0, -0.07*scale, 0, .022*scale, .14*scale, .022*scale);
+  const crown = new THREE.Mesh(lanternCrownGeo, mat('#3d1c0d'));
+  crown.position.set(0, -0.155*scale, 0); crown.scale.setScalar(scale); g.add(crown);
+  disk(g, '#dfa844', 0, -0.195*scale, 0, .23*scale, .026*scale);
+  const body = new THREE.Mesh(lanternBodyGeo, lanternSilkDayMat);
+  body.position.set(0, -0.405*scale, 0); body.scale.setScalar(scale); g.add(body);
+  swayingLanternBodies.push(body);
+  disk(g, '#dfa844', 0, -0.615*scale, 0, .18*scale, .026*scale);
+  const base = new THREE.Mesh(lanternBaseGeo, mat('#3d1c0d'));
+  base.position.set(0, -0.65*scale, 0); base.scale.setScalar(scale); g.add(base);
+  box(g, '#e6b64c', 0, -0.70*scale, 0, .052*scale, .052*scale, .052*scale);
+  box(g, '#a81c16', 0, -0.82*scale, 0, .034*scale, .22*scale, .034*scale);
 
   g.updateMatrixWorld(true);for(const c of g.children)c.matrixAutoUpdate=false;
   swayingObjects.push({group: g, phase: phaseOffset, speed: 1.6, maxAngleZ: 0.08, maxAngleX: 0.05, type: 'lantern'});
@@ -510,7 +520,8 @@ export function createYuyuanStreetAssets(root,{cube,mat,board,getPos=null,simula
    cube('#364940', bladeBoxX, 33.7, bladeBoxZ, 1.45, .18, .28);
    cube(gold, bladeBoxX, 33.82, bladeBoxZ, 1.52, .06, .34);
    cube(gold, bladeBoxX, 29.92, bladeBoxZ, 1.34, .14, .18);
-   cube('#ffc866', bladeBoxX, 31.8, bladeBoxZ+(isEastFacing?.08:-.08), 1.22, 3.52, .03, true);
+   // Recessed gilded perimeter rim centered behind both ±0.085 calligraphy faces so neither side is ever covered!
+   cube('#d8a642', bladeBoxX, 31.8, bladeBoxZ, 1.30, 3.62, .08);
    board(title, bladeBoxX, 31.8, bladeBoxZ+.085, 1.18, 3.45, 0);
    board(title, bladeBoxX, 31.8, bladeBoxZ-.085, 1.18, 3.45, Math.PI);
    const wallX = frontX, armLen = Math.abs(bladeBoxX - wallX), armMidX = (bladeBoxX + wallX)/2;
@@ -808,29 +819,25 @@ export function createYuyuanStreetAssets(root,{cube,mat,board,getPos=null,simula
   {x1: -52, x2: -41, z: 156, y: 30.4}
  ];
 
- const lanternColors = ['#ffc848', '#e63428', '#ffda68', '#d82d24', '#ffbf3b', '#e84232'];
- for(const {x1, x2, z, y} of streetLanternCables){
-  const cx = (x1 + x2) / 2, len = Math.abs(x2 - x1);
-  box(root, '#3b2f24', cx, y, z, len, .035, .035);
-  const count = Math.max(3, Math.floor(len / 2.2));
-  for(let i = 0; i < count; i++){
-   const t = (i + 0.5) / count, lx = x1 + (x2 - x1) * t, sag = Math.sin(t * Math.PI) * 0.26, ly = y - sag;
-   const color = lanternColors[(Math.floor(z * 3 + lx * 2) % lanternColors.length + lanternColors.length) % lanternColors.length];
-   const sc = 1.65;
-   box(root, '#785b3b', lx, ly - .08*sc, z, .03, .16*sc, .03);
-   disk(root, mat(color, true), lx, ly - .36*sc, z, .26*sc, .52*sc);
-   disk(root, gold, lx, ly - .10*sc, z, .20*sc, .04*sc);
-   disk(root, gold, lx, ly - .62*sc, z, .19*sc, .04*sc);
-   box(root, '#d82d22', lx, ly - .80*sc, z, .05*sc, .34*sc, .05*sc);
-  }
- }
+ // Overhead flat solid-color street drums removed so the interlocking soaring crescent eaves canyon stays open;
+ // refined silk-textured palace lanterns are mounted neatly along the cantilevered eaves in yuyuan.js!
 
  function setStocks(stocks={}){for(const [key,units]of Object.entries(goods)){const count=Number.isFinite(stocks[key])?Math.max(0,Math.min(units.length,Math.floor(stocks[key]))):units.length;units.forEach((group,i)=>{group.visible=i<count;});}}
  setStocks();
 
+ let lastLanternNight=null;
+ function setNight(night){
+  const isNight=Boolean(night);
+  if(isNight===lastLanternNight)return;
+  lastLanternNight=isNight;
+  const targetMat=isNight?lanternSilkNightMat:lanternSilkDayMat;
+  for(let i=0;i<swayingLanternBodies.length;i++)swayingLanternBodies[i].material=targetMat;
+ }
+
  // Animation tick: smooth harmonic swaying in the wind + soft hazy breathing glow (30Hz节流避免逐帧CPU占用)
  root.updateWorldMatrix(true,true);const swayBounds=new THREE.Box3(),swayPos=new THREE.Vector3();for(let i=0;i<swayingObjects.length;i++){swayingObjects[i].group.getWorldPosition(swayPos);swayBounds.expandByPoint(swayPos);}if(!swayBounds.isEmpty())swayBounds.expandByScalar(2.5);let clock = 0, animTimer = 0, swaySkipped = false;
  function tick(dt, {night=false}={}){
+  setNight(night);
   clock += dt;
   animTimer += dt;
   if(dt>0&&simulationInterest&&!swayBounds.isEmpty()&&!simulationInterest.seesBox(swayBounds,95)){swaySkipped=true;return;}if(!swaySkipped&&animTimer < 0.033) return;swaySkipped = false;
@@ -865,5 +872,5 @@ export function createYuyuanStreetAssets(root,{cube,mat,board,getPos=null,simula
  }
 
  tick(0);
- return {fixtures,dynamicRoots,shops,extraShops,goods,stockCaps,setStocks,vendors,tick};
+ return {fixtures,dynamicRoots,shops,extraShops,goods,stockCaps,setStocks,setNight,vendors,tick};
 }

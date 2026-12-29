@@ -4,7 +4,7 @@ import {WORLD_SHIFT} from './world.js';
 import {createHarbourFireworks} from './harbour-fireworks.js';
 import {SHOW_DURATION} from './show-cues.js';
 import {batchMeshes} from './mesh-batch.js';
-import {getPearlSphereTexture} from './shanghai-textures.js';
+import {getPearlSphereTexture,getPearlSphereDayTexture,getPearlShaftDayTexture} from './shanghai-textures.js';
 import {sampleLujiazuiPalette} from './lujiazui-show-palette.js';
 export function createPearlShow(scene){
  const drones=createDroneShow(scene),leds=[],fireworks=createHarbourFireworks(scene);let remaining=0,clock=0,elapsed=0,lastVis=null;
@@ -54,11 +54,49 @@ export function createPearlShow(scene){
  for(const m of batchMeshes(ledGroup,rawSpheres,'pearl-show-spheres',null,false,0)){m.userData.range=420;m.matrixAutoUpdate=false;leds.push(m);}
  for(const m of batchMeshes(ledGroup,rawAccents,'pearl-show-accents',null,false,0)){m.userData.range=420;m.matrixAutoUpdate=false;leds.push(m);}
  for(const m of batchMeshes(ledGroup,rawSpire,'pearl-show-spire',null,false,0)){m.userData.range=420;m.matrixAutoUpdate=false;leds.push(m);}
+
+ // Daytime Photorealistic Oriental Pearl Tower (实景还原: 无白色外框、光滑玫瑰粉球体完全包裹体素、5层暗窗混凝土柱身!)
+ const dayGroup=new THREE.Group();dayGroup.name='pearl-day-architecture';dayGroup.userData.sealedHiddenInstances=true;dayGroup.matrixAutoUpdate=false;
+ {const u=dayGroup.updateMatrixWorld;let sk=false;dayGroup.updateMatrixWorld=function(f){if(!this.visible){sk=true;return;}u.call(this,f||sk);sk=false;};}
+ scene.add(dayGroup);
+ const daySphereMat=new THREE.MeshStandardMaterial({color:'#d2b6c2',map:getPearlSphereDayTexture(),roughness:.48,metalness:.32,envMapIntensity:.20,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+ const dayShaftMat=new THREE.MeshStandardMaterial({color:'#d2cec8',map:getPearlShaftDayTexture(),roughness:.66,metalness:.10,envMapIntensity:.18,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+ const dayConcreteMat=new THREE.MeshStandardMaterial({color:'#ccc8c2',roughness:.68,metalness:.10,envMapIntensity:.18,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+ const dayRawSpheres=[],dayRawShaft=[],dayRawConcrete=[];
+ const addDay=(geometry,x,y,z,mat,bucket)=>{
+  const m=new THREE.Mesh(geometry,mat);
+  m.position.set(x+36.5,y+WORLD_SHIFT+.5,z+.5);
+  m.userData.range=420;m.updateMatrix();m.matrixAutoUpdate=false;
+  dayGroup.add(m);bucket.push(m);return m;
+ };
+ // Clean rose-magenta geodesic spheres completely enclosing ALL voxel observation-deck cubes (ZERO poking voxel teeth, ZERO white rings!)
+ addDay(new THREE.SphereGeometry(6.35,32,20),90,26.2,42,daySphereMat,dayRawSpheres);
+ addDay(new THREE.SphereGeometry(5.46,32,20),90,53.8,42,daySphereMat,dayRawSpheres);
+ addDay(new THREE.SphereGeometry(2.78,20,14),90,67,42,daySphereMat,dayRawSpheres);
+ // Clean unified concrete shaft with 5 dark recessed window bays between lower & upper spheres (NO white outer cage!)
+ addDay(new THREE.CylinderGeometry(2.58,2.68,21.0,18),90,40.5,42,dayShaftMat,dayRawShaft);
+ // Smooth upper concrete neck + slender mast & tall antenna spire
+ addDay(new THREE.CylinderGeometry(1.72,1.82,9.2,14),90,61.0,42,dayConcreteMat,dayRawConcrete);
+ addDay(new THREE.CylinderGeometry(.92,1.12,8.4,12),90,73.0,42,dayConcreteMat,dayRawConcrete);
+ addDay(new THREE.CylinderGeometry(.16,.30,14.8,8),90,86.4,42,dayConcreteMat,dayRawConcrete);
+ for(const a of [0,2.094,4.189]){
+  const top=new THREE.Vector3(90+Math.cos(a)*2.2+36.5,23.5+WORLD_SHIFT+.5,42+Math.sin(a)*2.2+.5);
+  const bot=new THREE.Vector3(90+Math.cos(a)*8.2+36.5,10.8+WORLD_SHIFT+.5,42+Math.sin(a)*8.2+.5);
+  const v=top.clone().sub(bot),leg=new THREE.Mesh(new THREE.CylinderGeometry(.84,1.02,v.length(),10),dayConcreteMat);
+  leg.position.copy(bot.add(top).multiplyScalar(.5));
+  leg.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());
+  leg.userData.range=420;leg.updateMatrix();leg.matrixAutoUpdate=false;
+  dayGroup.add(leg);dayRawConcrete.push(leg);
+ }
+ for(const m of batchMeshes(dayGroup,dayRawSpheres,'pearl-day-spheres',null,false,0)){m.userData.range=420;m.castShadow=true;m.receiveShadow=true;m.matrixAutoUpdate=false;}
+ for(const m of batchMeshes(dayGroup,dayRawShaft,'pearl-day-shaft',null,false,0)){m.userData.range=420;m.castShadow=true;m.receiveShadow=true;m.matrixAutoUpdate=false;}
+ for(const m of batchMeshes(dayGroup,dayRawConcrete,'pearl-day-concrete',null,false,0)){m.userData.range=420;m.castShadow=true;m.receiveShadow=true;m.matrixAutoUpdate=false;}
+
  function start(){remaining=SHOW_DURATION;elapsed=0;drones.start();fireworks.start();return true;}
  function tick(dt,night=false,time=null){
   clock+=dt;const active=remaining>0;if(active)elapsed=Math.min(SHOW_DURATION,elapsed+dt);drones.tick(dt,active);fireworks.tick(dt);
   const vis=night||active;
-  if(vis!==lastVis){lastVis=vis;ledGroup.visible=vis;for(let i=0;i<leds.length;i++)leds[i].visible=vis;}
+  if(vis!==lastVis){lastVis=vis;ledGroup.visible=vis;dayGroup.visible=!vis;for(let i=0;i<leds.length;i++)leds[i].visible=vis;}
   if(vis){
    const pal=sampleLujiazuiPalette(time??clock,{festival:active,showTime:elapsed});
    sphereMat.color.copy(pal.pearl);
