@@ -19,14 +19,14 @@ export function createSkyline({scene,getPos,notify,pause,resume,teleport,grantGl
  let panel=false,visited=false;const lines=[];
  // Calibrated PBR MeshStandardMaterial: metalness 0.24, roughness 0.58, envMapIntensity 0.22 — grounded dark-steel realism + bright 10AM sun contrast!
  const material=new THREE.MeshBasicMaterial({color:'#e6f3ff',fog:false});
- const shanghaiFaceMat=new THREE.MeshBasicMaterial({color:'#e6f3ff',map:getShanghaiTowerNightTexture(),fog:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
- const shanghaiDayMat=new THREE.MeshStandardMaterial({color:'#8b9aa8',map:getShanghaiTowerDayTexture(),roughness:.46,metalness:.36,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
- const jinmaoFaceMat=new THREE.MeshBasicMaterial({color:'#ffd369',map:getJinMaoNightTexture(),fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});
- const jinmaoDayMat=new THREE.MeshStandardMaterial({color:'#96a0aa',map:getJinMaoDayTexture(),roughness:.48,metalness:.34,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});
+ const shanghaiFaceMat=new THREE.MeshBasicMaterial({color:'#e6f3ff',map:getShanghaiTowerNightTexture(),fog:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-12});
+ const shanghaiDayMat=new THREE.MeshStandardMaterial({color:'#8b9aa8',map:getShanghaiTowerDayTexture(),roughness:.46,metalness:.36,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-12});
+ const jinmaoFaceMat=new THREE.MeshBasicMaterial({color:'#ffd369',map:getJinMaoNightTexture(),fog:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-12});
+ const jinmaoDayMat=new THREE.MeshStandardMaterial({color:'#96a0aa',map:getJinMaoDayTexture(),roughness:.48,metalness:.34,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-12});
  const jinmaoSpireMat=new THREE.MeshBasicMaterial({color:'#ffe49a',fog:false});
  const jinmaoSpireDayMat=new THREE.MeshStandardMaterial({color:'#8e98a2',roughness:.48,metalness:.34,envMapIntensity:.16});
- const swfcFaceMat=new THREE.MeshBasicMaterial({color:'#3ba8ff',map:getSwfcNightTexture(),fog:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
- const swfcDayMat=new THREE.MeshStandardMaterial({color:'#7c8e9e',map:getSwfcDayTexture(),roughness:.46,metalness:.36,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+ const swfcFaceMat=new THREE.MeshBasicMaterial({color:'#3ba8ff',map:getSwfcNightTexture(),fog:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-12});
+ const swfcDayMat=new THREE.MeshStandardMaterial({color:'#7c8e9e',map:getSwfcDayTexture(),roughness:.46,metalness:.36,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-12});
  const swfcRimMat=new THREE.MeshBasicMaterial({color:'#66ccff',fog:false});
  const swfcRimDayMat=new THREE.MeshStandardMaterial({color:'#788896',roughness:.50,metalness:.32,envMapIntensity:.16});
  const haloNightMat=new THREE.MeshBasicMaterial({color:'#f0f9ff',fog:false});
@@ -48,7 +48,7 @@ export function createSkyline({scene,getPos,notify,pause,resume,teleport,grantGl
   g.setAttribute('position',new THREE.Float32BufferAttribute(posArr,3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uvArr,2));
   g.setIndex(idxArr);g.computeVertexNormals();g.computeBoundingSphere();
-  const m=new THREE.Mesh(g,mat);m.name=name;m.userData.range=340;m.matrixAutoUpdate=false;return m;
+  const m=new THREE.Mesh(g,mat);m.name=name;m.userData.range=340;m.frustumCulled=false;m.matrixAutoUpdate=false;return m;
  }
 
  // 1. Shanghai Tower (上海中心): 9 stepped rotational spiral segments (阶梯式旋转分段螺旋体) + slanted open crown!

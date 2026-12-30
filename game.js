@@ -524,7 +524,7 @@ function syncCameraClip(cam=camera){
  const highView=Boolean(scenic||cam.position.y>=32||((flying||gliding)&&cam.position.y>=29.5));
  if(underground){scene.fog.near=8;scene.fog.far=105;}
  else if(!underwater){
-  const maxFog=scenic?600:(isMobile?310:(highView?640:540));
+  const maxFog=scenic?600:(isMobile?360:(highView?640:540));
   if(scene.fog.far>maxFog)scene.fog.far=maxFog;
   // Clear-sky high-altitude boost: push near/far haze cleanly out so back-row Pudong & bridges stay crisp while preserving river fog!
   if(highView&&!isMobile&&scene.fog.far>340){
@@ -533,8 +533,8 @@ function syncCameraClip(cam=camera){
   }
  }
  const inDialogue=Boolean(document.body?.classList?.contains?.('in-conversation'));
- const targetNear=highView?0.50:(underground||underwater||cam.position.y<25.8||inDialogue?0.08:0.30);
- const targetFar=scenic?500:(isMobile?285:(highView?480:365));
+ const targetNear=highView?0.55:(underground||underwater||cam.position.y<25.8||inDialogue?0.08:0.35);
+ const targetFar=scenic?500:(isMobile?360:(highView?480:365));
  if(Math.abs(cam.near-targetNear)>1e-4||Math.abs(cam.far-targetFar)>1e-2){
   cam.near=targetNear;cam.far=targetFar;cam.updateProjectionMatrix();
  }
@@ -1432,7 +1432,7 @@ if(renderer.isWebGLRenderer){
      const mulMaxSq=inYuyuanStreet?85*85:farSq;
      for(let i=0;i<civil.staticBatches.length;i++){
       const m=civil.staticBatches[i],box=m.geometry?.boundingBox;
-      if(!m.visible||!box)continue;
+      if(!m.visible||!box||m.userData?.isPudongNight)continue;
       const maxSq=m.name==='bund-mullions-static'?mulMaxSq:(box.max.y<=lowCapY?lowFarSq:farSq);
       const dx=Math.max(box.min.x-camX,0,camX-box.max.x),dy=Math.max(box.min.y-camY,0,camY-box.max.y),dz=Math.max(box.min.z-camZ,0,camZ-box.max.z),d2=dx*dx+dy*dy+dz*dz;
       if(d2>maxSq||(hasFrustum&&!metroGateFrustum.intersectsBox(box))){m.visible=false;tempShortRangeHidden.push(m);}

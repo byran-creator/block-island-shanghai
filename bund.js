@@ -70,18 +70,18 @@ export function waterfrontParapetSpans(z,x,dockZ){
 export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{},place=()=>{},setView=()=>{},onEvent=()=>{},staticBatchCell=0,batchProof=false,simulationInterest=null}){
  const existingObjects=new Set(scene.children),fixtures=createStaticSolids();
  const waibaidu=createWaibaidu(scene,fixtures);existingObjects.add(scene.children.at(-1));
- const box=new THREE.BoxGeometry(1,1,1),materials=new Map(),cars=[],boats=[],lamps=[],windows=[],facadeLights=[],goldSurfaces=[],pedestrians=[],skylineLEDs=[],shoppingStone=[],benches=[];let clock=0,seatedBench=null;
- const skylineMaterial=new THREE.MeshBasicMaterial({color:'#2668d8',map:getPudongLightWashTexture(0),transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-12});
- const skylineWashMatB=new THREE.MeshBasicMaterial({color:'#e8a444',map:getPudongLightWashTexture(1),transparent:true,opacity:.56,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-12});
+ const box=new THREE.BoxGeometry(1,1,1),materials=new Map(),cars=[],boats=[],lamps=[],windows=[],facadeLights=[],goldSurfaces=[],pedestrians=[],skylineLEDs=[],shoppingStone=[],benches=[],dayOnlyBatches=[];let clock=0,seatedBench=null;
+ const skylineMaterial=new THREE.MeshBasicMaterial({color:'#2668d8',map:getPudongLightWashTexture(0),transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-8,polygonOffsetUnits:-16});
+ const skylineWashMatB=new THREE.MeshBasicMaterial({color:'#e8a444',map:getPudongLightWashTexture(1),transparent:true,opacity:.56,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-8,polygonOffsetUnits:-16});
  const skylineCrownMatA=new THREE.MeshBasicMaterial({color:'#6cb8ff',fog:false});
  const skylineCrownMatB=new THREE.MeshBasicMaterial({color:'#ffda82',fog:false});
  const aviationBeaconMat=new THREE.MeshBasicMaterial({color:'#ff2a3c',fog:false});
- const pudongInteriorMat0=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(0),fog:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8});
- const pudongInteriorMat1=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(1),fog:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8});
- const pudongInteriorMat2=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(2),fog:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8});
+ const pudongInteriorMat0=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(0),fog:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-12});
+ const pudongInteriorMat1=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(1),fog:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-12});
+ const pudongInteriorMat2=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(2),fog:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-12});
  // Outer Pudong horizon ring reuses the exact same GPU textures with natural atmospheric fog:true so distant city lights fade organically!
- const pudongOuterMat0=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(0),fog:true,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8});
- const pudongOuterMat1=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(1),fog:true,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8});
+ const pudongOuterMat0=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(0),fog:true,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-12});
+ const pudongOuterMat1=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(1),fog:true,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-12});
  let auroraScreenMat=null;
  const showColumns=[];let showWasActive=false;
  function mat(color,glow=false){const key=color+glow;if(!materials.has(key))materials.set(key,glow?new THREE.MeshBasicMaterial({color}):new THREE.MeshLambertMaterial({color}));return materials.get(key);}
@@ -466,16 +466,15 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
      const vBot=Math.max(0,(bSt-4)/(style.height-4||1)),vTop=Math.min(1,(bEn-4)/(style.height-4||1));
      for(const face of facadeRuns(q)){
       if(b.id==='aurora'&&face.axis==='x'&&face.side===-1)continue;
-      if(!isCoreLujiazui&&face.axis==='x'&&face.side===1)continue;
       const {xx,zz,angle,width,axis,side}=face;
-      const off=isTomson?.10:.22;
+      const off=isTomson?.12:.28;
       const p=panel(r,width-.04,spanH-.04,axis==='x'?xx+side*off:xx,cy,axis==='z'?zz+side*off:zz,angle,interiorMat);
       const uv=p.geometry.attributes.uv,uOff=((style.seed%7)/7),vOff=((style.seed%5)/5);
       const uRep=Math.max(.65,width/11.5),vRep=Math.max(.35,spanH/32);
       for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*uRep+uOff,uv.getY(k)*vRep+vOff);
       p.userData.range=520;facadeLights.push(p);
       if(hasCrownWash&&!(face.axis==='x'&&face.side===1)){
-       const wp=panel(r,width+.08,spanH+.08,axis==='x'?xx+side*.34:xx,cy,axis==='z'?zz+side*.34:zz,angle,washMat);
+       const wp=panel(r,width+.08,spanH+.08,axis==='x'?xx+side*.42:xx,cy,axis==='z'?zz+side*.42:zz,angle,washMat);
        const wuv=wp.geometry.attributes.uv;
        for(let k=0;k<wuv.count;k++)wuv.setY(k,wuv.getY(k)>.5?vTop:vBot);
        wp.userData.range=520;skylineLEDs.push(wp);
@@ -1437,7 +1436,7 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
  let lastBundNight=null,lastWindowRegime=-1,lastRain=-1,lastSkylineShow=null,highPedAccum=0,highPedSkip=false,lastSkipPedMatrix=false,farPedAccum=0,farPedCount=0;const flowVehicles=[],bundVehicles=createPedestrianVehicleIndex(),pedPoseScratch={x:0,y:26,z:0,yaw:0},pedNextScratch={x:0,y:26,z:0};
  function tick(dt,{night=false,rain=0,dayClock=36,festival=false,showTime=0,time}={}){clock+=dt;
   const p=getPos(),skylineShow=night||festival,pal=sampleLujiazuiPalette(time??clock,{festival,showTime});
-  if(night!==lastBundNight||showWasActive){lastBundNight=night;for(const m of shoppingStone)m.emissiveIntensity=night?.36:0;for(const m of njTrimMats)m.emissiveIntensity=night?.56:0;for(const m of bundStoneMats)m.emissiveIntensity=night?(m.userData.nightEmissive??.32):0;for(const m of facadeLights)m.visible=night;for(const m of goldSurfaces)m.visible=night;for(const l of lamps)l.material.color.set(night?'#ffe2a1':'#c5bda5');}
+  if(night!==lastBundNight||showWasActive){lastBundNight=night;for(const m of shoppingStone)m.emissiveIntensity=night?.36:0;for(const m of njTrimMats)m.emissiveIntensity=night?.56:0;for(const m of bundStoneMats)m.emissiveIntensity=night?(m.userData.nightEmissive??.32):0;for(const m of facadeLights)m.visible=night;for(const m of goldSurfaces)m.visible=night;for(const m of dayOnlyBatches)m.visible=!night;for(const l of lamps)l.material.color.set(night?'#ffe2a1':'#c5bda5');}
   skylineMaterial.color.copy(pal.washA);skylineMaterial.opacity=pal.washOpacity;
   skylineWashMatB.color.copy(pal.washB);skylineWashMatB.opacity=pal.mediaOpacity;
   skylineCrownMatA.color.copy(pal.crownA);
@@ -1579,9 +1578,9 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
     const m=addStaticBatch(sources,b.material);
     if(b.band!==undefined){m.userData.showBand=b.band;m.userData.showColor=m.material.color.clone();m.userData.showOpacity=m.material.opacity;showColumns.push(m);}
     if(b.kind==='window'){m.userData.lightGroup=b.rawGroup??b.group;windows.push(m);}
-    else if(b.kind==='facade')facadeLights.push(m);
+    else if(b.kind==='facade'){if(b.material===pudongInteriorMat0||b.material===pudongInteriorMat1||b.material===pudongInteriorMat2||b.material===pudongOuterMat0||b.material===pudongOuterMat1){m.userData.isPudongNight=true;m.frustumCulled=false;}facadeLights.push(m);}
     else if(b.kind==='wash'){m.geometry.computeBoundingBox();m.userData.washRange=b.material?.name==='nanjing-facade-wash'?115:145;m.userData.range=m.userData.washRange;goldSurfaces.push(m);}
-    else if(b.kind==='skyline-led'){m.renderOrder=1;skylineLEDs.push(m);}
+    else if(b.kind==='skyline-led'){m.renderOrder=1;m.userData.isPudongNight=true;m.frustumCulled=false;skylineLEDs.push(m);}
    }
   }
   for(const source of b.sources)if(source.userData.disposeAfterStaticBatch)source.geometry.dispose();
@@ -1593,7 +1592,7 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
  }
  if(curtainSources.length){
   const sharedCurtainMat=new THREE.MeshLambertMaterial({map:curtainMap,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
-  for(const cell of partitionBundStaticSources(curtainSources,160))addStaticBatch(cell,sharedCurtainMat,true);
+  for(const cell of partitionBundStaticSources(curtainSources,160)){const m=addStaticBatch(cell,sharedCurtainMat,true);if(m?.geometry?.boundingBox&&m.geometry.boundingBox.min.x>=70)dayOnlyBatches.push(m);}
   for(const source of curtainSources)if(source.userData.disposeAfterStaticBatch)source.geometry.dispose();
  }
  if(shoppingGraniteSources.length){
