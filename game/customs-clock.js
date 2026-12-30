@@ -21,18 +21,18 @@ export function createCustomsClock(scene,building){
  const root=new THREE.Group();root.name='customs-four-sided-clock';scene.add(root);
  const canvas=document.createElement('canvas');canvas.width=canvas.height=1024;drawCustomsDial(canvas.getContext('2d'));
  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;
- const glass=new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false}),metal=new THREE.MeshBasicMaterial({color:'#262c28'}),dialGeometry=new THREE.PlaneGeometry(5.6,5.6),rimGeometry=new THREE.TorusGeometry(2.66,.095,6,64);
+ const glass=new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6}),metal=new THREE.MeshBasicMaterial({color:'#262c28',polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8}),dialGeometry=new THREE.PlaneGeometry(5.6,5.6),rimGeometry=new THREE.TorusGeometry(2.66,.095,6,64);
  const faces=[],hands=[],staticMetal=[];
  for(const [x,z,yaw]of [[building.x+4.06,building.z+.5,Math.PI/2],[building.x-3.06,building.z+.5,-Math.PI/2],[building.x+.5,building.z+4.06,0],[building.x+.5,building.z-3.06,Math.PI]]){
   const face=new THREE.Group();face.position.set(x,building.h+34,z);face.rotation.y=yaw;root.add(face);
-  const dial=new THREE.Mesh(dialGeometry,glass);dial.position.z=.035;face.add(dial);faces.push(dial);
-  const rim=new THREE.Mesh(rimGeometry,metal);rim.position.z=.075;face.add(rim);staticMetal.push(rim);
+  const dial=new THREE.Mesh(dialGeometry,glass);dial.position.z=.11;face.add(dial);faces.push(dial);
+  const rim=new THREE.Mesh(rimGeometry,metal);rim.position.z=.14;face.add(rim);staticMetal.push(rim);
   const pair=[];
   for(const [index,length]of [1.56,2.13].entries()){
    const shape=new THREE.Shape(),w=index?.052:.095;shape.moveTo(-w,-.28);shape.lineTo(-w,.4);shape.lineTo(-w*2,length*.68);shape.lineTo(0,length);shape.lineTo(w*2,length*.68);shape.lineTo(w,.4);shape.lineTo(w,-.28);shape.closePath();
-   const pivot=new THREE.Group(),hand=new THREE.Mesh(new THREE.ShapeGeometry(shape),metal);pivot.position.z=.1+index*.025;pivot.add(hand);face.add(pivot);pair.push(pivot);
+   const pivot=new THREE.Group(),hand=new THREE.Mesh(new THREE.ShapeGeometry(shape),metal);pivot.position.z=.16+index*.025;pivot.add(hand);face.add(pivot);pair.push(pivot);
   }
-  const hub=new THREE.Mesh(new THREE.CircleGeometry(.12,20),metal);hub.position.z=.16;face.add(hub);staticMetal.push(hub);hands.push(pair);
+  const hub=new THREE.Mesh(new THREE.CircleGeometry(.12,20),metal);hub.position.z=.21;face.add(hub);staticMetal.push(hub);hands.push(pair);
  }
  batchMeshes(root,staticMetal,'customs-clock-metal',null,false,64);
  root.traverse(o=>{o.userData.range=285;});
