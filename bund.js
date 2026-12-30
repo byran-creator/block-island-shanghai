@@ -71,17 +71,17 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
  const existingObjects=new Set(scene.children),fixtures=createStaticSolids();
  const waibaidu=createWaibaidu(scene,fixtures);existingObjects.add(scene.children.at(-1));
  const box=new THREE.BoxGeometry(1,1,1),materials=new Map(),cars=[],boats=[],lamps=[],windows=[],facadeLights=[],goldSurfaces=[],pedestrians=[],skylineLEDs=[],shoppingStone=[],benches=[];let clock=0,seatedBench=null;
- const skylineMaterial=new THREE.MeshBasicMaterial({color:'#2668d8',map:getPudongLightWashTexture(0),transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8});
- const skylineWashMatB=new THREE.MeshBasicMaterial({color:'#e8a444',map:getPudongLightWashTexture(1),transparent:true,opacity:.56,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8});
+ const skylineMaterial=new THREE.MeshBasicMaterial({color:'#2668d8',map:getPudongLightWashTexture(0),transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-10});
+ const skylineWashMatB=new THREE.MeshBasicMaterial({color:'#e8a444',map:getPudongLightWashTexture(1),transparent:true,opacity:.56,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-10});
  const skylineCrownMatA=new THREE.MeshBasicMaterial({color:'#6cb8ff',fog:false});
  const skylineCrownMatB=new THREE.MeshBasicMaterial({color:'#ffda82',fog:false});
  const aviationBeaconMat=new THREE.MeshBasicMaterial({color:'#ff2a3c',fog:false});
- const pudongInteriorMat0=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(0),fog:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
- const pudongInteriorMat1=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(1),fog:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
- const pudongInteriorMat2=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(2),fog:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+ const pudongInteriorMat0=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(0),fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});
+ const pudongInteriorMat1=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(1),fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});
+ const pudongInteriorMat2=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(2),fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});
  // Outer Pudong horizon ring reuses the exact same GPU textures with natural atmospheric fog:true so distant city lights fade organically!
- const pudongOuterMat0=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(0),fog:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
- const pudongOuterMat1=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(1),fog:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+ const pudongOuterMat0=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(0),fog:true,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});
+ const pudongOuterMat1=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(1),fog:true,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});
  let auroraScreenMat=null;
  const showColumns=[];let showWasActive=false;
  function mat(color,glow=false){const key=color+glow;if(!materials.has(key))materials.set(key,glow?new THREE.MeshBasicMaterial({color}):new THREE.MeshLambertMaterial({color}));return materials.get(key);}
@@ -220,7 +220,7 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
  shoppingStone.push(nanjingLeafMat);
  const nearMetroCanopy=(wx,side)=>(side>0&&wx>=-139.2&&wx<=-133.8)||(side<0&&wx>=-108.2&&wx<=-102.8);
  const clockFaceDayMat=new THREE.MeshLambertMaterial({map:getClassicClockFaceTexture(false),polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
- const clockFaceNightMat=new THREE.MeshBasicMaterial({map:getClassicClockFaceTexture(true),polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+ const clockFaceNightMat=new THREE.MeshBasicMaterial({map:getClassicClockFaceTexture(true),polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8});
  function panel(root,width,height,x,y,z,angle,material){const m=new THREE.Mesh(new THREE.PlaneGeometry(width,height),material);m.position.set(x,y,z);m.rotation.y=angle;m.userData.range=285;root.add(m);return m;}
  function architecturalFacade(r,b,s){
   const west=b.bank==='west',isNanjing=b.id.startsWith('nanjing-'),effModern=s.modern&&!isNanjing;
@@ -468,14 +468,14 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
       if(b.id==='aurora'&&face.axis==='x'&&face.side===-1)continue;
       if(!isCoreLujiazui&&face.axis==='x'&&face.side===1)continue;
       const {xx,zz,angle,width,axis,side}=face;
-      const off=isTomson?.04:.065;
+      const off=isTomson?.08:.14;
       const p=panel(r,width-.04,spanH-.04,axis==='x'?xx+side*off:xx,cy,axis==='z'?zz+side*off:zz,angle,interiorMat);
       const uv=p.geometry.attributes.uv,uOff=((style.seed%7)/7),vOff=((style.seed%5)/5);
       const uRep=Math.max(.65,width/11.5),vRep=Math.max(.35,spanH/32);
       for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*uRep+uOff,uv.getY(k)*vRep+vOff);
       p.userData.range=520;facadeLights.push(p);
       if(hasCrownWash&&!(face.axis==='x'&&face.side===1)){
-       const wp=panel(r,width+.08,spanH+.08,axis==='x'?xx+side*.17:xx,cy,axis==='z'?zz+side*.17:zz,angle,washMat);
+       const wp=panel(r,width+.08,spanH+.08,axis==='x'?xx+side*.24:xx,cy,axis==='z'?zz+side*.24:zz,angle,washMat);
        const wuv=wp.geometry.attributes.uv;
        for(let k=0;k<wuv.count;k++)wuv.setY(k,wuv.getY(k)>.5?vTop:vBot);
        wp.userData.range=520;skylineLEDs.push(wp);
@@ -587,7 +587,7 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
      // 4-sided crisp circular clock faces (day + glowing night texture panels, 0 crude blocks!)
      for(const [dx,dz,rot] of [[0,2.14,0],[0,-2.14,Math.PI],[2.14,0,Math.PI/2],[-2.14,0,-Math.PI/2]]){
       panel(r,2.25,2.25,dx,topY+4.6,tz+dz,rot,clockFaceDayMat);
-      facadeLights.push(panel(r,2.25,2.25,dx*1.008,topY+4.6,tz+dz*1.008,rot,clockFaceNightMat));
+      facadeLights.push(panel(r,2.25,2.25,dx*1.03,topY+4.6,tz+dz*1.03,rot,clockFaceNightMat));
      }
      njCube(r,'#efe6cf',0,topY+6.55,tz,4.65,.38,4.65);
      njCube(r,'#d7c7a5',0,topY+7.75,tz,3.1,2.0,3.1);
