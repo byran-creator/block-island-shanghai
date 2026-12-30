@@ -71,17 +71,17 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
  const existingObjects=new Set(scene.children),fixtures=createStaticSolids();
  const waibaidu=createWaibaidu(scene,fixtures);existingObjects.add(scene.children.at(-1));
  const box=new THREE.BoxGeometry(1,1,1),materials=new Map(),cars=[],boats=[],lamps=[],windows=[],facadeLights=[],goldSurfaces=[],pedestrians=[],skylineLEDs=[],shoppingStone=[],benches=[];let clock=0,seatedBench=null;
- const skylineMaterial=new THREE.MeshBasicMaterial({color:'#2668d8',map:getPudongLightWashTexture(0),transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-10});
- const skylineWashMatB=new THREE.MeshBasicMaterial({color:'#e8a444',map:getPudongLightWashTexture(1),transparent:true,opacity:.56,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-10});
+ const skylineMaterial=new THREE.MeshBasicMaterial({color:'#2668d8',map:getPudongLightWashTexture(0),transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-12});
+ const skylineWashMatB=new THREE.MeshBasicMaterial({color:'#e8a444',map:getPudongLightWashTexture(1),transparent:true,opacity:.56,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-12});
  const skylineCrownMatA=new THREE.MeshBasicMaterial({color:'#6cb8ff',fog:false});
  const skylineCrownMatB=new THREE.MeshBasicMaterial({color:'#ffda82',fog:false});
  const aviationBeaconMat=new THREE.MeshBasicMaterial({color:'#ff2a3c',fog:false});
- const pudongInteriorMat0=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(0),fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});
- const pudongInteriorMat1=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(1),fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});
- const pudongInteriorMat2=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(2),fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});
+ const pudongInteriorMat0=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(0),fog:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8});
+ const pudongInteriorMat1=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(1),fog:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8});
+ const pudongInteriorMat2=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(2),fog:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8});
  // Outer Pudong horizon ring reuses the exact same GPU textures with natural atmospheric fog:true so distant city lights fade organically!
- const pudongOuterMat0=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(0),fog:true,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});
- const pudongOuterMat1=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(1),fog:true,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});
+ const pudongOuterMat0=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(0),fog:true,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8});
+ const pudongOuterMat1=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(1),fog:true,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8});
  let auroraScreenMat=null;
  const showColumns=[];let showWasActive=false;
  function mat(color,glow=false){const key=color+glow;if(!materials.has(key))materials.set(key,glow?new THREE.MeshBasicMaterial({color}):new THREE.MeshLambertMaterial({color}));return materials.get(key);}
@@ -468,14 +468,14 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
       if(b.id==='aurora'&&face.axis==='x'&&face.side===-1)continue;
       if(!isCoreLujiazui&&face.axis==='x'&&face.side===1)continue;
       const {xx,zz,angle,width,axis,side}=face;
-      const off=isTomson?.08:.14;
+      const off=isTomson?.10:.22;
       const p=panel(r,width-.04,spanH-.04,axis==='x'?xx+side*off:xx,cy,axis==='z'?zz+side*off:zz,angle,interiorMat);
       const uv=p.geometry.attributes.uv,uOff=((style.seed%7)/7),vOff=((style.seed%5)/5);
       const uRep=Math.max(.65,width/11.5),vRep=Math.max(.35,spanH/32);
       for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*uRep+uOff,uv.getY(k)*vRep+vOff);
       p.userData.range=520;facadeLights.push(p);
       if(hasCrownWash&&!(face.axis==='x'&&face.side===1)){
-       const wp=panel(r,width+.08,spanH+.08,axis==='x'?xx+side*.24:xx,cy,axis==='z'?zz+side*.24:zz,angle,washMat);
+       const wp=panel(r,width+.08,spanH+.08,axis==='x'?xx+side*.34:xx,cy,axis==='z'?zz+side*.34:zz,angle,washMat);
        const wuv=wp.geometry.attributes.uv;
        for(let k=0;k<wuv.count;k++)wuv.setY(k,wuv.getY(k)>.5?vTop:vBot);
        wp.userData.range=520;skylineLEDs.push(wp);
