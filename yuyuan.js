@@ -474,7 +474,7 @@ export function createYuyuan({scene,world=null,getVehicles=()=>[],getPos,getStat
   if(!camera)return;
   const cp=camera.position,dx=Math.max(-78-cp.x,cp.x-6,0),dy=Math.max(0,cp.y-38),dz=Math.max((192+YUYUAN_SHIFT)-cp.z,cp.z-(276+YUYUAN_SHIFT),0);
   // Only hide Yuyuan details beyond the fog horizon so flying/approaching never pops garden buildings.
-  const behindNorthWalls=!highView&&cp.y<30.5&&cp.z<=135,limit=behindNorthWalls?(isMobile?140:165):Math.max((camera.far||270)+25,isMobile?195:295),farCull=(dx*dx+dy*dy+dz*dz)>limit*limit;
+  const behindNorthWalls=!highView&&cp.y<30.5&&cp.z<=135,limit=behindNorthWalls?(isMobile?140:165):Math.max((camera.far||270)+25,isMobile?195:(highView?520:380)),farCull=(dx*dx+dy*dy+dz*dz)>limit*limit;
   if(innerClassic){
    const wantClassic=!farCull;
    if(innerClassic.visible!==wantClassic)innerClassic.visible=wantClassic;
