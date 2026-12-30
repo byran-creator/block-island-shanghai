@@ -174,7 +174,7 @@ try{
   canvas,
   antialias:initialRenderProfile.antialias,
   powerPreference:'high-performance',
-  logarithmicDepthBuffer:false,
+  logarithmicDepthBuffer:isMobile,
   precision:'highp'
  });
 }catch(e){
