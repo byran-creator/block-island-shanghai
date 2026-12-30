@@ -25,16 +25,16 @@ export function createCustomsClock(scene,building){
  const faces=[],hands=[],staticMetal=[];
  for(const [x,z,yaw]of [[building.x+4.06,building.z+.5,Math.PI/2],[building.x-3.06,building.z+.5,-Math.PI/2],[building.x+.5,building.z+4.06,0],[building.x+.5,building.z-3.06,Math.PI]]){
   const face=new THREE.Group();face.position.set(x,building.h+34,z);face.rotation.y=yaw;root.add(face);
-  const dial=new THREE.Mesh(dialGeometry,glass);dial.position.z=.11;face.add(dial);faces.push(dial);
-  const rim=new THREE.Mesh(rimGeometry,metal);rim.position.z=.14;face.add(rim);staticMetal.push(rim);
+  const dial=new THREE.Mesh(dialGeometry,glass);dial.position.z=.11;dial.renderOrder=2;face.add(dial);faces.push(dial);
+  const rim=new THREE.Mesh(rimGeometry,metal);rim.position.z=.14;rim.renderOrder=3;face.add(rim);staticMetal.push(rim);
   const pair=[];
   for(const [index,length]of [1.56,2.13].entries()){
    const shape=new THREE.Shape(),w=index?.052:.095;shape.moveTo(-w,-.28);shape.lineTo(-w,.4);shape.lineTo(-w*2,length*.68);shape.lineTo(0,length);shape.lineTo(w*2,length*.68);shape.lineTo(w,.4);shape.lineTo(w,-.28);shape.closePath();
-   const pivot=new THREE.Group(),hand=new THREE.Mesh(new THREE.ShapeGeometry(shape),metal);pivot.position.z=.16+index*.025;pivot.add(hand);face.add(pivot);pair.push(pivot);
+   const pivot=new THREE.Group(),hand=new THREE.Mesh(new THREE.ShapeGeometry(shape),metal);hand.renderOrder=3;pivot.position.z=.16+index*.025;pivot.add(hand);face.add(pivot);pair.push(pivot);
   }
-  const hub=new THREE.Mesh(new THREE.CircleGeometry(.12,20),metal);hub.position.z=.21;face.add(hub);staticMetal.push(hub);hands.push(pair);
+  const hub=new THREE.Mesh(new THREE.CircleGeometry(.12,20),metal);hub.position.z=.21;hub.renderOrder=3;face.add(hub);staticMetal.push(hub);hands.push(pair);
  }
- batchMeshes(root,staticMetal,'customs-clock-metal',null,false,64);
+ for(const m of batchMeshes(root,staticMetal,'customs-clock-metal',null,false,64))m.renderOrder=3;
  root.traverse(o=>{o.userData.range=285;});
  let lastClock=NaN,lastNight=null;
  function tick(dayClock,night){
