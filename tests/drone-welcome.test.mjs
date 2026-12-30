@@ -7,7 +7,7 @@ assert.equal(DRONE_COUNT,336);assert.equal(zh.length,DRONE_COUNT);assert.equal(e
 for(const phrase of [zh,en])assert(phrase.every(p=>Number.isFinite(p.y)&&Number.isFinite(p.z)));
 assert.throws(()=>droneWordTargets('unknown'));
 const scene=new THREE.Scene(),show=createDroneShow(scene);assert.equal(show.drones.length,336);
-show.start();for(let i=0;i<16*60;i++)show.tick(1/60,true);assert.equal(show.phase,'欢迎来到上海');
+show.start();for(let i=0;i<16*60;i++)show.tick(1/60,true);assert.equal(show.phase,'新年快乐');
 assert(show.drones.every((d,i)=>d.mesh.position.distanceTo(new THREE.Vector3(DRONE_CENTER.x,DRONE_CENTER.y+zh[i].y,DRONE_CENTER.z+zh[i].z))<.02),'Chinese formation settles');
 for(let i=0;i<15*60;i++)show.tick(1/60,true);assert.equal(show.phase,'WELCOME');
 assert(show.drones.every((d,i)=>d.mesh.position.distanceTo(new THREE.Vector3(DRONE_CENTER.x,DRONE_CENTER.y+en[i].y,DRONE_CENTER.z+en[i].z))<.02),'English formation settles');
