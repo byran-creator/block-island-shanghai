@@ -76,24 +76,24 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
  const skylineCrownMatA=new THREE.MeshBasicMaterial({color:'#6cb8ff',fog:false});
  const skylineCrownMatB=new THREE.MeshBasicMaterial({color:'#ffda82',fog:false});
  const aviationBeaconMat=new THREE.MeshBasicMaterial({color:'#ff2a3c',fog:false});
- const pudongInteriorMat0=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(0),fog:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-12});
- const pudongInteriorMat1=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(1),fog:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-12});
- const pudongInteriorMat2=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(2),fog:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-12});
+ const pudongInteriorMat0=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(0),fog:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-12});
+ const pudongInteriorMat1=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(1),fog:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-12});
+ const pudongInteriorMat2=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(2),fog:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-12});
  // Outer Pudong horizon ring reuses the exact same GPU textures with natural atmospheric fog:true so distant city lights fade organically!
- const pudongOuterMat0=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(0),fog:true,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-12});
- const pudongOuterMat1=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(1),fog:true,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-12});
+ const pudongOuterMat0=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(0),fog:true,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-12});
+ const pudongOuterMat1=new THREE.MeshBasicMaterial({map:getPudongInteriorTexture(1),fog:true,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-12});
  let auroraScreenMat=null;
  const showColumns=[];let showWasActive=false;
  function mat(color,glow=false){const key=color+glow;if(!materials.has(key))materials.set(key,glow?new THREE.MeshBasicMaterial({color}):new THREE.MeshLambertMaterial({color}));return materials.get(key);}
- function markingMat(color){const key='mark:'+color;if(!materials.has(key))materials.set(key,new THREE.MeshBasicMaterial({color,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));return materials.get(key);}
+ function markingMat(color){const key='mark:'+color;if(!materials.has(key))materials.set(key,new THREE.MeshBasicMaterial({color,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-12}));return materials.get(key);}
  function facadeMat(color){const key='facade:'+color;if(!materials.has(key))materials.set(key,new THREE.MeshLambertMaterial({color,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));return materials.get(key);}
  function cube(root,color,x,y,z,sx,sy,sz,glow=false){const m=new THREE.Mesh(box,mat(color,glow));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.userData.range=285;root.add(m);return m;}
  function label(text,x,y,z){const m=createWorldCaption(text);m.position.set(x,y,z);scene.add(m);}
- const roadMat=new THREE.MeshPhongMaterial({color:'#34424b',shininess:22,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+ const roadMat=new THREE.MeshPhongMaterial({color:'#34424b',shininess:22,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
  // With the plane tipped onto XZ, positive Z rotation follows the sampled
  // road tangent. Negating it mirrors bends and leaves cars outside the asphalt.
  function roadSegment(ax,az,bx,bz,y,width=7.1){const a=new THREE.Vector3(ax,y,az),b=new THREE.Vector3(bx,y,bz),v=b.clone().sub(a),m=new THREE.Mesh(new THREE.PlaneGeometry(width,v.length()+.2),roadMat);m.rotation.set(-Math.PI/2,0,Math.atan2(v.x,v.z));m.position.copy(a.add(b).multiplyScalar(.5));m.userData.range=170;scene.add(m);}
- for(const r of ROADS)if(!r.westGrid&&!r.regionalVoxels)for(let i=4;i<r.samples.length;i+=4){const a=r.samples[i-4],b=r.samples[i];roadSegment(a.x+.5,a.z+.5,b.x+.5,b.z+.5,26.015,r.width*2+.5);if(i%16===0&&!BUND_CROSSWALKS.some(c=>crosswalkContains(c,b.x+.5,b.z+.5))){const stripe=new THREE.Mesh(new THREE.PlaneGeometry(.12,1.2),markingMat('#f8df8c'));stripe.rotation.set(-Math.PI/2,0,Math.atan2(b.x-a.x,b.z-a.z));stripe.position.set(b.x+.5,26.04,b.z+.5);stripe.userData.range=285;scene.add(stripe);}}
+ for(const r of ROADS)if(!r.westGrid&&!r.regionalVoxels)for(let i=4;i<r.samples.length;i+=4){const a=r.samples[i-4],b=r.samples[i];roadSegment(a.x+.5,a.z+.5,b.x+.5,b.z+.5,26.03,r.width*2+.5);if(i%16===0&&!BUND_CROSSWALKS.some(c=>crosswalkContains(c,b.x+.5,b.z+.5))){const stripe=new THREE.Mesh(new THREE.PlaneGeometry(.12,1.2),markingMat('#f8df8c'));stripe.rotation.set(-Math.PI/2,0,Math.atan2(b.x-a.x,b.z-a.z));stripe.position.set(b.x+.5,26.07,b.z+.5);stripe.renderOrder=2;stripe.userData.range=285;scene.add(stripe);}}
  // Small, spatially bounded batches for painted markings on the voxel roads.
  const roadPaint=new Map(),voxelRoads=[...WEST_ROADS,...EXPO_ROADS];
  for(const r of voxelRoads)for(let d=8;d<r.samples.lengthMeters-6;d+=8){
@@ -101,7 +101,7 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
   if(voxelRoads.some(other=>other!==r&&westRoadAt(other,p.x,p.z,2)))continue;
   const key=Math.floor(p.x/192)+','+Math.floor(p.z/192);
   if(!roadPaint.has(key))roadPaint.set(key,[]);
-  const vertices=roadPaint.get(key),x=p.x+.5,z=p.z+.5,y=26.035;
+  const vertices=roadPaint.get(key),x=p.x+.5,z=p.z+.5,y=26.07;
   const w=r.ax===r.bx?.09:.74,l=r.az===r.bz?.09:.74;
   vertices.push(x-w,y,z-l,x+w,y,z+l,x+w,y,z-l,x-w,y,z-l,x-w,y,z+l,x+w,y,z+l);
  }
@@ -111,13 +111,13 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
   geometry.computeBoundingBox();
   const mesh=new THREE.Mesh(geometry,markingMat('#f3e6c2'));
-  mesh.name='voxel-street-markings';mesh.userData.range=170;mesh.matrixAutoUpdate=false;scene.add(mesh);
+  mesh.name='voxel-street-markings';mesh.renderOrder=2;mesh.userData.range=170;mesh.matrixAutoUpdate=false;scene.add(mesh);
   existingObjects.add(mesh);
   voxelMarkings.push(mesh);
  }
  for(const s of BUND_STREETS)label(s.name+' · '+(s.kind==='pedestrian'?'步行':'车行'),roadX(s.z)-6,29,s.z);
  // One crossing surface per road: bars follow the roadway, repeated across it.
- for(const c of BUND_CROSSWALKS)for(const x of c.stripes){const m=new THREE.Mesh(new THREE.PlaneGeometry(.65,c.depth),markingMat('#faf4df'));m.rotation.x=-Math.PI/2;m.position.set(x,26.06,c.z);m.userData.range=285;scene.add(m);}
+ for(const c of BUND_CROSSWALKS)for(const x of c.stripes){const m=new THREE.Mesh(new THREE.PlaneGeometry(.65,c.depth),markingMat('#faf4df'));m.rotation.x=-Math.PI/2;m.position.set(x,26.085,c.z);m.renderOrder=2;m.userData.range=285;scene.add(m);}
  const bridgeFloor=(x,z=206)=>bridgeRoadFloor(world,x,z);
  const bridgeDeck=new THREE.Group();bridgeDeck.name='nanpu-continuous-carriageway';scene.add(bridgeDeck);
  function slopeSegment(ax,ay,az,bx,by,bz,width,material,thickness=.08){const a=new THREE.Vector3(ax,ay,az),b=new THREE.Vector3(bx,by,bz),direction=b.clone().sub(a),m=new THREE.Mesh(new THREE.BoxGeometry(width,thickness,direction.length()+.015),material);m.position.copy(a.add(b).multiplyScalar(.5));m.quaternion.copy(roadSegmentOrientation(direction));m.userData.range=300;bridgeDeck.add(m);return m;}
@@ -400,13 +400,14 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
       }
      }
     }
-    if(effModern){
+    if(effModern&&!(!west&&b.x<305&&b.z>-125&&b.z<195&&!['convention','mall'].includes(b.kind)&&s.height>=16)){
      const skin=panel(r,width,end-start,xx,26+(start+end)/2,zz,angle,dayGlass),uv=skin.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*width/4,uv.getY(i)*(end-start)/4);
+     if(!west)skin.userData.eastDayOnly=true;
      // Intersecting façade strips can share depth at their joints.
-     for(let level=start;level<end;level++)if(level%s.floor===0)
-      cube(r,s.seed%2?'#a8b7b8':'#67787e',xx,26+level+.12,zz,axis==='x'?.08:width,.18,axis==='z'?.08:width).userData.keepBatchOrder=true;
-     for(let u=face.from;u<=face.to;u+=s.spacing)
-      cube(r,'#87989a',axis==='x'?xx:u,26+(start+end)/2,axis==='z'?zz:u,axis==='x'?.08:.1,end-start,axis==='z'?.08:.1).userData.keepBatchOrder=true;
+     for(let level=start;level<end;level++)if(level%s.floor===0){
+      const mb=cube(r,s.seed%2?'#a8b7b8':'#67787e',xx,26+level+.12,zz,axis==='x'?.08:width,.18,axis==='z'?.08:width);mb.userData.keepBatchOrder=true;if(!west)mb.userData.eastDayOnly=true;}
+     for(let u=face.from;u<=face.to;u+=s.spacing){
+      const mv=cube(r,'#87989a',axis==='x'?xx:u,26+(start+end)/2,axis==='z'?zz:u,axis==='x'?.08:.1,end-start,axis==='z'?.08:.1);mv.userData.keepBatchOrder=true;if(!west)mv.userData.eastDayOnly=true;}
     }
     for(let level=start;level<end-1;level++)if(level%s.floor===1){
      // Nanjing street-front bays already have our crisp paired 6-pane French windows above;
@@ -465,16 +466,15 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
      const spanH=bEn-bSt,cy=26+(bSt+bEn)/2;
      const vBot=Math.max(0,(bSt-4)/(style.height-4||1)),vTop=Math.min(1,(bEn-4)/(style.height-4||1));
      for(const face of facadeRuns(q)){
-      if(b.id==='aurora'&&face.axis==='x'&&face.side===-1)continue;
       const {xx,zz,angle,width,axis,side}=face;
-      const off=isTomson?.12:.28;
+      const off=isTomson?.14:.36;
       const p=panel(r,width-.04,spanH-.04,axis==='x'?xx+side*off:xx,cy,axis==='z'?zz+side*off:zz,angle,interiorMat);
       const uv=p.geometry.attributes.uv,uOff=((style.seed%7)/7),vOff=((style.seed%5)/5);
       const uRep=Math.max(.65,width/11.5),vRep=Math.max(.35,spanH/32);
       for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*uRep+uOff,uv.getY(k)*vRep+vOff);
       p.userData.range=520;facadeLights.push(p);
       if(hasCrownWash&&!(face.axis==='x'&&face.side===1)){
-       const wp=panel(r,width+.08,spanH+.08,axis==='x'?xx+side*.42:xx,cy,axis==='z'?zz+side*.42:zz,angle,washMat);
+       const wp=panel(r,width+.08,spanH+.08,axis==='x'?xx+side*.50:xx,cy,axis==='z'?zz+side*.50:zz,angle,washMat);
        const wuv=wp.geometry.attributes.uv;
        for(let k=0;k<wuv.count;k++)wuv.setY(k,wuv.getY(k)>.5?vTop:vBot);
        wp.userData.range=520;skylineLEDs.push(wp);
@@ -529,9 +529,9 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
    }
    const aTex=new THREE.CanvasTexture(aCanvas);aTex.colorSpace=THREE.SRGBColorSpace;
    const sW=Math.max(10.0,qAuTop.rz*2.15),mW=Math.max(8.4,qAu.rz*1.85);
-   cube(r,'#1e181c',-qAuTop.rx-.58,26+style.height+4.2,0,.44,5.6,sW+.4);
-   const aSign=new THREE.Mesh(new THREE.PlaneGeometry(sW,5.2),new THREE.MeshBasicMaterial({map:aTex,fog:false}));
-   aSign.rotation.y=-Math.PI/2;aSign.position.set(-qAuTop.rx-.84,26+style.height+4.2,0);aSign.userData.range=340;r.add(aSign);facadeLights.push(aSign);
+   const aBack=cube(r,'#1e181c',-qAuTop.rx-.58,26+style.height+4.2,0,.44,5.6,sW+.4);aBack.userData.isPudongNight=true;facadeLights.push(aBack);
+   const aSign=new THREE.Mesh(new THREE.PlaneGeometry(sW,5.2),new THREE.MeshBasicMaterial({map:aTex,fog:false,polygonOffset:true,polygonOffsetFactor:-8,polygonOffsetUnits:-16}));
+   aSign.rotation.y=-Math.PI/2;aSign.position.set(-qAuTop.rx-1.10,26+style.height+4.2,0);aSign.renderOrder=4;aSign.userData.range=420;aSign.userData.isPudongNight=true;r.add(aSign);facadeLights.push(aSign);
    const scCanvas=document.createElement('canvas');scCanvas.width=128;scCanvas.height=256;
    const scCtx=scCanvas.getContext('2d');
    if(scCtx){
@@ -543,9 +543,9 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
     scCtx.fillStyle='#1d2b3b';scCtx.fillRect(0,0,128,4);scCtx.fillRect(0,252,128,4);scCtx.fillRect(0,0,4,256);scCtx.fillRect(124,0,4,256);
    }
    const scTex=new THREE.CanvasTexture(scCanvas);scTex.colorSpace=THREE.SRGBColorSpace;
-   auroraScreenMat=new THREE.MeshBasicMaterial({map:scTex,color:'#e2f4ff',fog:false});
+   auroraScreenMat=new THREE.MeshBasicMaterial({map:scTex,color:'#e2f4ff',fog:false,polygonOffset:true,polygonOffsetFactor:-8,polygonOffsetUnits:-16});
    const aScreen=new THREE.Mesh(new THREE.PlaneGeometry(mW,24.5),auroraScreenMat);
-   aScreen.rotation.y=-Math.PI/2;aScreen.position.set(-qAu.rx-.76,26+style.height*.56,0);aScreen.userData.range=340;r.add(aScreen);facadeLights.push(aScreen);
+   aScreen.rotation.y=-Math.PI/2;aScreen.position.set(-qAu.rx-1.04,26+style.height*.56,0);aScreen.renderOrder=4;aScreen.userData.range=420;aScreen.userData.isPudongNight=true;r.add(aScreen);facadeLights.push(aScreen);
   }
   if(b.id==='pudong-infill-southeast-2'){
    // Warm stone piers, recessed glazing and deep horizontal residential balconies.
@@ -1494,7 +1494,7 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
   mesh.name='bund-static-batch';
   mesh.geometry.computeBoundingBox();
   let maxRange=285;for(const s of sources)if((s.userData?.range||0)>maxRange)maxRange=s.userData.range;
-  mesh.matrixAutoUpdate=false;mesh.userData.range=maxRange;scene.add(mesh);staticBatches.push(mesh);
+  mesh.matrixAutoUpdate=false;mesh.userData.range=maxRange;if(material===roadMat)mesh.renderOrder=1;else if(material?.depthWrite===false&&!material?.transparent)mesh.renderOrder=2;scene.add(mesh);staticBatches.push(mesh);
   return mesh;
  }
  const batchVariants=batchProof?[]:null;
@@ -1519,7 +1519,7 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
     continue;
    }
   }
-  if(!batchProof&&!dynamicBundMats.has(b.material)&&!b.material.transparent&&b.material.opacity===1&&!b.material.map&&!b.material.vertexColors){
+  if(!batchProof&&!dynamicBundMats.has(b.material)&&!b.material.transparent&&b.material.opacity===1&&!b.material.map&&!b.material.vertexColors&&b.material.depthWrite!==false){
    const isPlainBasic=b.material.isMeshBasicMaterial;
    const isPlainLambert=b.material.isMeshLambertMaterial&&(!b.material.emissive||b.material.emissive.getHex()===0);
    if(keepOrder&&b.kind===undefined&&b.band===undefined&&isPlainLambert){
@@ -1578,9 +1578,9 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
     const m=addStaticBatch(sources,b.material);
     if(b.band!==undefined){m.userData.showBand=b.band;m.userData.showColor=m.material.color.clone();m.userData.showOpacity=m.material.opacity;showColumns.push(m);}
     if(b.kind==='window'){m.userData.lightGroup=b.rawGroup??b.group;windows.push(m);}
-    else if(b.kind==='facade'){if(b.material===pudongInteriorMat0||b.material===pudongInteriorMat1||b.material===pudongInteriorMat2||b.material===pudongOuterMat0||b.material===pudongOuterMat1){m.userData.isPudongNight=true;m.frustumCulled=false;}facadeLights.push(m);}
+    else if(b.kind==='facade'){if(b.material===pudongInteriorMat0||b.material===pudongInteriorMat1||b.material===pudongInteriorMat2||b.material===pudongOuterMat0||b.material===pudongOuterMat1||sources.some(s=>s.userData?.isPudongNight)){m.userData.isPudongNight=true;m.frustumCulled=false;m.renderOrder=sources.some(s=>s.renderOrder>=4)?4:2;}facadeLights.push(m);}
     else if(b.kind==='wash'){m.geometry.computeBoundingBox();m.userData.washRange=b.material?.name==='nanjing-facade-wash'?115:145;m.userData.range=m.userData.washRange;goldSurfaces.push(m);}
-    else if(b.kind==='skyline-led'){m.renderOrder=1;m.userData.isPudongNight=true;m.frustumCulled=false;skylineLEDs.push(m);}
+    else if(b.kind==='skyline-led'){m.renderOrder=3;m.userData.isPudongNight=true;m.frustumCulled=false;skylineLEDs.push(m);}
    }
   }
   for(const source of b.sources)if(source.userData.disposeAfterStaticBatch)source.geometry.dispose();
@@ -1592,7 +1592,9 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
  }
  if(curtainSources.length){
   const sharedCurtainMat=new THREE.MeshLambertMaterial({map:curtainMap,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
-  for(const cell of partitionBundStaticSources(curtainSources,160)){const m=addStaticBatch(cell,sharedCurtainMat,true);if(m?.geometry?.boundingBox&&m.geometry.boundingBox.min.x>=70)dayOnlyBatches.push(m);}
+  const westCurtain=curtainSources.filter(s=>!s.userData?.eastDayOnly),eastCurtain=curtainSources.filter(s=>s.userData?.eastDayOnly);
+  if(westCurtain.length)for(const cell of partitionBundStaticSources(westCurtain,160))addStaticBatch(cell,sharedCurtainMat,true);
+  if(eastCurtain.length)for(const cell of partitionBundStaticSources(eastCurtain,160))dayOnlyBatches.push(addStaticBatch(cell,sharedCurtainMat,true));
   for(const source of curtainSources)if(source.userData.disposeAfterStaticBatch)source.geometry.dispose();
  }
  if(shoppingGraniteSources.length){
@@ -1614,23 +1616,32 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
   for(const s of facadeSolidSources)s.userData.range=285;
   const mergedFacade=batchMeshes(scene,facadeSolidSources,'bund-facade-lights',facadeSolidPalette,false,192);
   for(const m of mergedFacade){
-   if(m.parent!==scene){facadeLights.push(addStaticBatch([m],m.material));}
-   else{m.geometry.computeBoundingBox();m.matrixAutoUpdate=false;m.userData.range=285;if(m.geometry?.attributes?.color)m.userData.skipLightBake=true;staticBatches.push(m);facadeLights.push(m);}
+   let out;
+   if(m.parent!==scene){out=addStaticBatch([m],m.material);}
+   else{m.geometry.computeBoundingBox();m.matrixAutoUpdate=false;m.userData.range=285;if(m.geometry?.attributes?.color)m.userData.skipLightBake=true;staticBatches.push(m);out=m;}
+   if(out.geometry?.boundingBox?.max?.x>=90){out.userData.isPudongNight=true;out.frustumCulled=false;out.renderOrder=2;}
+   facadeLights.push(out);
   }
   for(const source of facadeSolidSources)if(source.userData.disposeAfterStaticBatch)source.geometry.dispose();
  }
  if(facadeNoFogSources.length){
   const noFogMat=new THREE.MeshBasicMaterial({color:'#ffffff',vertexColors:true,fog:false});
   const m=addStaticBatch(facadeNoFogSources,noFogMat,true);
-  m.name='bund-facade-nofog';m.userData.range=340;facadeLights.push(m);
+  m.name='bund-facade-nofog';m.renderOrder=2;m.userData.range=420;m.userData.isPudongNight=true;m.frustumCulled=false;facadeLights.push(m);
   for(const source of facadeNoFogSources)if(source.userData.disposeAfterStaticBatch)source.geometry.dispose();
  }
  if(mullionSolidSources.length){
   for(const s of mullionSolidSources)s.userData.range=285;
-  const mergedMullions=batchMeshes(scene,mullionSolidSources,'bund-mullions-static',mullionSolidPalette,false,144);
-  for(const m of mergedMullions){
-   if(m.parent!==scene){addStaticBatch([m],m.material);}
-   else{m.geometry.computeBoundingBox();m.matrixAutoUpdate=false;m.userData.range=285;if(m.geometry?.attributes?.color)m.userData.skipLightBake=true;staticBatches.push(m);}
+  const westMul=mullionSolidSources.filter(s=>!s.userData?.eastDayOnly),eastMul=mullionSolidSources.filter(s=>s.userData?.eastDayOnly);
+  for(const [list,isEast] of [[westMul,false],[eastMul,true]]){
+   if(!list.length)continue;
+   const mergedMullions=batchMeshes(scene,list,isEast?'bund-mullions-east-day':'bund-mullions-static',mullionSolidPalette,false,144);
+   for(const m of mergedMullions){
+    let out;
+    if(m.parent!==scene){out=addStaticBatch([m],m.material);}
+    else{m.geometry.computeBoundingBox();m.matrixAutoUpdate=false;m.userData.range=285;if(m.geometry?.attributes?.color)m.userData.skipLightBake=true;staticBatches.push(m);out=m;}
+    if(isEast)dayOnlyBatches.push(out);
+   }
   }
   for(const source of mullionSolidSources)if(source.userData.disposeAfterStaticBatch)source.geometry.dispose();
  }

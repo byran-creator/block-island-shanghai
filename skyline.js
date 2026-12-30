@@ -48,7 +48,7 @@ export function createSkyline({scene,getPos,notify,pause,resume,teleport,grantGl
   g.setAttribute('position',new THREE.Float32BufferAttribute(posArr,3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uvArr,2));
   g.setIndex(idxArr);g.computeVertexNormals();g.computeBoundingSphere();
-  const m=new THREE.Mesh(g,mat);m.name=name;m.userData.range=340;m.frustumCulled=false;m.matrixAutoUpdate=false;return m;
+  const m=new THREE.Mesh(g,mat);m.name=name;m.renderOrder=1;m.userData.range=340;m.frustumCulled=false;m.matrixAutoUpdate=false;return m;
  }
 
  // 1. Shanghai Tower (上海中心): 9 stepped rotational spiral segments (阶梯式旋转分段螺旋体) + slanted open crown!
@@ -114,7 +114,7 @@ export function createSkyline({scene,getPos,notify,pause,resume,teleport,grantGl
   while(y<95){
    const tierR=yy=>8-Math.floor((yy-26)/73*8)*.75;
    const isC=yy=>yy%9===7||yy%9===8;
-   const outerAt=yy=>tierR(yy)+(isC(yy)?1.68:.85);
+   const outerAt=yy=>tierR(yy)+(isC(yy)?1.95:1.05);
    const o=outerAt(y);
    let y1=y+1;
    while(y1<95&&Math.abs(outerAt(y1)-o)<.02)y1++;
@@ -203,14 +203,14 @@ export function createSkyline({scene,getPos,notify,pause,resume,teleport,grantGl
  dayRiverfrontGroup.matrixAutoUpdate=false;
  {
   const glassMats={
-   'glass-sky':new THREE.MeshStandardMaterial({color:'#8a99a8',map:getPudongDayGlassTexture('glass-sky'),roughness:.46,metalness:.36,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
-   'steel-teal':new THREE.MeshStandardMaterial({color:'#7d949c',map:getPudongDayGlassTexture('steel-teal'),roughness:.46,metalness:.36,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
-   'steel-slate':new THREE.MeshStandardMaterial({color:'#8292a2',map:getPudongDayGlassTexture('steel-slate'),roughness:.46,metalness:.36,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
-   'steel-dark':new THREE.MeshStandardMaterial({color:'#7a8a98',map:getPudongDayGlassTexture('steel-dark'),roughness:.48,metalness:.36,envMapIntensity:.14,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
-   'stone-white':new THREE.MeshStandardMaterial({color:'#989ea4',map:getPudongDayGlassTexture('stone-white'),roughness:.74,metalness:.08,envMapIntensity:.12,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
-   'stone-cream':new THREE.MeshStandardMaterial({color:'#969088',map:getPudongDayGlassTexture('stone-cream'),roughness:.76,metalness:.08,envMapIntensity:.12,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
-   'warm-gold':new THREE.MeshStandardMaterial({color:'#968860',map:getPudongDayGlassTexture('warm-gold'),roughness:.46,metalness:.36,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),
-   'warm-bronze':new THREE.MeshStandardMaterial({color:'#8c7e72',map:getPudongDayGlassTexture('warm-bronze'),roughness:.66,metalness:.18,envMapIntensity:.14,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4})
+   'glass-sky':new THREE.MeshStandardMaterial({color:'#8a99a8',map:getPudongDayGlassTexture('glass-sky'),roughness:.46,metalness:.36,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8}),
+   'steel-teal':new THREE.MeshStandardMaterial({color:'#7d949c',map:getPudongDayGlassTexture('steel-teal'),roughness:.46,metalness:.36,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8}),
+   'steel-slate':new THREE.MeshStandardMaterial({color:'#8292a2',map:getPudongDayGlassTexture('steel-slate'),roughness:.46,metalness:.36,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8}),
+   'steel-dark':new THREE.MeshStandardMaterial({color:'#7a8a98',map:getPudongDayGlassTexture('steel-dark'),roughness:.48,metalness:.36,envMapIntensity:.14,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8}),
+   'stone-white':new THREE.MeshStandardMaterial({color:'#989ea4',map:getPudongDayGlassTexture('stone-white'),roughness:.74,metalness:.08,envMapIntensity:.12,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8}),
+   'stone-cream':new THREE.MeshStandardMaterial({color:'#969088',map:getPudongDayGlassTexture('stone-cream'),roughness:.76,metalness:.08,envMapIntensity:.12,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8}),
+   'warm-gold':new THREE.MeshStandardMaterial({color:'#968860',map:getPudongDayGlassTexture('warm-gold'),roughness:.46,metalness:.36,envMapIntensity:.16,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8}),
+   'warm-bronze':new THREE.MeshStandardMaterial({color:'#8c7e72',map:getPudongDayGlassTexture('warm-bronze'),roughness:.66,metalness:.18,envMapIntensity:.14,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8})
   };
   const buckets={'glass-sky':{p:[],u:[],i:[]},'steel-teal':{p:[],u:[],i:[]},'steel-slate':{p:[],u:[],i:[]},'steel-dark':{p:[],u:[],i:[]},'stone-white':{p:[],u:[],i:[]},'stone-cream':{p:[],u:[],i:[]},'warm-gold':{p:[],u:[],i:[]},'warm-bronze':{p:[],u:[],i:[]}};
   const ribGroup=new THREE.Group(),roofGroup=new THREE.Group(),aoGroup=new THREE.Group();
@@ -256,7 +256,7 @@ export function createSkyline({scene,getPos,notify,pause,resume,teleport,grantGl
     }
     const y0=26+lv,y1=26+lv1,vSpan=(lv1-lv)/8;
     for(const f of facadeRuns(q)){
-     const hw=f.width*.5+.04,ox=b.x+.5+f.xx+(f.axis==='x'?f.side*.06:0),oz=b.z+.5+f.zz+(f.axis==='z'?f.side*.06:0);
+     const hw=f.width*.5+.04,ox=b.x+.5+f.xx+(f.axis==='x'?f.side*.22:0),oz=b.z+.5+f.zz+(f.axis==='z'?f.side*.22:0);
      const uSpan=f.width/8;
      if(f.axis==='x'){
       if(f.side>0)pushQuad(bk.p,bk.u,bk.i,[ox,y0,oz+hw],[ox,y0,oz-hw],[ox,y1,oz-hw],[ox,y1,oz+hw],0,uSpan,0,vSpan);
@@ -293,23 +293,23 @@ export function createSkyline({scene,getPos,notify,pause,resume,teleport,grantGl
     ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('震 旦',128,50);
     const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;
     const crownBox=new THREE.Mesh(new THREE.BoxGeometry(rw+.3,5.2,rd+.3),new THREE.MeshStandardMaterial({color:'#8c7c54',roughness:.52,metalness:.30,envMapIntensity:.16}));
-    crownBox.position.set(b.x+.5,topY+2.6,b.z+.5);crownBox.userData.range=420;crownBox.updateMatrix();crownBox.matrixAutoUpdate=false;
+    crownBox.position.set(b.x+.5,topY+2.6,b.z+.5);crownBox.renderOrder=1;crownBox.userData.range=420;crownBox.updateMatrix();crownBox.matrixAutoUpdate=false;
     dayRiverfrontGroup.add(crownBox);
-    const signM=new THREE.Mesh(new THREE.PlaneGeometry(qTop.rz*1.95,4.8),new THREE.MeshStandardMaterial({map:t,color:'#9a8e72',roughness:.60,metalness:.20,envMapIntensity:.14,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));
-    signM.position.set(b.x+.5-qTop.rx-1.08,topY+2.6,b.z+.5);
-    signM.rotation.y=-Math.PI/2;signM.userData.range=420;signM.updateMatrix();signM.matrixAutoUpdate=false;
+    const signM=new THREE.Mesh(new THREE.PlaneGeometry(qTop.rz*1.95,4.8),new THREE.MeshStandardMaterial({map:t,color:'#9a8e72',roughness:.60,metalness:.20,envMapIntensity:.14,polygonOffset:true,polygonOffsetFactor:-8,polygonOffsetUnits:-16}));
+    signM.position.set(b.x+.5-qTop.rx-1.18,topY+2.6,b.z+.5);
+    signM.rotation.y=-Math.PI/2;signM.renderOrder=2;signM.userData.range=420;signM.updateMatrix();signM.matrixAutoUpdate=false;
     dayRiverfrontGroup.add(signM);
    }
   }
   for(const [tone,bk] of Object.entries(buckets)){
    if(!bk.i.length)continue;
    const m=buildIndexedMesh(bk.p,bk.u,bk.i,glassMats[tone],`lujiazui-day-glass-${tone}`);
-   m.userData.range=420;m.castShadow=true;m.receiveShadow=true;
+   m.renderOrder=1;m.userData.range=420;m.castShadow=true;m.receiveShadow=true;
    dayRiverfrontGroup.add(m);
   }
-  for(const m of batchMeshes(ribGroup,[...ribGroup.children],'lujiazui-day-ribs',null,false,0)){m.userData.range=420;m.matrixAutoUpdate=false;dayRiverfrontGroup.add(m);}
-  for(const m of batchMeshes(roofGroup,[...roofGroup.children],'lujiazui-day-rooftops',null,false,0)){m.userData.range=420;m.matrixAutoUpdate=false;dayRiverfrontGroup.add(m);}
-  for(const m of batchMeshes(aoGroup,[...aoGroup.children],'lujiazui-day-ao',null,false,0)){m.userData.range=420;m.matrixAutoUpdate=false;dayRiverfrontGroup.add(m);}
+  for(const m of batchMeshes(ribGroup,[...ribGroup.children],'lujiazui-day-ribs',null,false,0)){m.renderOrder=1;m.userData.range=420;m.matrixAutoUpdate=false;dayRiverfrontGroup.add(m);}
+  for(const m of batchMeshes(roofGroup,[...roofGroup.children],'lujiazui-day-rooftops',null,false,0)){m.renderOrder=1;m.userData.range=420;m.matrixAutoUpdate=false;dayRiverfrontGroup.add(m);}
+  for(const m of batchMeshes(aoGroup,[...aoGroup.children],'lujiazui-day-ao',null,false,0)){m.renderOrder=1;m.userData.range=420;m.matrixAutoUpdate=false;dayRiverfrontGroup.add(m);}
   scene.add(dayRiverfrontGroup);
  }
 
