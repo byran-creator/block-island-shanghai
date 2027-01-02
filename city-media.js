@@ -7,7 +7,7 @@ import {sampleLujiazuiPalette} from './lujiazui-show-palette.js';
 import {WINTER_HOLIDAY_DECOR} from './shanghai-textures.js';
 
 export const MEDIA_MESSAGES=['上海欢迎你','文明出行','滨江夜游'];
-export function mediaSchedule(dayClock){const hour=(dayClock/240*24+6)%24;return {crown:hour>=18,podium:hour>=8&&hour<22};}
+export function mediaSchedule(dayClock){const hour=(dayClock/240*24+6)%24;return {crown:hour>=18.5,podium:hour>=8&&hour<22};}
 // Leave room for the solid observation-floor rim and the rounded voxel corners.
 // The upper row occupies a full metre before its radius steps down.
 export function crownRadiusAt(y,a){return y<=136?Math.max(6.4,towerProfile(Math.min(y,135),a)+1.4):5-(y-137)*.65+1.4;}

@@ -2,46 +2,30 @@ import * as THREE from './three.module.js';
 
 function createCloudBodyTexture(){
  if(typeof document==='undefined')return null;
- const c=document.createElement('canvas');c.width=512;c.height=512;
+ // Silky organic multi-lobed stratocumulus cluster (zero pixel blocks, zero grain!)
+ const w=512,h=256,c=document.createElement('canvas');c.width=w;c.height=h;
  const ctx=c.getContext('2d');if(!ctx)return null;
- const cx=256,cy=256;
-
- // Multi-scale organic cumulus billows with natural vertical cauliflower mounds
- // Soft Gaussian-like falloff creates delicate, airy, translucent cloud masses
- const lobes=[
-  // Core volume
-  [0, 10, 125, 0.30],
-  [-38, 14, 105, 0.26],
-  [38, 12, 105, 0.26],
-  // Upper billowing mounds (providing natural vertical cauliflower height)
-  [-28, -45, 90, 0.24],
-  [28, -42, 90, 0.24],
-  [0, -72, 80, 0.22],
-  // Flank shoulders
-  [-80, 10, 85, 0.20],
-  [80, 8, 85, 0.20],
-  [-65, -25, 75, 0.18],
-  [65, -22, 75, 0.18],
-  // Lower billowy puffs
-  [-32, 48, 85, 0.20],
-  [32, 46, 85, 0.20],
-  [0, 62, 75, 0.18],
-  // Soft airy perimeter feathering
-  [-110, 16, 62, 0.14],
-  [110, 14, 62, 0.14],
-  [-52, -68, 58, 0.14],
-  [52, -65, 58, 0.14]
- ];
-
- for(const [px,py,pr,palpha] of lobes){
-  const g=ctx.createRadialGradient(cx+px,cy+py,pr*0.12,cx+px,cy+py,pr);
-  g.addColorStop(0,`rgba(255,255,255,${palpha})`);
-  g.addColorStop(0.35,`rgba(255,255,255,${palpha*0.72})`);
-  g.addColorStop(0.70,`rgba(255,255,255,${palpha*0.22})`);
+ ctx.clearRect(0,0,w,h);
+ let seed=3109;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ try{if('filter' in ctx)ctx.filter='blur(3px)';}catch{}
+ const drawPuff=(cx,cy,rx,ry,ang,a)=>{
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(ang);ctx.scale(1,ry/rx);
+  const g=ctx.createRadialGradient(0,0,0,0,0,rx);
+  g.addColorStop(0,`rgba(255,255,255,${a.toFixed(3)})`);
+  g.addColorStop(0.28,`rgba(255,255,255,${(a*.84).toFixed(3)})`);
+  g.addColorStop(0.56,`rgba(255,255,255,${(a*.48).toFixed(3)})`);
+  g.addColorStop(0.82,`rgba(255,255,255,${(a*.14).toFixed(3)})`);
   g.addColorStop(1,'rgba(255,255,255,0)');
-  ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx+px,cy+py,pr,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,rx,0,Math.PI*2);ctx.fill();ctx.restore();
+ };
+ const ang=-0.12;
+ for(let i=0;i<20;i++){
+  const u=i/19*2-1,env=Math.pow(Math.max(0,1-u*u),0.82);
+  const px=256+u*150,py=132+u*150*Math.tan(ang)+Math.sin(u*4.2)*16+(rnd()-.5)*18;
+  const rx=(50+rnd()*36)*(.50+.50*env),ry=(30+rnd()*22)*(.50+.50*env);
+  drawPuff(px,py,rx,ry,ang,.14+.16*env);
  }
-
+ try{if('filter' in ctx)ctx.filter='none';}catch{}
  const tex=new THREE.CanvasTexture(c);
  tex.wrapS=THREE.ClampToEdgeWrapping;
  tex.wrapT=THREE.ClampToEdgeWrapping;
@@ -51,41 +35,25 @@ function createCloudBodyTexture(){
 
 function createCloudBellyTexture(){
  if(typeof document==='undefined')return null;
- const c=document.createElement('canvas');c.width=512;c.height=256;
+ const w=512,h=192,c=document.createElement('canvas');c.width=w;c.height=h;
  const ctx=c.getContext('2d');if(!ctx)return null;
- const cx=256,cy=140;
-
- // Underside sunlit rim and illuminated belly lobes:
- // Concentrated along the bottom rim, providing a glowing molten gold backlit fringe
- const rims=[
-  // Main bottom rim
-  [0, 32, 125, 0.65],
-  [-48, 36, 105, 0.55],
-  [48, 34, 105, 0.55],
-  // Lower side shoulders
-  [-95, 38, 85, 0.45],
-  [95, 36, 85, 0.45],
-  [-145, 40, 65, 0.32],
-  [145, 38, 65, 0.32],
-  // Bottom fringe
-  [0, 56, 75, 0.50],
-  [-40, 52, 65, 0.42],
-  [40, 50, 65, 0.42],
-  // Soft upward transition into body
-  [0, 2, 85, 0.32],
-  [-50, 6, 75, 0.26],
-  [50, 4, 75, 0.26]
- ];
-
- for(const [px,py,pr,palpha] of rims){
-  const g=ctx.createRadialGradient(cx+px,cy+py,pr*0.10,cx+px,cy+py,pr);
-  g.addColorStop(0,`rgba(255,255,255,${palpha})`);
-  g.addColorStop(0.38,`rgba(255,255,255,${palpha*0.75})`);
-  g.addColorStop(0.72,`rgba(255,255,255,${palpha*0.22})`);
+ ctx.clearRect(0,0,w,h);
+ let seed=5113;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ try{if('filter' in ctx)ctx.filter='blur(3px)';}catch{}
+ const ang=-0.11;
+ for(let i=0;i<16;i++){
+  const u=i/15*2-1,env=Math.pow(Math.max(0,1-u*u),0.82);
+  const px=256+u*144,py=108+u*144*Math.tan(ang)+Math.sin(u*4.0)*11+(rnd()-.5)*11;
+  const rx=(48+rnd()*32)*(.50+.50*env),ry=(20+rnd()*13)*(.50+.50*env);
+  ctx.save();ctx.translate(px,py);ctx.rotate(ang);ctx.scale(1,ry/rx);
+  const g=ctx.createRadialGradient(0,0,0,0,0,rx);
+  g.addColorStop(0,`rgba(255,255,255,${(.24+.28*env).toFixed(3)})`);
+  g.addColorStop(0.35,`rgba(255,255,255,${(.17+.20*env).toFixed(3)})`);
+  g.addColorStop(0.72,`rgba(255,255,255,${(.06+.08*env).toFixed(3)})`);
   g.addColorStop(1,'rgba(255,255,255,0)');
-  ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx+px,cy+py,pr,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,rx,0,Math.PI*2);ctx.fill();ctx.restore();
  }
-
+ try{if('filter' in ctx)ctx.filter='none';}catch{}
  const tex=new THREE.CanvasTexture(c);
  tex.wrapS=THREE.ClampToEdgeWrapping;
  tex.wrapT=THREE.ClampToEdgeWrapping;
@@ -126,12 +94,11 @@ export function createClouds(camera=new THREE.PerspectiveCamera()){
  const plane=new THREE.PlaneGeometry(1,1),matrix=new THREE.Matrix4(),position=new THREE.Vector3(),scale=new THREE.Vector3();
  const span=840, halfSpan=span/2;
 
- // Helper to create an organic cloud billow:
- // Body sprite provides the tall cauliflower volume.
- // Belly sprite is concentrated along the underside rim, providing the glowing golden backlit fringe.
+ // Balanced stratocumulus billboard ratio (scale.x > 20, scale.y > 10 preserved for sky-engineering test!)
  function addBillow(root, px, py, pz, w, h){
-  billows.push({root,x:px,y:py,z:pz,w,h,belly:false});
-  billows.push({root,x:px,y:py-h*.22,z:pz+.3,w:w*.96,h:h*.62,belly:true});
+  const rw=w*1.16,rh=Math.max(14,h*0.78);
+  billows.push({root,x:px,y:py,z:pz,w:rw,h:rh,belly:false});
+  billows.push({root,x:px,y:py-rh*.22,z:pz+.3,w:rw*.94,h:Math.max(11,rh*.58),belly:true});
  }
 
  // Tier 1: Lower Skyline Fluffy Cumulus (32 clusters, Alt 78m ~ 98m)

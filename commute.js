@@ -16,12 +16,53 @@ const PUXI_BICYCLES=[
 ];
 
 export function createCommute({scene,world,civil,activity,getPos,blocked,vehicleBlocked=null,fixtureBlocked=()=>false,exitBlocked=blocked,place,setView,turnView,notify,onExit=()=>{},allowed=()=>true,getActors=()=>[],onImpact=()=>{}}){
- const root=new THREE.Group();root.name='player-commuting';scene.add(root);const vehicles=[],box=new THREE.BoxGeometry(1,1,1),mats=new Map(),mat=c=>{let m=mats.get(c);if(!m){m=new THREE.MeshLambertMaterial({color:c});mats.set(c,m);}return m;},bikeTireGeo=new THREE.TorusGeometry(.32,.055,5,12).rotateY(Math.PI/2),carTireGeo=new THREE.CylinderGeometry(.28,.28,.2,10).rotateZ(Math.PI/2);let ride=null;
- function cube(parent,color,x,y,z,sx,sy,sz){const m=new THREE.Mesh(box,mat(color));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.userData.range=220;parent.add(m);return m;}
- function groundVehicle(kind,p){const group=new THREE.Group();group.name='rideable-'+kind;group.rotation.order='YXZ';group.rotation.y=p.yaw;group.position.set(p.x,p.y,p.z);root.add(group);const bicycle=kind==='bicycle',color=bicycle?'#62d3c1':'#e4af4f',wheels=[],steerRigs=[];
-  function wheel(x,z){const pivot=new THREE.Group();pivot.position.set(x,bicycle?.34:.28,z);group.add(pivot);const spin=new THREE.Group();pivot.add(spin);const tire=new THREE.Mesh(bicycle?bikeTireGeo:carTireGeo,mat('#263540'));tire.userData.range=220;spin.add(tire);cube(spin,'#adbac0',0,0,0,bicycle?.055:.22,.05,bicycle?.54:.42);wheels.push(spin);if(z<0)steerRigs.push(pivot);return pivot;}
+ const root=new THREE.Group();root.name='player-commuting';scene.add(root);const vehicles=[],box=new THREE.BoxGeometry(1,1,1),mats=new Map(),mat=(c,mode='lambert')=>{const k=c+':'+mode;let m=mats.get(k);if(!m){m=mode==='gloss'?new THREE.MeshStandardMaterial({color:c,roughness:.20,metalness:.48,envMapIntensity:1.10}):mode==='glow'?new THREE.MeshBasicMaterial({color:c}):new THREE.MeshLambertMaterial({color:c});mats.set(k,m);}return m;},bikeTireGeo=new THREE.TorusGeometry(.32,.055,5,12).rotateY(Math.PI/2),carTireGeo=new THREE.CylinderGeometry(.30,.30,.22,16).rotateZ(Math.PI/2),carRimGeo=new THREE.CylinderGeometry(.21,.21,.232,14).rotateZ(Math.PI/2),carHubGeo=new THREE.CylinderGeometry(.07,.07,.246,10).rotateZ(Math.PI/2);let ride=null,carIdx=0;
+ function cube(parent,color,x,y,z,sx,sy,sz,mode='lambert'){const m=new THREE.Mesh(box,mat(color,mode));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.userData.range=220;parent.add(m);return m;}
+ function groundVehicle(kind,p){const group=new THREE.Group();group.name='rideable-'+kind;group.rotation.order='YXZ';group.rotation.y=p.yaw;group.position.set(p.x,p.y,p.z);root.add(group);const bicycle=kind==='bicycle',carPalette=[['#171e27','#c8b693'],['#e7e5dc','#1c232b'],['#1a3250','#c4ced8']][carIdx%3],color=bicycle?'#62d3c1':carPalette[0],trimCol=carPalette[1],wheels=[],steerRigs=[];if(!bicycle)carIdx++;
+  function wheel(x,z){const pivot=new THREE.Group();pivot.position.set(x,bicycle?.34:.30,z);group.add(pivot);const spin=new THREE.Group();pivot.add(spin);const tire=new THREE.Mesh(bicycle?bikeTireGeo:carTireGeo,mat('#1a2026'));tire.userData.range=220;spin.add(tire);if(bicycle){cube(spin,'#adbac0',0,0,0,.055,.05,.54);}else{const rim=new THREE.Mesh(carRimGeo,mat('#232c35'));rim.userData.range=220;spin.add(rim);const hub=new THREE.Mesh(carHubGeo,mat('#d6dfe6','gloss'));hub.userData.range=220;spin.add(hub);for(let s=0;s<4;s++){const sp=cube(spin,'#cfd8e0',0,0,0,.240,.032,.39,'gloss');sp.rotation.x=s*Math.PI/4;}}wheels.push(spin);if(z<0)steerRigs.push(pivot);return pivot;}
   if(bicycle){wheel(0,.65);const front=wheel(0,-.65);cube(group,color,0,.62,0,.1,.1,1.3);cube(group,color,0,.8,.2,.1,.5,.1);cube(group,'#243848',0,1.05,.2,.3,.08,.35);cube(front,color,0,.66,.07,.07,.75,.07);cube(front,'#435962',0,1.03,.05,.6,.07,.07);
-  }else{cube(group,color,0,.5,0,1.6,.8,3.2);cube(group,'#769eaf',0,1.08,0,1.38,.65,1.65);cube(group,color,0,1.43,0,1.45,.12,1.8);for(const x of [-.83,.83])for(const z of [-1,1])wheel(x,z);for(const x of [-.5,.5])cube(group,'#fff0b4',x,.65,-1.63,.28,.2,.06);}
+  }else{
+   // Sculpted flagship luxury grand tourer / Maybach executive sedan (strictly inside halfWidth .88, halfLength 1.65)
+   cube(group,'#192027',0,.28,0,1.62,.16,3.20); // Carbon lower chassis & front/rear aero splitters
+   cube(group,color,0,.55,0,1.64,.44,3.16,'gloss'); // Main sculpted luxury lower body
+   cube(group,trimCol,0,.78,-.96,1.52,.14,1.16,'gloss'); // Long two-tone sculpted executive bonnet
+   cube(group,color,0,.78,1.10,1.54,.16,.88,'gloss'); // Broad rear haunches & sculpted deck
+   // Flush recessed dark-tinted cabin glasshouse + properly raked windshield (+0.62 leaning back into roof!) & fastback rear glass (-0.68 leaning forward!)
+   cube(group,'#213849',0,1.05,.12,1.36,.44,1.34,'gloss');
+   const frontGlass=cube(group,'#29475c',0,1.03,-.66,1.32,.46,.06,'gloss');frontGlass.rotation.x=.64;
+   const rearGlass=cube(group,'#254054',0,1.03,.92,1.32,.48,.06,'gloss');rearGlass.rotation.x=-.68;
+   for(const sx of [-1,1]){
+    const aPil=cube(group,trimCol,sx*.66,1.03,-.66,.07,.48,.08,'gloss');aPil.rotation.x=.64;
+    const cPil=cube(group,trimCol,sx*.66,1.03,.92,.08,.50,.09,'gloss');cPil.rotation.x=-.68;
+    cube(group,'#182028',sx*.67,1.06,.14,.05,.44,.07); // B-pillar
+   }
+   cube(group,trimCol,0,1.28,.12,1.34,.08,1.32,'gloss'); // Sleek executive two-tone roof
+   cube(group,'#15222c',0,1.325,.12,1.06,.02,1.00,'gloss'); // Panoramic black glass sunroof
+   // Chrome daylight trim, sculpted side rocker skirts, door handles & aerodynamic wing mirrors
+   for(const side of [-1,1]){
+    cube(group,'#d2dce3',side*.83,.75,.04,.025,.035,2.46,'gloss');
+    cube(group,'#1c232b',side*.83,.32,.02,.05,.10,1.94);
+    cube(group,trimCol,side*.79,.89,-.52,.20,.075,.13,'gloss');
+    cube(group,'#d2dce3',side*.835,.78,.28,.025,.028,.20,'gloss');
+   }
+   // Signature Maybach chrome vertical waterfall grille + glowing ice-white LED DRL headlamps + glowing crimson OLED rear lightbar + quad chrome exhausts + 沪A EV plate
+   cube(group,'#d4dee5',0,.56,-1.60,.60,.30,.05,'gloss');
+   for(let gx=-.22;gx<=.221;gx+=.075)cube(group,'#1c242c',gx,.56,-1.622,.022,.25,.018);
+   cube(group,'#d4dee5',0,.86,-1.48,.035,.06,.035,'gloss'); // Iconic hood ornament
+   cube(group,'#3dc26e',0,.34,-1.61,.34,.10,.02); // Shanghai 沪A EV green front plate
+   cube(group,'#eef3f6',0,.38,-1.612,.34,.028,.018);
+   cube(group,'#3dc26e',0,.41,1.61,.34,.11,.02); // Rear 沪A EV plate
+   cube(group,'#eef3f6',0,.45,1.612,.34,.028,.018);
+   for(const x of [-.56,.56]){
+    cube(group,'#151c24',x,.64,-1.595,.38,.13,.04);
+    cube(group,'#fff8df',x,.65,-1.618,.34,.055,.02,'glow'); // Luminous LED DRL blade
+    cube(group,'#1a222a',x,.66,1.595,.42,.13,.04);
+   }
+   cube(group,'#ea343c',0,.67,1.615,1.46,.058,.02,'glow'); // Glowing full-width crimson OLED rear lightbar
+   cube(group,'#171e25',0,.29,1.60,1.56,.12,.06); // Rear aero diffuser
+   for(const ex of [-.56,-.40,.40,.56])cube(group,'#d4dee5',ex,.29,1.625,.085,.06,.04,'gloss');
+   for(const x of [-.82,.82])for(const z of [-1.02,1.02])wheel(x,z);
+  }
   let pilot,pedaling;const dynamicParts=new Set([group,...wheels,...steerRigs]);if(bicycle){pilot=new THREE.Group();cube(pilot,'#f2dc97',0,1.48,.12,.42,.52,.28);cube(pilot,'#dfb28d',0,1.9,.06,.31,.31,.3);cube(pilot,'#eef1ed',0,2.08,.06,.38,.16,.36);const legs=[];for(const side of [-1,1]){legs.push(cube(pilot,'#40586b',side*.15,.96,.12,.16,.55,.2));const arm=cube(pilot,'#f2dc97',side*.22,1.47,-.2,.13,.47,.15);arm.rotation.x=-.8;}const prePedaling=pilot.children.length;pedaling=createBicyclePedaling({legs,makePart:(...args)=>cube(pilot,...args)});dynamicParts.add(pilot);for(const l of legs)dynamicParts.add(l);for(let i=prePedaling;i<pilot.children.length;i++)pilot.children[i].traverse(o=>dynamicParts.add(o));group.add(pilot);pilot.visible=false;}
   group.updateMatrixWorld(true);group.traverse(o=>{o.matrixAutoUpdate=false;});
   const animatedParts=[...dynamicParts].filter(o=>o!==group);

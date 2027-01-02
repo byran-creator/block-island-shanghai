@@ -5,7 +5,7 @@ import {createStaticSolids} from './static-solids.js';
 import {batchMeshes} from './mesh-batch.js';
 import {bundStaticGeometry,partitionBundStaticSources} from './bund-static-batch.js';
 import {posePhotographer} from './photographer-pose.js';
-import {cityCarAppearance,createCitySpecialCar} from './city-car-appearance.js';
+import {cityCarAppearance,createCitySpecialCar,luxuryTrafficStyle} from './city-car-appearance.js';
 import {createHuangpuCruises} from './huangpu-cruises.js';
 import {tickWorkboat} from './river-navigation.js';
 import {BUND_CROSSWALKS,crosswalkContains} from './crosswalk-layout.js';
@@ -15,7 +15,7 @@ import {styleNpc} from './npc-appearance.js';
 import {createCustomsClock} from './customs-clock.js';
 import {roadSegmentOrientation} from './road-orientation.js';
 import * as THREE from './three.module.js';
-import {WINTER_HOLIDAY_DECOR,getBundGraniteTexture,getPeaceCopperRoofTexture,getHistoricWindowTexture,getRusticatedGraniteTexture,getCurtainWallTexture,getNanjingPavingTexture,getWarmLampPoolTexture,getNanjingBrickTexture,getClassicClockFaceTexture,getNanjingLeafTexture,getNanjingTravertineTexture,getNanjingWindowTexture,getPudongInteriorTexture,getPudongLightWashTexture,getBundNightFloodTexture,getBundDomeTexture,getBundArchWindowTexture} from './shanghai-textures.js';
+import {WINTER_HOLIDAY_DECOR,getBundGraniteTexture,getPeaceCopperRoofTexture,getHistoricWindowTexture,getRusticatedGraniteTexture,getCurtainWallTexture,getNanjingPavingTexture,getWarmLampPoolTexture,getNanjingBrickTexture,getClassicClockFaceTexture,getNanjingLeafTexture,getNanjingTravertineTexture,getNanjingWindowTexture,getPudongInteriorTexture,getPudongLightWashTexture,getBundNightFloodTexture,getBundDomeTexture,getBundArchWindowTexture,getConventionStoneTexture} from './shanghai-textures.js';
 import {sampleLujiazuiPalette} from './lujiazui-show-palette.js';
 import {riverCenter,CITY,NORTH_BANK_END,BUND_SHIFT} from './shanghai-map.js';
 import {windowLightGroup,lightGroupVisible} from './city-lighting.js';
@@ -1301,14 +1301,56 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
    addHolidayTree(-170.5,66.5,.98); // ~8.0m West Plaza Holiday Tree anchor!
   }
  }
- const cc=CITY_BUILDINGS.find(b=>b.id==='convention');for(const dx of [-4,4]){const orb=new THREE.Mesh(new THREE.SphereGeometry(3.2,20,12),new THREE.MeshPhongMaterial({color:'#9bcbd3',shininess:85}));orb.position.set(cc.x+dx,26+cc.h+1,cc.z);orb.userData.range=420;scene.add(orb);const orbGlow=new THREE.Mesh(new THREE.SphereGeometry(3.26,18,12),new THREE.MeshBasicMaterial({color:'#ffdf96',transparent:true,opacity:.32,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));orbGlow.position.copy(orb.position);orbGlow.userData.range=420;scene.add(orbGlow);facadeLights.push(orbGlow);const ring=new THREE.Mesh(new THREE.TorusGeometry(3.28,.09,5,28),new THREE.MeshBasicMaterial({color:'#ffe8ad',fog:false}));ring.position.copy(orb.position);ring.rotation.x=Math.PI/2;ring.userData.range=420;scene.add(ring);facadeLights.push(ring);}
+ const cc=CITY_BUILDINGS.find(b=>b.id==='convention');
+ // Shanghai International Convention Center: warm sandstone architectural shell + iconic translucent cyan-teal ribbed glass geodesic dome!
+ {
+  const ccGrp=new THREE.Group();ccGrp.name='convention-center-architecture';
+  const ccStoneTex=getConventionStoneTexture();ccStoneTex.repeat.set(2,1);
+  const ccWallMat=new THREE.MeshStandardMaterial({color:'#ceb89c',map:ccStoneTex,roughness:.74,metalness:.06,envMapIntensity:.40,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8});
+  const ccCorniceMat=new THREE.MeshStandardMaterial({color:'#d6c4aa',roughness:.68,metalness:.06,envMapIntensity:.40});
+  const ccDomeGlassMat=new THREE.MeshStandardMaterial({color:'#5cc0d0',roughness:.14,metalness:.34,envMapIntensity:1.45,transparent:true,opacity:.72,depthWrite:false});
+  const ccDomeRibMat=new THREE.MeshStandardMaterial({color:'#365868',roughness:.36,metalness:.54,envMapIntensity:.85});
+  const ccDomeCoreMat=new THREE.MeshStandardMaterial({color:'#3b7280',emissive:'#98d8e0',emissiveIntensity:.22,roughness:.45,metalness:.18});
+  const ccW=cc.rx*2+1.24,ccD=cc.rz*2+1.24,ccH=cc.h+.25;
+  const ccBody=new THREE.Mesh(new THREE.BoxGeometry(ccW,ccH,ccD),ccWallMat);
+  ccBody.position.set(cc.x+.5,26+ccH*.5,cc.z+.5);ccBody.userData.range=420;ccGrp.add(ccBody);
+  const ccTopCornice=new THREE.Mesh(new THREE.BoxGeometry(ccW+.85,.72,ccD+.85),ccCorniceMat);
+  ccTopCornice.position.set(cc.x+.5,26+cc.h+.48,cc.z+.5);ccTopCornice.userData.range=420;ccGrp.add(ccTopCornice);
+  const ccMidBelt=new THREE.Mesh(new THREE.BoxGeometry(ccW+.32,.36,ccD+.32),ccCorniceMat);
+  ccMidBelt.position.set(cc.x+.5,26+cc.h*.52,cc.z+.5);ccMidBelt.userData.range=420;ccGrp.add(ccMidBelt);
+  const addGeoDome=(dx,r,yBase)=>{
+   const cx=cc.x+.5+dx,cz=cc.z+.5;
+   const drum=new THREE.Mesh(new THREE.CylinderGeometry(r+.18,r+.26,.65,24),ccCorniceMat);
+   drum.position.set(cx,yBase+.22,cz);drum.userData.range=420;ccGrp.add(drum);
+   const core=new THREE.Mesh(new THREE.SphereGeometry(r*.90,20,12,0,Math.PI*2,0,Math.PI*.52),ccDomeCoreMat);
+   core.position.set(cx,yBase+.42,cz);core.userData.range=420;ccGrp.add(core);
+   const glass=new THREE.Mesh(new THREE.SphereGeometry(r,24,14,0,Math.PI*2,0,Math.PI*.54),ccDomeGlassMat);
+   glass.position.set(cx,yBase+.42,cz);glass.userData.range=420;glass.renderOrder=2;ccGrp.add(glass);
+   for(let i=0;i<6;i++){
+    const arch=new THREE.Mesh(new THREE.TorusGeometry(r+.03,.07,5,24,Math.PI),ccDomeRibMat);
+    arch.position.set(cx,yBase+.42,cz);arch.rotation.y=i*Math.PI/6;arch.userData.range=420;ccGrp.add(arch);
+   }
+   for(const lat of [.32,.66]){
+    const lr=r*Math.cos(lat)+.03,ly=yBase+.42+r*Math.sin(lat);
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(lr,.06,5,24),ccDomeRibMat);
+    ring.position.set(cx,ly,cz);ring.rotation.x=Math.PI/2;ring.userData.range=420;ccGrp.add(ring);
+   }
+   const orbGlow=new THREE.Mesh(new THREE.SphereGeometry(r+.12,18,12,0,Math.PI*2,0,Math.PI*.54),new THREE.MeshBasicMaterial({color:'#ffdf96',transparent:true,opacity:.28,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
+   orbGlow.position.set(cx,yBase+.42,cz);orbGlow.userData.range=420;scene.add(orbGlow);facadeLights.push(orbGlow);
+  };
+  addGeoDome(-1.2,4.15,26+cc.h+.58);
+  addGeoDome(3.8,2.45,26+cc.h+.58);
+  for(const m of batchMeshes(ccGrp,[...ccGrp.children],'convention-center-batched',null,false,0)){m.userData.range=420;m.matrixAutoUpdate=false;scene.add(m);}
+ }
  // Warm golden architectural gallery lighting along Shanghai International Convention Center waterfront facade!
  {
   const ccGlow=new THREE.Mesh(new THREE.PlaneGeometry(cc.rz*2+.4,cc.h-1.6),pudongInteriorMat0);
-  ccGlow.rotation.y=-Math.PI/2;ccGlow.position.set(cc.x+.5-cc.rx-.56,26+cc.h*.5,cc.z+.5);
+  ccGlow.rotation.y=-Math.PI/2;ccGlow.position.set(cc.x+.5-cc.rx-.68,26+cc.h*.5,cc.z+.5);
   const uv=ccGlow.geometry.attributes.uv;for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*.85,uv.getY(k)*.24+.72);
   ccGlow.userData.range=420;scene.add(ccGlow);facadeLights.push(ccGlow);
  }
+ // Keep the Pudong waterfront glass pavilion solid while preserving the waterfront promenade walkway!
+ fixtures.add(132.2,26,75.5,139.2,34.5,93.5,'pavilion');
  { // Upgraded 3D Lujiazui Central Green (陆家嘴中心绿地): tensile pavilion, lake & fountain, bronze spring sculpture, pergola & botanical grove.
   const g=new THREE.Group();scene.add(g);
   const gCyl=new THREE.CylinderGeometry(1,1,1,10),gSph=new THREE.SphereGeometry(1,10,7),gRock=new THREE.IcosahedronGeometry(1,0),gCone=new THREE.ConeGeometry(1,1,8);
@@ -1399,9 +1441,15 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
    [211.6,42.2,'#e3b530',1.05],[211.8,46.8,'#45784b',1.05],[212.5,54.2,'#f2a7bb',.95],[199.4,55.2,'#497b4f',1.0]
   ];
   for(const [tx,tz,fol,sc] of parkTrees){
-   gp(gCyl,'#63462f',tx,26+1.35*sc,tz,.14*sc,2.7*sc,.14*sc);
-   gp(gSph,fol,tx,26+2.85*sc,tz,1.45*sc,1.15*sc,1.4*sc);
-   gp(gSph,fol,tx+.45*sc,26+2.5*sc,tz-.35*sc,1.0*sc,.85*sc,1.0*sc);
+   cube(g,'#63462f',tx,26+1.15*sc,tz,.28*sc,2.3*sc,.28*sc);
+   cube(g,'#846f56',tx+.09*sc,26+1.3*sc,tz+.06*sc,.10*sc,.65*sc,.14*sc);
+   const darkFol=fol==='#e3b530'?'#b98e1e':fol==='#f2a7bb'?'#c97b93':'#315735';
+   const lightFol=fol==='#e3b530'?'#f3cc52':fol==='#f2a7bb'?'#f9c3d2':'#619758';
+   for(const [dx,dy,dz,sx,sy,sz,c] of [
+    [0,2.65,0,1.65,.95,1.65,darkFol],[-.65,2.55,-.45,.95,.80,.95,fol],[.68,2.58,.42,.95,.80,.95,fol],
+    [-.58,2.62,.52,.90,.76,.90,fol],[.58,2.60,-.50,.90,.76,.90,fol],[0,3.22,0,1.35,.82,1.35,fol],
+    [-.45,3.35,.25,.82,.68,.82,lightFol],[.48,3.38,-.22,.82,.68,.82,lightFol],[0,3.72,0,.92,.56,.92,lightFol]
+   ])cube(g,c,tx+dx*sc,26+dy*sc,tz+dz*sc,sx*sc,sy*sc,sz*sc);
    fixtures.add(tx-.2,26,tz-.2,tx+.2,28.8,tz+.2,'tree');
   }
   for(const [bx,bz] of [[193.2,43.0],[196.8,43.0],[193.2,55.2],[196.8,55.2],[183.0,47.3],[189.5,50.8],[201.5,47.3],[210.5,50.8]]){
@@ -1413,7 +1461,7 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
  for(let z=promenadeStart;z<=240;z+=8){if(Math.abs(z-185)<9||inSuzhou(promenadeX(z),z))continue;const p=promenadeX(z),r=new THREE.Group();r.position.set(p+2.4,26,z+.5);const cuts=waterfrontParapetSpans(z,r.position.x,CRUISE_DOCK.z);for(const [start,b]of cuts){const a=Math.max(promenadeStart,start);if(b<=a)continue;const dz=(a+b)/2-(z+.5);cube(r,'#deded5',0,.62,dz,.2,1.2,b-a);fixtures.add(r.position.x-.10,26.02,a,r.position.x+.10,27.22,b,'parapet');facadeLights.push(cube(r,'#ffdea0',0,.08,dz,.3,.12,b-a,true));}scene.add(r);}
  label('外滩大观景台 · 对岸陆家嘴',promenadeX(86)-15,29.2,86);
  const customsClock=createCustomsClock(scene,BUND_BUILDINGS.find(b=>b.kind==='clock'));
- function carModel(i,route){const appearance=cityCarAppearance(route,i);if(appearance){const car=createCitySpecialCar(appearance);scene.add(car.root);return car;}const root=new THREE.Group(),body=['#e7b44d','#75b7b2','#dc7274','#7395c6','#f0ecdb','#607181'][i%6];cube(root,body,0,.48,0,1.2,.7,2.5);cube(root,'#b5dde2',0,1,.1,1.04,.5,1.3);for(const x of [-.62,.62])for(const z of [-.78,.78])cube(root,'#263137',x,.25,z,.18,.48,.48);const lights=[];for(const x of [-.39,.39])lights.push(cube(root,'#fff5b8',x,.55,-1.28,.22,.16,.08,true));root.updateMatrixWorld(true);for(const c of root.children)c.matrixAutoUpdate=false;scene.add(root);return {root,lights};}
+ function carModel(i,route){const appearance=cityCarAppearance(route,i)??luxuryTrafficStyle(route,i);const car=createCitySpecialCar(appearance);scene.add(car.root);return car;}
  for(const [routeIndex,route]of CAR_ROUTES.entries()){const count=route.cars??(route.id==='bund'?8:route.id==='bridge'?12:6);const span=route.id==='bridge'?route.samples.find(p=>p.x>=185&&p.x<=188&&Math.abs(p.z-206)<.1):null;for(let i=0;i<count;i++){const dir=route.oneWay||i%2?1:-1;cars.push({...carModel(i,route.id),kind:route.id,route:route.samples,t:route.id==='bridge'&&i<4?span.d+[0,17,39,61][i]:route.samples.lengthMeters*(i+.1+trafficSeed(i,routeIndex)*.72)/count,dir,lane:dir*(route.lane??2.2),speed:2.2+trafficSeed(i,routeIndex+30)*3.2});}}
  function person(i,kind,route,point){const root=new THREE.Group();root.userData.skipHiddenMatrices=true;{const u=root.updateMatrixWorld;let sk=false;root.updateMatrixWorld=function(f){if(!this.visible){sk=true;return;}u.call(this,f||sk);sk=false;};}const shirt=['#ecb447','#759ecd','#d68179','#73a895','#eee4c9','#967caf'][i%6];const torso=cube(root,shirt,0,1,0,.46,.62,.26),head=cube(root,'#e6b995',0,1.53,0,.35,.37,.33),hair=cube(root,'#3e342d',0,1.72,0,.36,.08,.34);const limbs=[];for(const side of [-1,1]){const leg=new THREE.Group();leg.position.set(side*.12,.7,0);cube(leg,'#485770',0,-.34,0,.16,.68,.18);cube(leg,'#e8e9e3',0,-.66,-.04,.19,.13,.3);root.add(leg);const arm=new THREE.Group();arm.position.set(side*.3,1.23,0);cube(arm,shirt,0,-.17,0,.14,.34,.17);cube(arm,'#e6b995',0,-.4,0,.12,.2,.14);root.add(arm);limbs.push({leg,arm,side});}styleNpc({root,torso,head,hair,arms:limbs.map(l=>l.arm),legs:limbs.map(l=>l.leg)},i,'visitor');let camera=null,flash=null;if(kind==='photo'){camera=new THREE.Group();camera.position.set(0,1.32,-.48);cube(camera,'#1c2228',0,0,0,.26,.18,.14);cube(camera,'#382a20',.09,0,0,.08,.17,.15);cube(camera,'#252b33',-.04,0,-.1,.13,.13,.12);cube(camera,'#b8c4ce',-.04,0,-.11,.14,.14,.025);cube(camera,'#38aec5',-.04,0,-.165,.09,.09,.015,true);cube(camera,'#1c2228',-.04,.11,0,.1,.05,.1);flash=cube(camera,'#ffffff',.08,.09,-.075,.05,.035,.015,true);flash.visible=false;cube(camera,'#142232',-.02,0,.074,.2,.13,.01,true);root.add(camera);}root.updateMatrixWorld(true);hair.matrixAutoUpdate=false;for(const {leg,arm}of limbs){for(const c of leg.children)c.matrixAutoUpdate=false;for(const c of arm.children)c.matrixAutoUpdate=false;}if(camera)for(const c of camera.children)c.matrixAutoUpdate=false;scene.add(root);pedestrians.push({root,torso,limbs,lArm:limbs[0]?.arm,rArm:limbs[1]?.arm,kind,route,t:route?route.lengthMeters*(i*.137%1):0,point,phase:i*1.7,speed:.65+(i%4)*.1,camera,flash,head,armLX:0,armLY:0,armLZ:0,armRX:0,armRY:0,armRZ:0,crouch:0});}
  const walkXs=new Map();function walkX(z,offset){const key=z+':'+offset;if(!walkXs.has(key)){let x=promenadeX(z)-offset;while(roadContains(x-.4,z)&&x<promenadeX(z)+.5)x+=.25;walkXs.set(key,x);}return walkXs.get(key);}
@@ -1430,7 +1478,45 @@ export function createBund({scene,world,getPos,getObstacles=()=>[],notify=()=>{}
   Object.assign(pedestrians.at(-1),{npcRole:name,guide:{intro,choices:[['这里适合拍照吗？','站在人行道或广场上，给往来的人留出道就好。']]}});
  }
  for(let i=0;i<12;i++){const x=-90+i%3*14,z0=i%2===0?64.15:67.95,z1=i%2===0?65.05:68.85;person(i+33,'shop',routeSamples([[x,z0],[x+11,z0],[x+11,z1],[x,z1],[x,z0]]));}
- const canopy=new THREE.SphereGeometry(1,10,7);for(let z=-132;z<234;z+=12){if(BUND_STREETS.some(s=>Math.abs(s.z-z)<s.width+3)||inSuzhou(riverCenter(z)-33-BUND_SHIFT,z))continue;const r=new THREE.Group();r.position.set(riverCenter(z)-33-BUND_SHIFT,26,z);cube(r,'#6d5037',0,1.1,0,.25,2.2,.25);fixtures.add(r.position.x-.125,26,r.position.z-.125,r.position.x+.125,28.2,r.position.z+.125,'tree');const leaves=new THREE.Mesh(canopy,mat('#588d50'));leaves.position.y=2.6;leaves.scale.set(1.2,1.25,1.15);leaves.userData.range=285;r.add(leaves);scene.add(r);}
+ // Sculptural Shanghai Bund French Plane Trees (外滩法桐：花岗岩树池 + 铸铁树箅子 + 斑驳树皮 + 分叉主枝 + 多层次体素冠层，自动静态合批零额外 Draw Call!)
+ const bundPlaneCrown=[
+  [0,3.12,0,1.62,.82,1.62,'#2c4d26'],[-.82,3.04,-.52,.98,.74,.96,'#396130'],[.84,3.08,.48,.98,.74,.96,'#3d6733'],
+  [-.76,3.10,.62,.94,.72,.92,'#365d2d'],[.78,3.06,-.58,.92,.72,.92,'#3f6a34'],[-1.12,3.44,.08,.82,.68,.92,'#447138'],
+  [1.10,3.48,-.06,.82,.68,.92,'#49773c'],[0,3.56,-.98,.94,.68,.84,'#426e37'],[.04,3.54,1.02,.96,.68,.84,'#47743a'],
+  [0,3.72,0,1.76,.86,1.76,'#4b7a3d'],[-.72,3.96,-.46,.98,.72,.96,'#568643'],[.74,4.00,.42,.98,.72,.96,'#5b8b46'],
+  [-.62,4.02,.56,.90,.68,.90,'#4f7e3f'],[.64,3.98,-.54,.92,.68,.90,'#639149'],[0,4.34,0,1.34,.74,1.34,'#5e8d47'],
+  [-.42,4.68,-.28,.82,.56,.82,'#6f994d'],[.46,4.72,.26,.80,.56,.80,'#769e4e'],[0,4.94,.04,.88,.48,.88,'#81a04c']
+ ];
+ for(let z=-132;z<234;z+=12){
+  if(BUND_STREETS.some(s=>Math.abs(s.z-z)<s.width+3)||inSuzhou(riverCenter(z)-33-BUND_SHIFT,z))continue;
+  const r=new THREE.Group();r.position.set(riverCenter(z)-33-BUND_SHIFT,26,z);
+  const seed=Math.abs(Math.imul(z+197,2654435761))>>>0;
+  const yawTree=((seed&7)*Math.PI)/4,sc=.92+((seed>>4)&7)*.028;
+  // 1. Bund Granite Sidewalk Tree Pit Curb & Recessed Cast-Iron Grate
+  cube(r,'#9b958c',0,.07,0,1.34,.14,1.34);
+  cube(r,'#383d42',0,.11,0,1.04,.09,1.04);
+  cube(r,'#525960',0,.155,0,1.02,.02,.08);
+  cube(r,'#525960',0,.155,0,.08,.02,1.02);
+  // 2. Flared Root Collar & Mottled London-Plane Sycamore Trunk (clear headroom below y=2.65!)
+  cube(r,'#5e4d3c',0,.28,0,.40,.34,.40);
+  cube(r,'#6e5c48',0,1.52,0,.29,2.32,.29);
+  cube(r,'#9e917a',.11,1.15,.07,.10,.58,.15);
+  cube(r,'#887a64',-.11,1.88,-.06,.10,.62,.14);
+  cube(r,'#a69982',-.05,2.34,.11,.13,.42,.09);
+  // 3. Four Sculptural Angled Forked Boughs reaching into the layered crown
+  const boughGroup=new THREE.Group();boughGroup.rotation.y=yawTree;r.add(boughGroup);
+  for(const [bx,bz,rx,rz] of [[.36,.24,.38,-.48],[-.38,.20,.34,.50],[.22,-.38,-.48,-.32],[-.26,-.34,-.44,.42]]){
+   const br=cube(boughGroup,'#625140',bx*sc,2.78*sc,bz*sc,.14*sc,1.18*sc,.14*sc);
+   br.rotation.set(rx,0,rz);
+  }
+  // 4. Multi-Cluster Layered Asymmetric Voxel Foliage Canopy (0 smooth green spheres!)
+  for(const [dx,dy,dz,sx,sy,sz,col] of bundPlaneCrown){
+   const c2=(col==='#81a04c'&&(seed&1))?'#699449':col;
+   cube(boughGroup,c2,dx*sc,dy*sc,dz*sc,sx*sc,sy*sc,sz*sc);
+  }
+  fixtures.add(r.position.x-.15,26,r.position.z-.15,r.position.x+.15,28.2,r.position.z+.15,'tree');
+  scene.add(r);
+ }
  for(let i=0;i<3;i++){const root=new THREE.Group();cube(root,['#dbeced','#a88652','#6e9fb1'][i],0,.35,0,2.3,.7,5.4);cube(root,'#4f7884',0,.78,0,2.15,.2,4.8);cube(root,'#f3e7c9',0,1.32,.1,1.75,.95,2.6);cube(root,'#7ab8cf',0,1.46,-1.22,1.5,.4,.08);cube(root,'#e4b985',0,1.95,0,1.9,.12,2.85);for(const x of [-.9,.9])cube(root,'#ffdea4',x,.92,-2.1,.14,.2,.14,true);const wake=new THREE.Mesh(new THREE.PlaneGeometry(2.8,3),new THREE.MeshBasicMaterial({color:'#d5f4ed',transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false}));wake.rotation.x=-Math.PI/2;wake.position.set(0,.04,4.2);root.add(wake);root.updateMatrixWorld(true);for(const c of root.children)c.matrixAutoUpdate=false;scene.add(root);boats.push({root,navigationIndex:i,z:64+i*21,dir:i%2?-1:1,lane:i%2?-2.5:2.5});}
  boats.push(...createHuangpuCruises(scene));
  let lastBundNight=null,lastWindowRegime=-1,lastRain=-1,lastSkylineShow=null,highPedAccum=0,highPedSkip=false,lastSkipPedMatrix=false,farPedAccum=0,farPedCount=0;const flowVehicles=[],bundVehicles=createPedestrianVehicleIndex(),pedPoseScratch={x:0,y:26,z:0,yaw:0},pedNextScratch={x:0,y:26,z:0};

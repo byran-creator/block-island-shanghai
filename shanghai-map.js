@@ -84,13 +84,13 @@ export function buildRiverfront(w){
  w.fill(120,95,59,126,99,65,0);for(let y=95;y<=99;y++)w.disc(123,y,62,Math.max(.5,3.7-(y-95)*.8),9);
  }
  {const w=rotatedSwfc(arguments[0]),f={x:145.5,z:71.5};
- // SWFC: tapering glass slab and a genuine open trapezoid through the crown.
+ // SWFC: tapering glass slab and a completely clear open inverted-trapezoid sky portal (zero yellow-green blocks inside opening!).
  for(let y=26;y<=111;y++){const t=(y-26)/85,rx=9-Math.floor(t*4),rz=7-Math.floor(t*4);
-  for(let x=136;x<=154;x++)for(let z=64;z<=78;z++){const dx=Math.abs(x+.5-f.x),dz=Math.abs(z+.5-f.z);if(dx>rx||dz>rz)continue;const opening=y>=96&&y<=107&&dx<=3+(y-96)*.12;if(opening)continue;if(dx>=rx-1||dz>=rz-1||y%12===1||y===95||y>=108)w.set(x,y,z,dx>=rx-1||y>=108?9:11);}
+  for(let x=136;x<=154;x++)for(let z=64;z<=78;z++){const dx=Math.abs(x+.5-f.x),dz=Math.abs(z+.5-f.z);if(dx>rx||dz>rz)continue;const opening=y>=96&&y<=107&&dx<=4.2+(y-96)*.11;if(opening)continue;if(dx>=rx-1||dz>=rz-1||y%12===1||y===95||y>=108)w.set(x,y,z,dx>=rx-1||y>=108?9:11);}
  }
  w.fill(143,26,77,147,31,83,0);w.fill(144,25,80,146,25,84,12);
- // A walkable sky bridge spans the lower part of the opening.
- w.fill(141,103,70,149,103,72,12);w.fill(141,104,69,149,104,69,11);w.fill(141,104,73,149,104,73,11);
+ // Clean walkable 94F sky terrace right along the lower portal sill (y=95) so y=96..107 trapezoid wind portal stays 100% open sky!
+ w.fill(142,95,69,148,95,73,9);
  }
  // The west-bank promenade is completed by the Bund builder.
  for(let z=64;z<=112;z++){const edge=Math.floor(riverWestEdge(z)-2);for(let x=edge-3;x<=edge-1;x++){w.set(x,25,z,9);w.fill(x,26,z,x,28,z,0);}if(z%12===4){w.fill(edge-1,26,z,edge-1,28,z,9);w.set(edge-1,29,z,12);}}

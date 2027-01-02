@@ -34,7 +34,7 @@ export const COURSES=[
 ];
 export const COURSE=COURSES[0].platforms;
 export const courseById=id=>COURSES.find(c=>c.id===id)||COURSES[0];
-export const LANDMARKS={yuyuan:YUYUAN.arrival,waibaidu:{x:WAIBAIDU.x+5.2,y:26,z:WAIBAIDU.south-1,name:'外白渡桥 · 苏州河口'},village:{x:75,y:26,z:329,name:'沪宝龙村'},gallery:{x:92,y:26,z:329,name:'涂鸦街'},tower:{x:126,y:26,z:54,name:'东方明珠'},deck:{...PEARL_DECK.arrival,name:'东方明珠 · 玻璃观景层'},race:{...COURSES[0].start,name:'海港跑酷'},spring:{x:95,y:26,z:339,name:'弹跳广场'},dock:{x:260.5,y:23,z:228.5,name:'潜水补给站'},reef:{x:284,y:9,z:287,name:'珊瑚花园'},temple:{x:273.5,y:9,z:301.5,name:'海底神殿'},forest:SOUTH_ISLANDS.forest.arrival,mountain:SOUTH_ISLANDS.mountain.arrival,outer:SOUTH_ISLANDS.outer.arrival,desert:{x:65,y:29,z:230,name:'金沙岛'},shanghai:{x:CITY.shanghai.x,y:26,z:CITY.shanghai.z-3,name:'上海中心大厦'},towerOffice:{x:CITY.shanghai.x,y:46,z:CITY.shanghai.z-3,name:'上海中心 · 办公层'},duoyun:{x:CITY.shanghai.x,y:66,z:CITY.shanghai.z-3,name:'52F · 朵云书院'},skyGarden:{x:CITY.shanghai.x,y:86,z:CITY.shanghai.z+4,name:'上海中心 · 空中花园'},skyDeck:{x:CITY.shanghai.x,y:136,z:CITY.shanghai.z,name:'上海中心 · 巅峰观景台'},jinmao:{x:CITY.jinmao.x,y:26,z:CITY.jinmao.z+9,name:'金茂大厦'},jinmaoDeck:{x:CITY.jinmao.x,y:91,z:CITY.jinmao.z,name:'金茂 · 观景台'},swfc:{x:CITY.swfc.x+11,y:26,z:CITY.swfc.z,name:'环球金融中心'},swfcDeck:{x:CITY.swfc.x,y:104,z:CITY.swfc.z,name:'环球 · 云端天桥'},magnolia:{x:MAGNOLIA.x+10.5,y:26,z:MAGNOLIA.z+.5,name:'白玉兰广场'},helipad:{x:MAGNOLIA.x+4.5,y:83,z:MAGNOLIA.z+4.5,name:'白玉兰 · 直升机平台'},northBund:{x:145.5,y:26,z:-130.5,name:'北外滩观景点'},bund:{x:promenadeX(84)-10.5,y:26,z:84.5,name:'外滩观景步道'},nanpu:{x:236.5,y:31,z:206.5,name:'南浦风格斜拉桥'},bankStreet:{x:29.5,y:26,z:94.5,name:'外滩万国建筑街'},southPark:{x:195.5,y:26,z:48.5,name:'陆家嘴中心绿地'},survivalCamp:{x:130.5,y:26,z:309.5,name:'生存营地'}};
+export const LANDMARKS={yuyuan:YUYUAN.arrival,waibaidu:{x:WAIBAIDU.x+5.2,y:26,z:WAIBAIDU.south-1,name:'外白渡桥 · 苏州河口'},village:{x:75,y:26,z:329,name:'沪宝龙村'},gallery:{x:92,y:26,z:329,name:'涂鸦街'},tower:{x:126,y:26,z:54,name:'东方明珠'},deck:{...PEARL_DECK.arrival,name:'东方明珠 · 玻璃观景层'},race:{...COURSES[0].start,name:'海港跑酷'},spring:{x:95,y:26,z:339,name:'弹跳广场'},dock:{x:260.5,y:23,z:228.5,name:'潜水补给站'},reef:{x:284,y:9,z:287,name:'珊瑚花园'},temple:{x:273.5,y:9,z:301.5,name:'海底神殿'},forest:SOUTH_ISLANDS.forest.arrival,mountain:SOUTH_ISLANDS.mountain.arrival,outer:SOUTH_ISLANDS.outer.arrival,desert:{x:65,y:29,z:230,name:'金沙岛'},shanghai:{x:CITY.shanghai.x,y:26,z:CITY.shanghai.z-3,name:'上海中心大厦'},towerOffice:{x:CITY.shanghai.x,y:46,z:CITY.shanghai.z-3,name:'上海中心 · 办公层'},duoyun:{x:CITY.shanghai.x,y:66,z:CITY.shanghai.z-3,name:'52F · 朵云书院'},skyGarden:{x:CITY.shanghai.x,y:86,z:CITY.shanghai.z+4,name:'上海中心 · 空中花园'},skyDeck:{x:CITY.shanghai.x,y:136,z:CITY.shanghai.z,name:'上海中心 · 巅峰观景台'},jinmao:{x:CITY.jinmao.x,y:26,z:CITY.jinmao.z+9,name:'金茂大厦'},jinmaoDeck:{x:CITY.jinmao.x,y:91,z:CITY.jinmao.z,name:'金茂 · 观景台'},swfc:{x:CITY.swfc.x+11,y:26,z:CITY.swfc.z,name:'环球金融中心'},swfcDeck:{x:CITY.swfc.x,y:96,z:CITY.swfc.z,name:'环球 · 云端天桥'},magnolia:{x:MAGNOLIA.x+10.5,y:26,z:MAGNOLIA.z+.5,name:'白玉兰广场'},helipad:{x:MAGNOLIA.x+4.5,y:83,z:MAGNOLIA.z+4.5,name:'白玉兰 · 直升机平台'},northBund:{x:145.5,y:26,z:-130.5,name:'北外滩观景点'},bund:{x:promenadeX(84)-10.5,y:26,z:84.5,name:'外滩观景步道'},nanpu:{x:236.5,y:31,z:206.5,name:'南浦风格斜拉桥'},bankStreet:{x:29.5,y:26,z:94.5,name:'外滩万国建筑街'},southPark:{x:195.5,y:26,z:48.5,name:'陆家嘴中心绿地'},survivalCamp:{x:130.5,y:26,z:309.5,name:'生存营地'}};
 export const SHANGHAI={...CITY.shanghai,base:26};
 LANDMARKS.expo=EXPO.arrival;
 LANDMARKS.expoRiver=EXPO.river;
@@ -90,11 +90,13 @@ export class VoxelWorld {
   legacy.fill(52,9,44,62,15,45,9);legacy.fill(52,15,45,62,15,45,10);legacy.fill(52,9,46,62,9,48,8);
   legacy.fill(54,10,39,60,13,40,8);legacy.fill(53,14,38,61,14,41,7);
   {const legacy=shiftedLegacy(36,0);
-  // Oriental Pearl-inspired landmark: three columns, twin spheres, space capsule and spire.
+  // Oriental Pearl-inspired landmark: hollow tripod legs, twin spheres, 3 slender columns, space capsule and spire.
   legacy.disc(90,9,42,12,9);legacy.disc(90,10,42,10,3);
-  for(let y=11;y<=24;y++){const spread=Math.round(7*(24-y)/13);for(const a of [0,2.094,4.189]){const x=Math.round(90+Math.cos(a)*spread),z=Math.round(42+Math.sin(a)*spread);legacy.fill(x-1,y,z-1,x+1,y,z+1,9)}}
-  legacy.orb(90,26,42,3.8);legacy.fill(89,19,41,91,65,43,9);legacy.orb(90,54,42,3.4);legacy.orb(90,67,42,1.4);legacy.fill(90,65,42,90,PEARL.top-WORLD_SHIFT,42,9);
-  legacy.disc(90,27,42,3.8,9);legacy.disc(90,53,42,3.4,9);
+  for(let y=11;y<=22;y++){const spread=Math.round(7.6*(23-y)/12);for(const a of [0,2.094,4.189]){const x=Math.round(90+Math.cos(a)*spread),z=Math.round(42+Math.sin(a)*spread);legacy.set(x,y,z,9);}}
+  legacy.orb(90,26,42,3.6);
+  for(let y=30;y<=50;y++)for(const a of [0,2.094,4.189]){const x=Math.round(90+Math.cos(a)*2.0),z=Math.round(42+Math.sin(a)*2.0);legacy.set(x,y,z,9);}
+  legacy.fill(89,51,41,91,52,43,9);legacy.orb(90,54,42,3.4);legacy.fill(90,58,42,90,66,42,9);legacy.orb(90,67,42,1.4);legacy.fill(90,68,42,90,PEARL.top-WORLD_SHIFT,42,9);
+  legacy.disc(90,27,42,3.6,9);legacy.disc(90,53,42,3.4,9);
   for(let a=0;a<360;a+=10){const r=a*Math.PI/180;legacy.set(Math.round(90+Math.cos(r)*3.4),54,Math.round(42+Math.sin(r)*3.4),11)}
   legacy.fill(89,9,52,91,9,54,12);
   legacy.fill(85,10,52,87,10,52,7);legacy.fill(94,10,52,96,10,52,7);

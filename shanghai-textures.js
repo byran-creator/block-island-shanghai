@@ -3358,86 +3358,103 @@ function pixelRand(seed) {
   return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
 }
 
-// 45. Shanghai Tower Daytime Clear Grounded Silver-Steel Glass (B+12%: 晴朗通透深钢质感!)
+// 45. Shanghai Tower Daytime & Dusk Reflective Steel-Blue Curtain Wall (通透深钢蓝玻璃幕墙 + 细腻水平楼层线条)
 export function getShanghaiTowerDayTexture() {
-  const tex = getCachedTexture('lujiazui-shanghai-optBp-64', (ctx, w, h) => {
+  const tex = getCachedTexture('lujiazui-shanghai-dusk-r2-128', (ctx, w, h) => {
     const rnd = pixelRand(101);
-    ctx.fillStyle = '#587186';
+    ctx.fillStyle = '#53728f';
     ctx.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 4) {
       const isMech = (y % 32) === 0;
+      const isSub = (y % 16) === 0;
       for (let x = 0; x < w; x += 4) {
         if (isMech) {
-          ctx.fillStyle = '#8096aa';
+          ctx.fillStyle = '#8aa4bc';
           ctx.fillRect(x, y, 4, 2);
-          ctx.fillStyle = '#3c5062';
+          ctx.fillStyle = '#334a62';
           ctx.fillRect(x, y + 2, 4, 2);
         } else {
           const r = rnd();
-          ctx.fillStyle = r < 0.30 ? '#4a6276' : r < 0.72 ? '#587186' : '#68839a';
-          ctx.fillRect(x, y, 4, 3);
-          ctx.fillStyle = '#465d70';
+          ctx.fillStyle = r < 0.28 ? '#466480' : r < 0.74 ? '#557593' : '#6788a6';
+          ctx.fillRect(x, y, 3, 3);
+          ctx.fillStyle = '#3c5670';
+          ctx.fillRect(x + 3, y, 1, 3);
+          ctx.fillStyle = isSub ? '#7a96b0' : '#405b75';
           ctx.fillRect(x, y + 3, 4, 1);
         }
       }
     }
-  }, 64, 64);
+  }, 128, 128);
   makePixelNearest(tex);
-  tex.repeat.set(3, 8);
+  tex.repeat.set(3, 6);
   return tex;
 }
 
-// 46. Jin Mao Tower Daytime Crisp Pewter-Silver Aluminum Grid
+// 46. Jin Mao Tower Daytime & Dusk Silver-Champagne Fluted Metallic Pagoda (clean mipmapped vertical ribs, zero moire!)
 export function getJinMaoDayTexture() {
-  const tex = getCachedTexture('lujiazui-jinmao-optBp-64', (ctx, w, h) => {
+  const tex = getCachedTexture('lujiazui-jinmao-dusk-r3-128', (ctx, w, h) => {
     const rnd = pixelRand(202);
-    ctx.fillStyle = '#a2aeb8';
+    ctx.fillStyle = '#bcc2c8';
     ctx.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 4) {
       const isBand = (y % 24) === 0;
-      for (let x = 0; x < w; x += 4) {
+      for (let x = 0; x < w; x += 8) {
         if (isBand) {
-          ctx.fillStyle = '#bcc6d0';
-          ctx.fillRect(x, y, 4, 2);
-          ctx.fillStyle = '#687684';
-          ctx.fillRect(x, y + 2, 4, 2);
+          ctx.fillStyle = '#dadde0';
+          ctx.fillRect(x, y, 8, 2);
+          ctx.fillStyle = '#687480';
+          ctx.fillRect(x, y + 2, 8, 2);
         } else {
           const r = rnd();
-          ctx.fillStyle = '#aebac4';
-          ctx.fillRect(x, y, 2, 4);
-          ctx.fillStyle = r < 0.5 ? '#556575' : '#667788';
-          ctx.fillRect(x + 2, y, 2, 4);
+          ctx.fillStyle = '#d4d7dc';
+          ctx.fillRect(x, y, 3, 4);
+          ctx.fillStyle = '#a8b0b8';
+          ctx.fillRect(x + 3, y, 1, 4);
+          ctx.fillStyle = r < 0.45 ? '#4e5e6f' : '#5e7083';
+          ctx.fillRect(x + 4, y, 3, 3);
+          ctx.fillStyle = '#8b949e';
+          ctx.fillRect(x + 4, y + 3, 4, 1);
+          ctx.fillStyle = '#c4c9cf';
+          ctx.fillRect(x + 7, y, 1, 4);
         }
       }
     }
-  }, 64, 64);
-  return makePixelNearest(tex);
+  }, 128, 128);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  return tex;
 }
 
-// 47. SWFC Daytime Crisp Steel-Navy Glass
+// 47. SWFC Daytime & Dusk Cool Steel-Blue Curtain Wall
 export function getSwfcDayTexture() {
-  const tex = getCachedTexture('lujiazui-swfc-optBp-64', (ctx, w, h) => {
+  const tex = getCachedTexture('lujiazui-swfc-dusk-128', (ctx, w, h) => {
     const rnd = pixelRand(303);
-    ctx.fillStyle = '#374f68';
+    ctx.fillStyle = '#324c66';
     ctx.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 4) {
       const isBelt = (y % 32) === 0;
       for (let x = 0; x < w; x += 4) {
         if (isBelt) {
-          ctx.fillStyle = '#56728e';
+          ctx.fillStyle = '#5d7a96';
           ctx.fillRect(x, y, 4, 2);
-          ctx.fillStyle = '#283c50';
+          ctx.fillStyle = '#203347';
           ctx.fillRect(x, y + 2, 4, 2);
         } else {
           const r = rnd();
-          ctx.fillStyle = r < 0.35 ? '#2e455c' : r < 0.78 ? '#39526c' : '#46627e';
-          ctx.fillRect(x, y, 4, 3);
-          ctx.fillStyle = '#2c4157';
+          ctx.fillStyle = r < 0.35 ? '#283f57' : r < 0.78 ? '#35506c' : '#446382';
+          ctx.fillRect(x, y, 3, 3);
+          ctx.fillStyle = '#25394f';
+          ctx.fillRect(x + 3, y, 1, 3);
+          ctx.fillStyle = '#23364a';
           ctx.fillRect(x, y + 3, 4, 1);
         }
       }
     }
-  }, 64, 64);
+  }, 128, 128);
   return makePixelNearest(tex);
 }
 
@@ -3576,74 +3593,89 @@ export function getPearlShaftDayTexture() {
 
 // 49. Pudong Supporting Towers — B+12% Clear Grounded Steel-Slate Palette (晴朗通透+稳重深钢对比!)
 export function getPudongDayGlassTexture(tone = 'steel-slate') {
-  const tex = getCachedTexture(`lujiazui-pudong-optBp-64-${tone}`, (ctx, w, h) => {
+  const tex = getCachedTexture(`lujiazui-pudong-r5-64-${tone}`, (ctx, w, h) => {
     const seedMap = { 'glass-sky': 600, 'steel-teal': 601, 'steel-slate': 602, 'steel-dark': 603, 'stone-white': 604, 'stone-cream': 605, 'warm-gold': 606, 'warm-bronze': 607 };
     const rnd = pixelRand(seedMap[tone] || 609);
 
     if (tone === 'stone-white') {
-      ctx.fillStyle = '#c6ccd2';
+      // Soft muted pewter-grey stone with gentle low-contrast slate windows (eliminates harsh black-and-white checkerboard!)
+      ctx.fillStyle = '#9aa0a8';
       ctx.fillRect(0, 0, w, h);
       for (let y = 0; y < h; y += 8) {
-        ctx.fillStyle = '#d2d8de';
+        ctx.fillStyle = '#a5abb2';
         ctx.fillRect(0, y, w, 3);
         for (let x = 0; x < w; x += 8) {
-          ctx.fillStyle = rnd() < 0.5 ? '#2a3846' : '#364656';
-          ctx.fillRect(x + 1, y + 3, 5, 5);
-          ctx.fillStyle = '#c6ccd2';
+          ctx.fillStyle = rnd() < 0.5 ? '#586472' : '#647180';
+          ctx.fillRect(x + 1, y + 3, 5, 4);
+          ctx.fillStyle = '#9aa0a8';
           ctx.fillRect(x + 6, y + 3, 2, 5);
+          ctx.fillStyle = '#8b9199';
+          ctx.fillRect(x + 1, y + 7, 5, 1);
         }
       }
     } else if (tone === 'stone-cream') {
-      ctx.fillStyle = '#bab4aa';
+      ctx.fillStyle = '#b4aea4';
       ctx.fillRect(0, 0, w, h);
       for (let y = 0; y < h; y += 8) {
-        ctx.fillStyle = (y % 24 === 0) ? '#c8c2b8' : '#bab4aa';
+        ctx.fillStyle = (y % 24 === 0) ? '#c2bcb2' : '#b4aea4';
         ctx.fillRect(0, y, w, 4);
         for (let x = 0; x < w; x += 8) {
-          ctx.fillStyle = rnd() < 0.55 ? '#48545e' : '#56636e';
+          ctx.fillStyle = rnd() < 0.55 ? '#525d68' : '#606c78';
           ctx.fillRect(x, y + 4, 7, 3);
-          ctx.fillStyle = '#bab4aa';
+          ctx.fillStyle = '#b4aea4';
           ctx.fillRect(x + 7, y + 4, 1, 4);
         }
       }
     } else if (tone === 'warm-gold') {
-      ctx.fillStyle = '#b89e5e';
+      // Architectural smoky champagne-bronze curtain glass with crisp dark-bronze mullions & spandrels
+      // (strong pane-vs-mullion contrast keeps every horizontal floor slab & mullion razor-sharp inside the sunset glare!)
+      ctx.fillStyle = '#8b7355';
       ctx.fillRect(0, 0, w, h);
       for (let y = 0; y < h; y += 4) {
-        const isBelt = (y % 28) === 0;
+        const isBelt = (y % 20) === 0;
         if (isBelt) {
-          ctx.fillStyle = '#d0b674';
-          ctx.fillRect(0, y, w, 2);
-          ctx.fillStyle = '#927c46';
-          ctx.fillRect(0, y + 2, w, 2);
+          ctx.fillStyle = '#b49870';
+          ctx.fillRect(0, y, w, 1);
+          ctx.fillStyle = '#3a3026';
+          ctx.fillRect(0, y + 1, w, 3);
         } else {
           for (let x = 0; x < w; x += 4) {
+            const isMullion = (x % 16) === 0;
             const r = rnd();
-            ctx.fillStyle = r < 0.35 ? '#a68d52' : r < 0.78 ? '#b89e5e' : '#c6ac6a';
-            ctx.fillRect(x, y, 4, 3);
-            ctx.fillStyle = '#967e48';
+            if (isMullion) {
+              ctx.fillStyle = '#3c3228';
+              ctx.fillRect(x, y, 2, 4);
+              ctx.fillStyle = '#8d7557';
+              ctx.fillRect(x + 2, y, 2, 3);
+            } else {
+              ctx.fillStyle = r < 0.28 ? '#7b654a' : r < 0.72 ? '#917859' : '#a88c67';
+              ctx.fillRect(x, y, 3, 3);
+              ctx.fillStyle = '#473b2f';
+              ctx.fillRect(x + 3, y, 1, 3);
+            }
+            ctx.fillStyle = '#41362b';
             ctx.fillRect(x, y + 3, 4, 1);
           }
         }
       }
     } else if (tone === 'warm-bronze') {
-      ctx.fillStyle = '#947e6c';
+      ctx.fillStyle = '#847870';
       ctx.fillRect(0, 0, w, h);
       for (let y = 0; y < h; y += 4) {
         const isBelt = (y % 24) === 0;
         if (isBelt) {
-          ctx.fillStyle = '#ac9682';
+          ctx.fillStyle = '#9e9288';
           ctx.fillRect(0, y, w, 2);
-          ctx.fillStyle = '#705e50';
+          ctx.fillStyle = '#5e544e';
           ctx.fillRect(0, y + 2, w, 2);
         } else {
           for (let x = 0; x < w; x += 4) {
             const r = rnd();
-            ctx.fillStyle = r < 0.35 ? '#826e5e' : r < 0.78 ? '#947e6c' : '#a48d7a';
+            ctx.fillStyle = r < 0.35 ? '#726760' : r < 0.78 ? '#847870' : '#94887f';
             ctx.fillRect(x, y, 3, 3);
-            ctx.fillStyle = '#625246';
+            ctx.fillStyle = '#544b45';
             ctx.fillRect(x + 3, y, 1, 3);
-            ctx.fillStyle = '#726052';
+            ctx.fillStyle = '#625852';
             ctx.fillRect(x, y + 3, 4, 1);
           }
         }
@@ -3719,6 +3751,166 @@ export function getChinaRedLouversTexture(night = false) {
   tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
   return tex;
+}
+
+// 51. Lujiazui Dusk Restrained Warm Office Window Emissive Maps (黄昏克制暖白/微琥珀成组办公灯带，白天 emissiveIntensity=0!)
+export function getLujiazuiDuskWindowMap(variant = 'steel-slate') {
+  const tex = getCachedTexture(`lujiazui-dusk-emissive-r2-128-${variant}`, (ctx, w, h) => {
+    const seedMap = {
+      'shanghai': 701, 'jinmao': 702, 'swfc': 703,
+      'glass-sky': 710, 'steel-teal': 711, 'steel-slate': 712, 'steel-dark': 713,
+      'stone-white': 714, 'stone-cream': 715, 'warm-gold': 716, 'warm-bronze': 717
+    };
+    const rnd = pixelRand(seedMap[variant] || 720);
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, w, h);
+
+    if (variant === 'shanghai') {
+      // Clean horizontal warm-white sky-lobby ribbons + calm office clusters (zero noisy speckles!)
+      for (let y = 0; y < h; y += 4) {
+        const isLobby = (y % 32) === 0;
+        if (isLobby) {
+          ctx.fillStyle = '#ffe9be';
+          ctx.fillRect(0, y + 1, w, 2);
+          ctx.fillStyle = '#000000';
+          for (let x = 0; x < w; x += 12) ctx.fillRect(x, y + 1, 2, 2);
+        } else if (rnd() < 0.24) {
+          for (let x = 0; x < w; x += 16) {
+            if (rnd() < 0.42) {
+              ctx.fillStyle = rnd() < 0.45 ? '#fff3d6' : '#e6c48a';
+              ctx.fillRect(x, y + 1, 10, 2);
+            }
+          }
+        }
+      }
+    } else if (variant === 'jinmao') {
+      for (let y = 0; y < h; y += 4) {
+        if ((y % 24) === 0) continue;
+        const rowChance = rnd() < 0.22 ? 0.26 : 0.06;
+        for (let x = 0; x < w; x += 4) {
+          const r = rnd();
+          if (r < rowChance) {
+            ctx.fillStyle = r < 0.07 ? '#fff3d0' : '#deb87c';
+            ctx.fillRect(x + 2, y + 1, 2, 2);
+          }
+        }
+      }
+    } else if (variant === 'stone-white' || variant === 'stone-cream') {
+      for (let y = 0; y < h; y += 8) {
+        for (let x = 0; x < w; x += 8) {
+          const r = rnd();
+          if (r < 0.14) {
+            ctx.fillStyle = r < 0.05 ? '#ffe6b0' : '#c9985a';
+            ctx.fillRect(x + 1, y + 4, 5, 3);
+          }
+        }
+      }
+    } else {
+      // Restrained architectural office clusters (coherent horizontal bays instead of TV static!)
+      const rowProb = variant === 'warm-gold' ? 0.28 : variant === 'swfc' ? 0.18 : 0.30;
+      for (let y = 0; y < h; y += 4) {
+        if ((y % 28) === 0 || rnd() > rowProb) continue;
+        for (let x = 0; x < w; x += 12) {
+          if (rnd() < 0.38) {
+            const r = rnd();
+            ctx.fillStyle = r < 0.35 ? '#fff3d4' : r < 0.72 ? '#f0c888' : '#c89b60';
+            ctx.fillRect(x, y + 1, 7, 2);
+          }
+        }
+      }
+    }
+  }, 128, 128);
+  makePixelNearest(tex);
+  if (variant === 'shanghai') tex.repeat.set(3, 6);
+  return tex;
+}
+
+// 52. Silky Low-Frequency Swell Normal Map for Huangpu River (柔和平滑微浪，彻底消除高频浅蓝噪点塑料感!)
+export function getRiverWaterNormalMap() {
+  const tex = getCachedTexture('huangpu-water-normal-r5-256', (ctx, w, h) => {
+    const img = ctx.createImageData(w, h);
+    const d = img.data;
+    const TWO_PI = Math.PI * 2;
+    for (let y = 0; y < h; y++) {
+      const v = (y / h) * TWO_PI;
+      for (let x = 0; x < w; x++) {
+        const u = (x / w) * TWO_PI;
+        // Gentle long-wavelength horizontal river swells (zero high-frequency plastic chop!)
+        const dhdu =
+          Math.cos(u * 1 + v * 1) * 0.34 +
+          Math.cos(u * 3 - v * 2) * 0.22 +
+          Math.cos(u * 6 + v * 4) * 0.10;
+        const dhdv =
+          Math.cos(v * 3 + u * 1) * 0.54 +
+          Math.cos(v * 6 - u * 2) * 0.32 +
+          Math.cos(v * 11 + u * 3) * 0.14;
+        const nx = -dhdu * 0.30;
+        const ny = -dhdv * 0.52;
+        const nz = 1.0;
+        const inv = 1 / Math.hypot(nx, ny, nz);
+        const idx = (y * w + x) * 4;
+        d[idx]     = Math.round((nx * inv * 0.5 + 0.5) * 255);
+        d[idx + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
+        d[idx + 2] = Math.round((nz * inv * 0.5 + 0.5) * 255);
+        d[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }, 256, 256);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  // Broad horizontal river swells (~44m x 20m tile) -> calm, silky, photorealistic dusk reflections!
+  tex.repeat.set(0.022, 0.048);
+  tex.anisotropy = 8;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  return tex;
+}
+
+// 53. Shanghai International Convention Center Warm Sandstone Facade Texture (沉稳暖米石材 + 暗青蓝格窗与微暖室光)
+export function getConventionStoneTexture() {
+  const tex = getCachedTexture('lujiazui-convention-stone-r2-128', (ctx, w, h) => {
+    const rnd = pixelRand(808);
+    ctx.fillStyle = '#c5b49b';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 8) {
+      for (let x = 0; x < w; x += 16) {
+        const ox = ((y / 8) % 2) * 8;
+        const r = rnd();
+        ctx.fillStyle = r < 0.35 ? '#baa88e' : r < 0.72 ? '#c6b59c' : '#d0c0a8';
+        ctx.fillRect((x + ox) % w, y, 15, 7);
+      }
+      ctx.fillStyle = '#9e8e76';
+      ctx.fillRect(0, y + 7, w, 1);
+    }
+    ctx.fillStyle = '#d8cab4';
+    ctx.fillRect(0, 0, w, 10);
+    ctx.fillStyle = '#8b7b66';
+    ctx.fillRect(0, 10, w, 3);
+    let winIdx = 0;
+    for (const wy of [26, 74]) {
+      for (let wx = 12; wx < w; wx += 32) {
+        winIdx++;
+        ctx.fillStyle = '#7c6e5b';
+        ctx.fillRect(wx - 2, wy - 2, 20, 32);
+        ctx.fillStyle = '#274658';
+        ctx.fillRect(wx, wy, 16, 28);
+        const lit = winIdx === 2 || winIdx === 5 || winIdx === 7;
+        ctx.fillStyle = lit ? '#8e7c5a' : '#3a6074';
+        ctx.fillRect(wx + 2, wy + 2, 5, 11);
+        ctx.fillRect(wx + 9, wy + 2, 5, 11);
+        ctx.fillStyle = lit ? '#a89066' : '#325468';
+        ctx.fillRect(wx + 2, wy + 16, 5, 10);
+        ctx.fillRect(wx + 9, wy + 16, 5, 10);
+        ctx.fillStyle = '#6c7c86';
+        ctx.fillRect(wx + 7, wy, 2, 28);
+        ctx.fillRect(wx, wy + 14, 16, 2);
+      }
+    }
+  }, 128, 128);
+  return makePixelNearest(tex);
 }
 
 

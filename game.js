@@ -63,6 +63,7 @@ import * as THREE from './three.module.js';
 import {snapMetroFloor} from './metro-floor.js';
 import {createYuyuan} from './yuyuan.js';
 import {createRiverWaterGeometry} from './yuyuan-water.js';
+import {getRiverWaterNormalMap} from './shanghai-textures.js';
 import {GARDEN_PONDS,YUYUAN_SHIFT} from './yuyuan-layout.js';
 import {createMetroNetwork as createMetro} from './metro-network.js';
 import {boatSurfaces,createBoatSurfaceQueries,boatWorld} from './boat-support.js';
@@ -191,18 +192,55 @@ renderer.toneMappingExposure=1.0;
 if(isMobile&&$('render-mode'))$('render-mode').textContent=isWeChat?'微信触控模式':'移动端触控模式';
 let streetBounce=null,photo=null,rainCrowd=null,jinganNight=null,jinganSculpted=null,wukangSculpted=null;
 const scene=new THREE.Scene();scene.background=new THREE.Color('#9fd4e8');scene.fog=new THREE.Fog('#9fd4e8',isMobile?90:210,isMobile?260:540);
-let daySkyEnvMap=null;
+let daySkyEnvMap=null,duskSkyEnvMap=null;
 if(renderer.isWebGLRenderer&&typeof document!=='undefined'&&THREE.PMREMGenerator){
  try{
-  const ec=document.createElement('canvas');ec.width=64;ec.height=32;
-  const ectx=ec.getContext('2d');
-  const eg=ectx.createLinearGradient(0,0,0,32);
-  eg.addColorStop(0,'#4e74a0');eg.addColorStop(.48,'#92b6d6');eg.addColorStop(.55,'#6b7c8c');eg.addColorStop(1,'#384450');
-  ectx.fillStyle=eg;ectx.fillRect(0,0,64,32);
-  const etex=new THREE.CanvasTexture(ec);etex.colorSpace=THREE.SRGBColorSpace;etex.mapping=THREE.EquirectangularReflectionMapping;
   const pmrem=new THREE.PMREMGenerator(renderer);
-  daySkyEnvMap=pmrem.fromEquirectangular(etex).texture;
-  etex.dispose();pmrem.dispose();
+  const makeEnv=(drawFn)=>{
+   const ec=document.createElement('canvas');ec.width=256;ec.height=128;
+   drawFn(ec.getContext('2d'),256,128);
+   const etex=new THREE.CanvasTexture(ec);etex.colorSpace=THREE.SRGBColorSpace;etex.mapping=THREE.EquirectangularReflectionMapping;
+   const out=pmrem.fromEquirectangular(etex).texture;
+   etex.dispose();return out;
+  };
+  // 1. Crisp Shanghai Daytime Sky Reflection Environment
+  daySkyEnvMap=makeEnv((ectx,w,h)=>{
+   const eg=ectx.createLinearGradient(0,0,0,h);
+   eg.addColorStop(0,'#2e66b8');eg.addColorStop(.36,'#6ba3d6');eg.addColorStop(.49,'#b8d4ea');
+   eg.addColorStop(.54,'#7a8d9e');eg.addColorStop(1,'#344250');
+   ectx.fillStyle=eg;ectx.fillRect(0,0,w,h);
+   const sg=ectx.createRadialGradient(w*.22,h*.28,2,w*.22,h*.28,w*.18);
+   sg.addColorStop(0,'rgba(255,250,235,0.92)');sg.addColorStop(.45,'rgba(255,244,210,0.28)');sg.addColorStop(1,'rgba(255,244,210,0)');
+   ectx.fillStyle=sg;ectx.fillRect(0,0,w,h);
+  });
+  // 2. Cinematic Dusk Golden-Blue Hour Reflection Environment (西偏南强烈暖金落日光瓣 + 深邃冷钢蓝阴面反射 + 暗蓝江面)
+  duskSkyEnvMap=makeEnv((ectx,w,h)=>{
+   const eg=ectx.createLinearGradient(0,0,0,h);
+   eg.addColorStop(0.00,'#132240');
+   eg.addColorStop(0.24,'#223964');
+   eg.addColorStop(0.40,'#3b537c');
+   eg.addColorStop(0.48,'#6a6c82');
+   eg.addColorStop(0.52,'#2a3a58');
+   eg.addColorStop(0.66,'#142034');
+   eg.addColorStop(1.00,'#0b1220');
+   ectx.fillStyle=eg;ectx.fillRect(0,0,w,h);
+   // Balanced warm tangerine-champagne sunset reflection swath (shifted from lemon-yellow toward rich warm orange-gold!)
+   for(const [sx,ry,rad,alpha] of [[w*.05,h*.46,w*.21,0.88],[w*.98,h*.46,w*.21,0.84],[w*.90,h*.47,w*.19,0.78],[0,h*.46,w*.21,0.84],[w,h*.46,w*.21,0.84]]){
+    const sg=ectx.createRadialGradient(sx,ry,3,sx,ry,rad);
+    sg.addColorStop(0.00,`rgba(255,198,136,${alpha})`);
+    sg.addColorStop(0.28,`rgba(238,144,72,${alpha*.86})`);
+    sg.addColorStop(0.58,`rgba(202,102,48,${alpha*.45})`);
+    sg.addColorStop(1.00,'rgba(154,78,44,0)');
+    ectx.fillStyle=sg;ectx.fillRect(0,0,w,h);
+   }
+   // Deep cool steel-blue twilight fill on north (u=0.25) & east (u=0.50) flanks -> rich warm-gold vs deep-cool-steel architectural contrast!
+   for(const cx of [w*.25,w*.50,w*.68]){
+    const cg=ectx.createRadialGradient(cx,h*.46,4,cx,h*.46,w*.22);
+    cg.addColorStop(0,'rgba(52,82,128,0.58)');cg.addColorStop(1,'rgba(52,82,128,0)');
+    ectx.fillStyle=cg;ectx.fillRect(0,0,w,h);
+   }
+  });
+  pmrem.dispose();
   scene.environment=daySkyEnvMap;
  }catch(_){}
 }
@@ -480,7 +518,92 @@ await Promise.race([new Promise(requestAnimationFrame),new Promise(r=>setTimeout
 if($('play'))$('play').textContent='正在加载地貌与建筑…';
 ensureChunks(LANDMARKS.bund,false,true);
 function updateBlock(x,y,z,id){world.set(x,y,z,id);savedEdits.set(`${x},${y},${z}`,id);const affected=new Set([[x,z],[x-1,z],[x+1,z],[x,z-1],[x,z+1]].map(([a,b])=>Math.floor(a/CHUNK)+','+Math.floor(b/CHUNK)));for(const key of affected){const [ax,az]=key.split(',').map(Number),sgKey=superGroupKey(ax,az);editedSuperGroups.add(sgKey);dirtySuperGroups.delete(sgKey);dissolveSuperGroup(sgKey);distantGround.invalidate(key);chunkWork.invalidate(key);if(chunks.has(key))rebuild(ax,az);}}
-const water=new THREE.Mesh(createRiverWaterGeometry({size:SIZE*1.4,centerX:(WORLD_MIN+WORLD_MAX)/2,centerZ:(WORLD_MIN_Z+WORLD_MAX)/2,ponds:GARDEN_PONDS,shift:YUYUAN_SHIFT}),new THREE.MeshPhongMaterial({color:'#3498ae',transparent:true,opacity:.76,shininess:95,depthWrite:false,side:THREE.DoubleSide}));water.rotation.x=-Math.PI/2;water.position.set((WORLD_MIN+WORLD_MAX)/2,WATER_LEVEL,(WORLD_MIN_Z+WORLD_MAX)/2);water.updateMatrix();water.matrixAutoUpdate=false;scene.add(water);scene.userData.water=water;
+const NIGHT_CLOCK=125; // 18:30 — preserves full golden-blue twilight hour across 17:45~18:25 (including "傍晚 18:00" preset!)
+const waterNormalMap=getRiverWaterNormalMap();
+const waterDuskUniforms={uWaterDusk:{value:0},uWaterDay:{value:1},uWaterNight:{value:0},uWaterOvercast:{value:0},uWaterUnderwater:{value:0},uWaterTime:{value:0}};
+const waterMat=new THREE.MeshStandardMaterial({color:'#245f74',normalMap:waterNormalMap,normalScale:new THREE.Vector2(.36,.36),roughness:.22,metalness:.14,envMapIntensity:.85,transparent:true,opacity:.94,depthWrite:false,side:THREE.DoubleSide});
+waterMat.onBeforeCompile=(shader)=>{
+ shader.uniforms.uWaterDusk=waterDuskUniforms.uWaterDusk;
+ shader.uniforms.uWaterDay=waterDuskUniforms.uWaterDay;
+ shader.uniforms.uWaterNight=waterDuskUniforms.uWaterNight;
+ shader.uniforms.uWaterOvercast=waterDuskUniforms.uWaterOvercast;
+ shader.uniforms.uWaterUnderwater=waterDuskUniforms.uWaterUnderwater;
+ shader.uniforms.uWaterTime=waterDuskUniforms.uWaterTime;
+ shader.vertexShader=shader.vertexShader
+  .replace('#include <common>','#include <common>\nvarying vec3 vWaterWorldPos;')
+  .replace('#include <project_vertex>','#include <project_vertex>\nvWaterWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+ shader.fragmentShader=shader.fragmentShader
+  .replace('#include <common>','#include <common>\nuniform float uWaterDusk;\nuniform float uWaterDay;\nuniform float uWaterNight;\nuniform float uWaterOvercast;\nuniform float uWaterUnderwater;\nuniform float uWaterTime;\nvarying vec3 vWaterWorldPos;')
+  .replace('#include <dithering_fragment>',`
+  if(uWaterUnderwater < 0.5){
+   vec2 wp = vWaterWorldPos.xz;
+   float t = uWaterTime;
+   // Unified 24-hour analytical Huangpu River swells & fine ripples (zero hard jump at 18:30!)
+   float w1 = sin(wp.x * 0.42 + wp.y * 0.16 + t * 0.72) * cos(wp.y * 0.34 - t * 0.40);
+   float w2 = sin(wp.x * 0.96 - wp.y * 0.44 - t * 1.05) * 0.52;
+   float w3 = cos(wp.x * 1.85 + wp.y * 0.72 + t * 1.38) * 0.26;
+   float w4 = sin(wp.x * 3.10 - wp.y * 0.85 + t * 1.72) * 0.16;
+   vec3 wn = normalize(vec3((w1 * 0.046 + w2 * 0.036 + w3 * 0.020 + w4 * 0.012), 1.0, (w1 * 0.024 - w2 * 0.028 + w4 * 0.010)));
+   vec3 viewV = normalize(cameraPosition - vWaterWorldPos);
+   float ndv = clamp(dot(wn, viewV), 0.0, 1.0);
+   float fres = pow(1.0 - ndv, 2.8);
+   float crestRaw = clamp((w1 * 0.52 + w2 * 0.82 + w3 * 0.58 + w4 * 0.48) * 0.52 + 0.44, 0.0, 1.0);
+   float brokenRipple = pow(crestRaw, 2.35);
+
+   // Grounded, realistic intrinsic Huangpu River body tone across 24 hours (no overly pale morning cyan, no pitch-black night void!)
+   vec3 dayBody = vec3(0.115, 0.255, 0.315);
+   vec3 dayRefl = vec3(0.285, 0.445, 0.565);
+   vec3 duskBody = vec3(0.046, 0.074, 0.116);
+   vec3 duskRefl = vec3(0.132, 0.184, 0.274);
+   vec3 nightBody = vec3(0.040, 0.072, 0.120);
+   vec3 nightRefl = vec3(0.098, 0.152, 0.236);
+
+   vec3 baseBody = mix(nightBody, dayBody, uWaterDay);
+   vec3 baseRefl = mix(nightRefl, dayRefl, uWaterDay);
+   baseBody = mix(baseBody, duskBody, uWaterDusk);
+   baseRefl = mix(baseRefl, duskRefl, uWaterDusk);
+   // Overcast/rain gently cools and softens sky reflection
+   baseBody = mix(baseBody, vec3(0.095, 0.148, 0.182), uWaterOvercast * (0.28 + 0.32 * uWaterDay));
+   baseRefl = mix(baseRefl, vec3(0.190, 0.242, 0.285), uWaterOvercast * (0.35 + 0.35 * uWaterDay));
+   vec3 riverCol = mix(baseBody, baseRefl, fres * 0.76 + 0.08);
+
+   // 1. Subtle daytime sunlight glints on wave crests
+   float daySun = uWaterDay * (1.0 - uWaterDusk * 0.75) * (1.0 - uWaterOvercast * 0.8);
+   if(daySun > 0.01){
+    riverCol += vec3(0.24, 0.29, 0.32) * pow(brokenRipple, 1.8) * (0.25 + 0.75 * fres) * daySun * 0.55;
+   }
+   // 2. Smooth golden dusk sunset ripple reflection (fades smoothly in and out across 15:36 ~ 19:24!)
+   float duskStrength = uWaterDusk * (1.0 - uWaterOvercast * 0.65);
+   if(duskStrength > 0.005){
+    vec3 reflR = reflect(-viewV, wn);
+    float rightAz = smoothstep(0.14, 0.52, reflR.z) * smoothstep(0.94, 0.46, reflR.z) * smoothstep(-0.15, 0.62, reflR.x);
+    float horizonBand = exp(-pow((reflR.y - 0.14) * 5.2, 2.0));
+    float goldStreak = rightAz * horizonBand * (0.14 + 0.86 * brokenRipple);
+    float eastBankBounce = smoothstep(82.0, 128.0, wp.x) * smoothstep(130.0, 88.0, abs(wp.y - 78.0)) * (0.25 + 0.75 * brokenRipple);
+    float leftSubtle = smoothstep(0.18, 0.82, fres) * brokenRipple * 0.14;
+    riverCol += (vec3(0.90, 0.46, 0.15) * goldStreak * 0.94 + vec3(1.0, 0.74, 0.36) * pow(goldStreak, 1.75) * 0.66) * duskStrength;
+    riverCol += (vec3(0.56, 0.34, 0.18) * eastBankBounce * 0.34 + vec3(0.36, 0.22, 0.14) * leftSubtle) * duskStrength;
+   }
+   // 3. Restrained urban night skyline reflections on Huangpu River (keeps river alive and readable after dark!)
+   if(uWaterNight > 0.005){
+    float riverMask = smoothstep(26.0, 44.0, wp.x) * smoothstep(148.0, 124.0, wp.x) * smoothstep(-50.0, 5.0, wp.y) * smoothstep(225.0, 175.0, wp.y);
+    float eastGlow = smoothstep(64.0, 124.0, wp.x) * riverMask;
+    float westGlow = smoothstep(86.0, 42.0, wp.x) * riverMask;
+    float pearlBand = exp(-pow((wp.y - 42.0) / 26.0, 2.0)) * eastGlow;
+    float trioBand = exp(-pow((wp.y - 82.0) / 42.0, 2.0)) * eastGlow;
+    float waveMask = (0.18 + 0.82 * brokenRipple) * (0.40 + 0.60 * fres);
+    vec3 cityRefl = vec3(0.14, 0.30, 0.50) * trioBand * 0.48
+                  + vec3(0.54, 0.36, 0.16) * (trioBand * 0.34 + westGlow * 0.38)
+                  + vec3(0.46, 0.16, 0.32) * pearlBand * 0.32;
+    riverCol += cityRefl * waveMask * uWaterNight * (1.0 - uWaterOvercast * 0.35);
+   }
+   // Preserve subtle depth tint when looking steeply down into shallow ponds/reefs; smooth blend at river viewing angles
+   float surfaceWeight = mix(0.84, 0.97, clamp(fres * 1.4 + uWaterDusk * 0.4 + uWaterNight * 0.4, 0.0, 1.0));
+   gl_FragColor.rgb = mix(gl_FragColor.rgb, riverCol, surfaceWeight);
+  }
+  #include <dithering_fragment>`);
+};
+const water=new THREE.Mesh(createRiverWaterGeometry({size:SIZE*1.4,centerX:(WORLD_MIN+WORLD_MAX)/2,centerZ:(WORLD_MIN_Z+WORLD_MAX)/2,ponds:GARDEN_PONDS,shift:YUYUAN_SHIFT}),waterMat);water.rotation.x=-Math.PI/2;water.position.set((WORLD_MIN+WORLD_MAX)/2,WATER_LEVEL,(WORLD_MIN_Z+WORLD_MAX)/2);water.updateMatrix();water.matrixAutoUpdate=false;scene.add(water);scene.userData.water=water;
 const {clouds,cloudMat,bellyMat}=createClouds(camera);clouds.visible=!renderer.isSoftware;skipHiddenMatrices(clouds);scene.add(clouds);
 const sunBlock=new THREE.Mesh(new THREE.SphereGeometry(7,32,20),new THREE.MeshBasicMaterial({color:'#fff8ce'}));sunBlock.position.set(-12,43,-20);scene.add(sunBlock);
 const outline=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.008,1.008,1.008)),new THREE.LineBasicMaterial({color:'#172e33',transparent:true,opacity:.8}));scene.add(outline);outline.visible=false;
@@ -507,7 +630,12 @@ function getBundObstacles(){
 }
 civil=createBund({scene,world,simulationInterest,staticBatchCell:testBundBatches?192:0,batchProof:testBundBatches&&runtimeParams.get('bundBatchProof')==='1',onEvent:recordCityEvent,getPos:()=>pos,getObstacles:getBundObstacles,notify,place:p=>{Object.assign(pos,p);vy=0;},setView:(a,p)=>{yaw=a;pitch=p;setFlight(false);gliding=false;}});weather=createWeather({scene,camera,world,sunBlock,clouds,cloudMat,bellyMat,water,terrainMaterial});
 let timeOptions=clockOptions(),lastClockLabel='';
-let dayClock=165,lastSky=-1,talkDone=false,followDone=false,celebrated=false;
+let dayClock=(()=>{
+ const t=runtimeParams.get('time');
+ if(runtimeParams.get('dusk')==='1')return 120;
+ if(t&&/^\d{1,2}:\d{2}$/.test(t)){const [h,m]=t.split(':').map(Number);return phaseFromMinutes(h*60+m);}
+ return 165;
+})(),lastSky=-1,talkDone=false,followDone=false,celebrated=false;
 const cityMedia=createCityMedia({scene});
 const companions=createCompanions(scene,world,notify,()=>{talkDone=true;updateTasks();beep(1)});
 function updateTasks(){if(talkDone)quests?.record({type:'hello'});quests?.setBuildCount(placed);}
@@ -540,13 +668,56 @@ function syncCameraClip(cam=camera){
  }
  return highView;
 }
-const SKY_NIGHT_COL=new THREE.Color('#14233f'),SKY_DAY_COL=new THREE.Color('#9fd4e8'),SKY_DUSK_COL=new THREE.Color('#eaae8c'),SKY_WATER_COL=new THREE.Color('#3296a7'),skyTmpCol=new THREE.Color();
+const SKY_NIGHT_COL=new THREE.Color('#14233f'),SKY_DAY_COL=new THREE.Color('#9fd4e8'),SKY_DUSK_COL=new THREE.Color('#b69590'),SKY_WATER_COL=new THREE.Color('#3296a7'),skyTmpCol=new THREE.Color();
+const SUN_DAY_COL=new THREE.Color('#fff0c7'),SUN_DUSK_COL=new THREE.Color('#ff8a34');
+const AMB_DAY_SKY=new THREE.Color('#fff9dd'),AMB_DUSK_SKY=new THREE.Color('#6c90ce');
+const AMB_DAY_GND=new THREE.Color('#6d9277'),AMB_DUSK_GND=new THREE.Color('#645258');
+let currentDuskFactor=0;
+function computeSunsetDusk(clock){
+ if(clock<92||clock>=NIGHT_CLOCK)return 0;
+ if(clock>=117&&clock<=123.5)return 1; // Full cinematic golden-blue hour across 17:42 ~ 18:21 (including "傍晚 18:00"!)
+ if(clock<117)return THREE.MathUtils.smoothstep(clock,92,117);
+ return 1-THREE.MathUtils.smoothstep(clock,123.5,NIGHT_CLOCK)*.22;
+}
 function updateSky(dt){
  dayClock=advanceDay(dayClock,dt,timeOptions);
- const night=dayClock>=120;
- if(daySkyEnvMap)scene.environment=night?null:daySkyEnvMap;
+ const night=dayClock>=NIGHT_CLOCK;
+ currentDuskFactor=computeSunsetDusk(dayClock);
+ const phase=dayClock/240,alt=Math.sin(phase*Math.PI*2),day=Math.max(0,alt),dusk=currentDuskFactor;
+ // Smooth 24-hour water curves with ZERO hard switch at 18:30 (NIGHT_CLOCK=125)!
+ const wDay=THREE.MathUtils.smoothstep(alt,-.16,.42);
+ const wDusk=(dayClock>=96&&dayClock<=134)
+  ?(dayClock<117?THREE.MathUtils.smoothstep(dayClock,96,117):dayClock<=123.5?1:1-THREE.MathUtils.smoothstep(dayClock,123.5,134)):0;
+ const wNight=dayClock>=123
+  ?(dayClock<133?THREE.MathUtils.smoothstep(dayClock,123,133):1-THREE.MathUtils.smoothstep(dayClock,228,240)):0;
+ waterDuskUniforms.uWaterDay.value=wDay;
+ waterDuskUniforms.uWaterDusk.value=wDusk;
+ waterDuskUniforms.uWaterNight.value=wNight;
+ if(daySkyEnvMap)scene.environment=night?null:(currentDuskFactor>.25&&duskSkyEnvMap?duskSkyEnvMap:daySkyEnvMap);
  streetBounce?.setNight(night);jinganWash.setNight(night);beijingEastWash.setNight(night);jiujiangHankouWash.setNight(night);if(jinganNight)jinganNight.visible=night;jinganSculpted?.setNight(night);wukangSculpted?.setNight(night);yuyuan?.setNight?.(night);
- const label=clockLabel(dayClock);if(label!==lastClockLabel){$('clock-quick').textContent=label+' · 调整时间';lastClockLabel=label;}const phase=dayClock/240,alt=Math.sin(phase*Math.PI*2),day=Math.max(0,alt);sun.intensity=.15+day*1.7;ambient.intensity=.48+day*1.2;sun.position.set(40+Math.cos(phase*Math.PI*2)*50,10+alt*65,30);sunBlock.position.copy(sun.position);scene.userData.softwareLight=.38+day*.62;skyTmpCol.copy(SKY_NIGHT_COL).lerp(SKY_DAY_COL,Math.max(.08,day));if(alt>0&&alt<.3)skyTmpCol.lerp(SKY_DUSK_COL,.3);const underground=metroInterior(pos)&&started;const underwater=!underground&&camera.position.y<WATER_LEVEL&&active;const scenic=started&&(privateSuites?.scenicView()||towerInteriors?.scenicView());scene.fog.near=underwater?0:scenic?210:(night?135:210);scene.fog.far=underwater?(life?.state.equipped?55:20):(scenic?600:isMobile?310:(night?540:560));scene.fog.color.copy(underwater?SKY_WATER_COL:skyTmpCol);if(underground){scene.fog.near=8;scene.fog.far=105;scene.fog.color.set('#202c36');}water.visible=!underground;scene.background.copy(scene.fog.color);const segment=Math.floor(dayClock/60);if(segment!==lastSky){const skyTxt=['晴朗 · 上午','暖阳 · 午后','宁静 · 夜晚','夜色 · 深夜'][segment];$('daytime').textContent=skyTxt;const sDay=$('settings-daytime');if(sDay)sDay.textContent=skyTxt;lastSky=segment;}syncCameraClip();}
+ const label=clockLabel(dayClock);if(label!==lastClockLabel){$('clock-quick').textContent=label+' · 调整时间';lastClockLabel=label;}
+ const baseSunX=40+Math.cos(phase*Math.PI*2)*50,baseSunY=10+alt*65,baseSunZ=30;
+ // West-Southwest low warm orange-gold raking sun (-96, 20, +56) tuned ~25% softer so right gold tower never clips neon yellow!
+ sun.position.set(THREE.MathUtils.lerp(baseSunX,-96,dusk),THREE.MathUtils.lerp(baseSunY,20,dusk),THREE.MathUtils.lerp(baseSunZ,56,dusk));
+ sun.color.copy(SUN_DAY_COL).lerp(SUN_DUSK_COL,dusk);
+ sun.intensity=THREE.MathUtils.lerp(.15+day*1.7,1.68,dusk);
+ ambient.color.copy(AMB_DAY_SKY).lerp(AMB_DUSK_SKY,dusk);
+ ambient.groundColor.copy(AMB_DAY_GND).lerp(AMB_DUSK_GND,dusk);
+ ambient.intensity=THREE.MathUtils.lerp(.48+day*1.2,1.12,dusk);
+ sunBlock.position.copy(sun.position);scene.userData.softwareLight=Math.max(.38+day*.62,.74*dusk);
+ skyTmpCol.copy(SKY_NIGHT_COL).lerp(SKY_DAY_COL,Math.max(.08,day));if(dusk>.02)skyTmpCol.lerp(SKY_DUSK_COL,.35+dusk*.55);
+ const underground=metroInterior(pos)&&started;const underwater=!underground&&camera.position.y<WATER_LEVEL&&active;const scenic=started&&(privateSuites?.scenicView()||towerInteriors?.scenicView());
+ scene.fog.near=underwater?0:scenic?210:(night?135:THREE.MathUtils.lerp(210,150,dusk));
+ scene.fog.far=underwater?(life?.state.equipped?55:20):(scenic?600:isMobile?310:(night?540:THREE.MathUtils.lerp(560,510,dusk)));
+ scene.fog.color.copy(underwater?SKY_WATER_COL:skyTmpCol);if(underground){scene.fog.near=8;scene.fog.far=105;scene.fog.color.set('#202c36');}
+ water.visible=!underground;
+ waterDuskUniforms.uWaterUnderwater.value=underwater?1:0;
+ if(water.material?.isMeshStandardMaterial){
+  water.material.opacity=underwater?.62:THREE.MathUtils.lerp(.91,.96,Math.max(wDusk,wNight*.6));
+  water.material.envMapIntensity=night?.36:THREE.MathUtils.lerp(.78,.85,dusk);
+  water.material.roughness=THREE.MathUtils.lerp(.24,.18,dusk);
+ }
+ scene.background.copy(scene.fog.color);const segment=dusk>.5?4:Math.floor(dayClock/60);if(segment!==lastSky){const skyTxt=['晴朗 · 上午','暖阳 · 午后','宁静 · 夜晚','夜色 · 深夜','蓝调 · 黄昏'][segment];$('daytime').textContent=skyTxt;const sDay=$('settings-daytime');if(sDay)sDay.textContent=skyTxt;lastSky=segment;}syncCameraClip();}
 
 function notify(msg){$('toast').textContent=msg;$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),msg.length>28?4800:2400)}
 function getAudio(){
@@ -599,7 +770,7 @@ function toggleFly(){if(metro?.seat())return;if(commute?.isRiding()){notify('先
 function openMenu(){pointerRecovery.hide();story?.suspend();refreshTimeControls();sceneAudio.suspend();metro?.suspend();if(active)saves?.save('auto');pendingMine=null;active=false;keys.clear();touchMovement?.reset();pressedAt.clear();releaseAt.clear();mouseHeld=-1;dragging=false;$('menu').classList.remove('hidden');document.body.classList.add('in-menu');$('menu-title').innerHTML=started?'歇一会儿。<br><em>世界在等你。</em>':'你的世界。<br><em>由你搭建。</em>';$('menu-description').innerHTML=started?`已挖掘 ${mined} 块 · 已放置 ${placed} 块<br>你的下一座建筑，会是什么？`:'初到上海，从一张明信片开始。<br>逛南京路，过江看陆家嘴，再到豫园喝一杯茶。';$('play').innerHTML=(started?'继续探索':'开启上海之旅')+'';$('play').focus();}
 function recordCityEvent(e){quests?.record(e);story?.record(e);}
 function enter(){if(!bootReady)return;document.documentElement.dataset.gameStarted='true';document.dispatchEvent(new Event('block-island-enter'));$('loading-music-credit')?.setAttribute('hidden','');mobilePacer.reset();active=true;if(!started){teleport(LANDMARKS.bund);lookTowards({x:201,y:76,z:88});flushSuperGroups(256);started=true;notify('欢迎来到跨年外滩夜景 · 按 K（点烟花）看「新年快乐」烟花，按 T 切白天，按 M 传送南京路');}document.body.classList.remove('in-menu');$('menu').classList.add('hidden');beep(1);music.start();sceneAudio.start();if(story?.maybeStart())return;canvas.focus();if(cursorFree)setFreeCursor(false,false);if(!touch&&!dragMode&&document.pointerLockElement!==canvas){try{const result=canvas.requestPointerLock?.();if(result?.catch)result.catch(()=>{fallback=true;pointerRecovery.show();});if(!canvas.requestPointerLock){fallback=true;notify('按住鼠标拖动环顾 · Q 挖掘，E 放置');}}catch{fallback=true;pointerRecovery.show();}}}
-$('play').onclick=async()=>{if(!bootReady)return;if(isMobile)void mobileLayout?.requestNative().then(onResize);try{const ctx=getAudio();if(ctx&&ctx.state==='suspended')ctx.resume()?.catch(()=>{});}catch(_){}if(started){enter();return;}$('play').disabled=true;$('play').textContent='正在找回你的小岛…';try{let restored=false;try{restored=await (saves?.continueLatest?.()??Promise.resolve(false));}catch(error){notify(error.message||'存档读取失败，请稍后重试。');return;}if(!restored&&!started)enter();}finally{$('play').disabled=false;$('play').textContent=started?'继续探索':'重试读取存档';}};$('pause').onclick=()=>{document.exitPointerLock?.();openMenu()};$('respawn').onclick=()=>{respawn();enter()};$('sound').onclick=()=>{sound=!sound;music.setSound(sound);if(sound){music.start();if(active)sceneAudio.start();}if(!sound){story?.suspend();sceneAudio.suspend();metro?.suspend();}$('sound').textContent='声音：'+(sound?'开':'关');$('sound').setAttribute('aria-pressed',String(sound))};
+$('play').onclick=async()=>{if(!bootReady)return;if(isMobile)void mobileLayout?.requestNative().then(onResize);try{const ctx=getAudio();if(ctx&&ctx.state==='suspended')ctx.resume()?.catch(()=>{});}catch(_){}if(started){enter();return;}$('play').disabled=true;$('play').textContent='正在找回你的小岛…';const duskShowcase=runtimeParams.get('dusk')==='1'&&runtimeParams.get('test')!=='1';if(duskShowcase)story?.bypassAutoStart?.();try{let restored=false;try{restored=await (saves?.continueLatest?.()??Promise.resolve(false));}catch(error){notify(error.message||'存档读取失败，请稍后重试。');return;}if(!restored&&!started)enter();if(duskShowcase&&started){dayClock=120;weather.state.setMode('clear');setFlight(false);gliding=false;teleport({x:32.4,y:26,z:48});lookTowards({x:178,y:74,z:86});updateSky(0);refreshTimeControls();notify('黄昏蓝调体验（18:00）· 你正站在外滩观景步道护栏旁，正对陆家嘴天际线！');}}finally{$('play').disabled=false;$('play').textContent=started?'继续探索':'重试读取存档';}};$('pause').onclick=()=>{document.exitPointerLock?.();openMenu()};$('respawn').onclick=()=>{respawn();enter()};$('sound').onclick=()=>{sound=!sound;music.setSound(sound);if(sound){music.start();if(active)sceneAudio.start();}if(!sound){story?.suspend();sceneAudio.suspend();metro?.suspend();}$('sound').textContent='声音：'+(sound?'开':'关');$('sound').setAttribute('aria-pressed',String(sound))};
 let cursorFree=false,settingsPanel;
 const pointerRecovery=createPointerRecovery({document,canvas,eligible:()=>active&&!touch&&!dragMode&&!cursorFree&&!isAnyDialogOpen()});
 function isAnyDialogOpen(){return Boolean($('settings-dialog')?.open||$('tasks-dialog')?.open||quests?.isPanelOpen?.()||npcGuides?.isPanelOpen?.()||activity?.isPanelOpen?.()||restaurant?.isPanelOpen?.()||skyline?.isPanelOpen?.()||life?.isPanelOpen?.()||adventure?.isPanelOpen?.()||document.querySelector?.('dialog[open]'));}
@@ -777,18 +948,22 @@ function frame(now){
   camera.position.set(pos.x,pos.y+1.62,pos.z);camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld();camera.getWorldDirection(direction);target=trace(world,camera.position,direction);outline.visible=!!target;if(target)outline.position.set(target.x+.5,target.y+.5,target.z+.5);
   if((mouseHeld!==-1||inputKeys.has('KeyQ'))&&now-lastAction>260)edit(mouseHeld===2);tickMining(dt);
   hudTime+=dt;if(hudTime>.15){hudText('coordinates',`X ${(pos.x-40).toFixed(1)} · Y ${pos.y.toFixed(1)} · Z ${(pos.z-40).toFixed(1)}`);hudText('target',target?BLOCKS[target.id].name:'');const nearby=life?.hasUseTarget()?null:companions.nearest(pos,camera),npcVis=!!nearby;if(npcVis!==lastNpcPrompt){(hudEls.npcPrompt??$('npc-prompt'))?.classList.toggle('visible',npcVis);lastNpcPrompt=npcVis;}hudText('npc-prompt',nearby?`沪宝龙 · G 打招呼 / 跳舞 · H ${nearby.follow?'停止跟随':'一起散步'}`:'');hudTime=0;}
-  updateHudHidden(hudEls.glideStatus??$('glide-status'),!gliding);if(gliding)hudText('glide-status',grounded?'滑翔伞准备好了 · 走向边缘起飞':'滑翔中 · WASD 转向 · Shift 下降 · P 收伞');life.tick(dt,{night:dayClock>=120,moving:inputKeys.has('KeyW')||inputKeys.has('KeyA')||inputKeys.has('KeyS')||inputKeys.has('KeyD'),racing:!!adventure.state.race});companions.update(dt,pos,camera,elapsed);const effect=adventure.tick(dt,pos,elapsed,dayClock>=120);if(effect?.bounce&&!flying){vy=effect.bounce;grounded=false;beep(1);}
+  updateHudHidden(hudEls.glideStatus??$('glide-status'),!gliding);if(gliding)hudText('glide-status',grounded?'滑翔伞准备好了 · 走向边缘起飞':'滑翔中 · WASD 转向 · Shift 下降 · P 收伞');life.tick(dt,{night:dayClock>=NIGHT_CLOCK,moving:inputKeys.has('KeyW')||inputKeys.has('KeyA')||inputKeys.has('KeyS')||inputKeys.has('KeyD'),racing:!!adventure.state.race});companions.update(dt,pos,camera,elapsed);const effect=adventure.tick(dt,pos,elapsed,dayClock>=NIGHT_CLOCK,currentDuskFactor);if(effect?.bounce&&!flying){vy=effect.bounce;grounded=false;beep(1);}
  }else if(!started){chunkWork.process(isMobile?2:3);if(!chunkWork.pending)flushSuperGroups(2);camera.position.set(32+Math.sin(elapsed*.03)*1.5,29.8,68+Math.cos(elapsed*.025)*1.0);camera.lookAt(126,52,42);outline.visible=false;}
- const area=soundScene(pos,dayClock>=120);
- music.update({playing:active||story?.filming,night:dayClock>=120,festival:adventure?.isShowActive(),hidden:document.hidden,sceneTrack:area.track,dt});
+ const area=soundScene(pos,dayClock>=NIGHT_CLOCK);
+ music.update({playing:active||story?.filming,night:dayClock>=NIGHT_CLOCK,festival:adventure?.isShowActive(),hidden:document.hidden,sceneTrack:area.track,dt});
  hudText('music-track',music.track.name+' · '+(music.automatic?area.name:adventure?.isShowActive()?'明珠夜游变奏':'手选曲目'));const mc=hudEls.musicChoice??$('music-choice');if(mc&&mc.value!==music.track.id)mc.value=music.track.id;
  const festival=adventure?.isShowActive(),showTime=adventure?.show.elapsed??0;
- skyline.tick(active?dt:0,{night:dayClock>=120,festival,time:elapsed,showTime});
- updateSky(active?dt:0);const climate=weather.tick(active?dt:0,dayClock);const hts=hudEls.hudTimeSlider??$('hud-time-slider');if(hts&&!isScrubbingTime&&document.activeElement!==hts){const mins=String(clockMinutes(dayClock));if(hts.value!==mins)hts.value=mins;}civil.tick(active?dt:0,{night:dayClock>=120,rain:climate.rain,dayClock,festival,showTime,time:elapsed});if(carried){const q=boatWorld(carried.root,carried.local);pos.x+=q.x-carried.old.x;pos.z+=q.z-carried.old.z;pos.y+=carried.root.position.y+carried.top-carried.y;camera.position.set(pos.x,pos.y+1.62,pos.z);}hudText('weather-status',climate.name+' · 湿度 '+climate.humidity+'%');const sWeather=hudEls.settingsWeather??$('settings-weather-status');if(sWeather)hudText('settings-weather-status',(hudEls.weatherStatus??$('weather-status'))?.textContent??'');const sRender=hudEls.settingsRender??$('settings-render-mode'),rMode=hudEls.renderMode??$('render-mode');if(sRender&&rMode)hudText('settings-render-mode',rMode.textContent);if(clouds.tick)clouds.tick(active?dt:0,elapsed,climate);
+ updateSky(active?dt:0);
+ skyline.tick(active?dt:0,{night:dayClock>=NIGHT_CLOCK,festival,time:elapsed,showTime,duskFactor:currentDuskFactor});
+ waterDuskUniforms.uWaterTime.value=elapsed;
+ if(waterNormalMap&&water.visible){waterNormalMap.offset.x=(elapsed*.008)%1;waterNormalMap.offset.y=(elapsed*.004)%1;}
+ const climate=weather.tick(active?dt:0,dayClock);
+ waterDuskUniforms.uWaterOvercast.value=Math.min(1,Math.max(climate.rain,climate.fog*.85,climate.cloud*.55));const hts=hudEls.hudTimeSlider??$('hud-time-slider');if(hts&&!isScrubbingTime&&document.activeElement!==hts){const mins=String(clockMinutes(dayClock));if(hts.value!==mins)hts.value=mins;}civil.tick(active?dt:0,{night:dayClock>=NIGHT_CLOCK,rain:climate.rain,dayClock,festival,showTime,time:elapsed});if(carried){const q=boatWorld(carried.root,carried.local);pos.x+=q.x-carried.old.x;pos.z+=q.z-carried.old.z;pos.y+=carried.root.position.y+carried.top-carried.y;camera.position.set(pos.x,pos.y+1.62,pos.z);}hudText('weather-status',climate.name+' · 湿度 '+climate.humidity+'%');const sWeather=hudEls.settingsWeather??$('settings-weather-status');if(sWeather)hudText('settings-weather-status',(hudEls.weatherStatus??$('weather-status'))?.textContent??'');const sRender=hudEls.settingsRender??$('settings-render-mode'),rMode=hudEls.renderMode??$('render-mode');if(sRender&&rMode)hudText('settings-render-mode',rMode.textContent);if(clouds.tick)clouds.tick(active?dt:0,elapsed,climate);
  if(active&&!activity?.isRiding()&&!yuyuan?.isRiding()&&(commute?.ride?.vehicle||(pos.y<=28.5&&pos.x>=-40))&&!metroInterior(pos)){const hit=trafficContact({agents:civil.traffic.agents,player:pos,vehicle:commute?.ride?.vehicle,world,blocked:(x,y,z)=>staticCollides(x,y,z)});if(hit){const v=commute?.ride?.vehicle;if(v){v.root.position.set(hit.point.x,hit.point.y,hit.point.z);v.speed=0;v.throttle=0;v.shock=.8;v.impactCooldown=.4;}else{Object.assign(pos,hit.point);camera.position.set(pos.x,pos.y+1.62,pos.z);vy=0;}if(hit.speed>.2&&elapsed>trafficHitUntil){trafficHitUntil=elapsed+1.2;const damage=Math.min(6,Math.max(1,Math.ceil(hit.speed*.8)));life.state.hurt(damage);sceneAudio.horn();notify(life.state.survival?'被来车撞到 · 生命 -'+damage:'被来车碰到，已退到车旁。');}}}
  const flashOp=active?String(Math.max(0,(trafficHitUntil-elapsed-.6)*.6)):'0';if(flashOp!==lastFlashOpacity){trafficFlash.style.opacity=flashOp;lastFlashOpacity=flashOp;}
- sceneAudio.update(active?dt:0,{playing:active,hidden:document.hidden,sound,volume:music.volume,pos,yaw,agents:civil.traffic.agents,tram:activity?.tramAgent,vendors:getAudioVendors,riding:commute?.isRiding()||activity?.isRiding()||yuyuan?.isRiding()||metro?.isRiding(),walking:footContact&&Math.abs(vy)<.6&&!flying&&!gliding&&!story?.filming&&!isSwimming({feet:pos.y,dry:metroInterior(pos)}),travel:footTravel,dialogue:npcGuides?.isPanelOpen(),night:dayClock>=120,rain:climate.rain,weatherType:climate.type,rainExposure:climate.rain>.01?rainExposure(world,pos):0});
- yuyuan?.tick(active?dt:0,{night:dayClock>=120,keys:active?inputKeys:EMPTY_KEYS,camera,highView:isHighView(),isMobile});privateSuites?.tick(active,active?dt:0);towerInteriors?.tick(active);restaurant?.tick(active?dt:0);if(towerInteriors?.getPrompt())updateHudHidden(hudEls.skylinePrompt??$('skyline-prompt'),true);if(privateSuites?.getPrompt())updateHudHidden(hudEls.peacePrompt??$('peace-prompt'),true);cityMedia.tick(active?dt:0,{dayClock,festival,showTime,time:elapsed});lujiazuiShow.tick(active?dt:0,{active:festival,time:showTime});residents?.tick(active?dt:0);parkLife.tick(active?dt:0);npcGuides?.tick(active?dt:0);rainCrowd?.tick(active?dt:0,climate.rain);quests?.tick(active?dt:0,active&&!document.hidden&&!npcGuides?.isPanelOpen());const commuteText=commute?.tick(active?dt:0,active?inputKeys:EMPTY_KEYS);updateHudHidden(hudEls.commuteStatus??$('commute-status'),!active||!commuteText);hudText('commute-label',commuteText||'');const drive=commute?.ride?.vehicle;updateHudHidden(hudEls.driveMeter??$('drive-meter'),!drive||!['bicycle','car'].includes(drive.kind));const power=Math.round(Math.abs(drive?.throttle??0)*100),dtEl=hudEls.driveThrottle??$('drive-throttle');if(dtEl&&Number(dtEl.value)!==power)dtEl.value=power;hudText('drive-power',drive?.brake?'刹车':power+'%');const civilPrompt=civil?.getPrompt?.(),guideEl=hudEls.guidePrompt??$('guide-prompt');if(civilPrompt&&active&&!commute?.isRiding()&&!yuyuan?.isRiding()){updateHudHidden(guideEl,false);updateHudText(guideEl,civilPrompt);}else if(!active||commute?.isRiding()||yuyuan?.isRiding())updateHudHidden(guideEl,true);updateHudHidden(hudEls.runStatus??$('run-status'),!active||isMobile||touch||commute?.isRiding()||metro?.isRiding()||yuyuan?.isRiding()||flying||gliding);if(!isMobile&&!touch)hudText('run-status',isSwimming({feet:pos.y,dry:metroInterior(pos)})?'游泳 · 空格上浮 · Shift 下潜':runLocked?'持续跑步 · CapsLock 切回步行':'Shift 跑步 · CapsLock 持续跑步');const rideCamera=commute?.cameraPose(yaw,pitch)??yuyuan?.cameraPose(yaw,pitch)??privateSuites?.cameraPose(yaw,pitch)??towerInteriors?.cameraPose(yaw,pitch);if(rideCamera&&active){camera.position.set(rideCamera.position.x,rideCamera.position.y,rideCamera.position.z);camera.lookAt(rideCamera.focus.x,rideCamera.focus.y,rideCamera.focus.z);}const inConv=Boolean(document.body.classList?.contains?.('in-conversation'));const highW=isHighView();for(const label of wayfindingLabels){const d2=label.position.distanceToSquared(camera.position);label.visible=!inConv&&d2>16&&(highW?d2<(isMobile?16900:32400):d2<9025);}story?.tick(active?dt:0,active&&!document.hidden);contextGuideClock+=dt;if(contextGuideClock>=.25||(!active||document.hidden||story?.filming)&&contextGuide.current){contextGuide.tick(Math.min(contextGuideClock,.25),{playing:active&&!document.hidden,journey:story?.state,pos,touch:isMobile||touch,creative:!life?.state.survival,nearCar:commuteText==='V 接管汽车',night:dayClock>=120,nearBund:Math.hypot(pos.x-LANDMARKS.bund.x,pos.z-LANDMARKS.bund.z)<45,quiet:!!story?.filming||inConv||Boolean(document.body.classList?.contains?.('quest-intro-showing'))});contextGuideClock=0;}if(story?.filming){chunkWork.process(isMobile?2:3);story.filmFrame(storyDt);}photo?.update();renderScene();lastFrameWorkMs=performance.now()-frameWorkStart;performanceProbe?.frame(now,lastFrameWorkMs,active||story?.filming);
+ sceneAudio.update(active?dt:0,{playing:active,hidden:document.hidden,sound,volume:music.volume,pos,yaw,agents:civil.traffic.agents,tram:activity?.tramAgent,vendors:getAudioVendors,riding:commute?.isRiding()||activity?.isRiding()||yuyuan?.isRiding()||metro?.isRiding(),walking:footContact&&Math.abs(vy)<.6&&!flying&&!gliding&&!story?.filming&&!isSwimming({feet:pos.y,dry:metroInterior(pos)}),travel:footTravel,dialogue:npcGuides?.isPanelOpen(),night:dayClock>=NIGHT_CLOCK,rain:climate.rain,weatherType:climate.type,rainExposure:climate.rain>.01?rainExposure(world,pos):0});
+ yuyuan?.tick(active?dt:0,{night:dayClock>=NIGHT_CLOCK,keys:active?inputKeys:EMPTY_KEYS,camera,highView:isHighView(),isMobile});privateSuites?.tick(active,active?dt:0);towerInteriors?.tick(active);restaurant?.tick(active?dt:0);if(towerInteriors?.getPrompt())updateHudHidden(hudEls.skylinePrompt??$('skyline-prompt'),true);if(privateSuites?.getPrompt())updateHudHidden(hudEls.peacePrompt??$('peace-prompt'),true);cityMedia.tick(active?dt:0,{dayClock,festival,showTime,time:elapsed});lujiazuiShow.tick(active?dt:0,{active:festival,time:showTime});residents?.tick(active?dt:0);parkLife.tick(active?dt:0);npcGuides?.tick(active?dt:0);rainCrowd?.tick(active?dt:0,climate.rain);quests?.tick(active?dt:0,active&&!document.hidden&&!npcGuides?.isPanelOpen());const commuteText=commute?.tick(active?dt:0,active?inputKeys:EMPTY_KEYS);updateHudHidden(hudEls.commuteStatus??$('commute-status'),!active||!commuteText);hudText('commute-label',commuteText||'');const drive=commute?.ride?.vehicle;updateHudHidden(hudEls.driveMeter??$('drive-meter'),!drive||!['bicycle','car'].includes(drive.kind));const power=Math.round(Math.abs(drive?.throttle??0)*100),dtEl=hudEls.driveThrottle??$('drive-throttle');if(dtEl&&Number(dtEl.value)!==power)dtEl.value=power;hudText('drive-power',drive?.brake?'刹车':power+'%');const civilPrompt=civil?.getPrompt?.(),guideEl=hudEls.guidePrompt??$('guide-prompt');if(civilPrompt&&active&&!commute?.isRiding()&&!yuyuan?.isRiding()){updateHudHidden(guideEl,false);updateHudText(guideEl,civilPrompt);}else if(!active||commute?.isRiding()||yuyuan?.isRiding())updateHudHidden(guideEl,true);updateHudHidden(hudEls.runStatus??$('run-status'),!active||isMobile||touch||commute?.isRiding()||metro?.isRiding()||yuyuan?.isRiding()||flying||gliding);if(!isMobile&&!touch)hudText('run-status',isSwimming({feet:pos.y,dry:metroInterior(pos)})?'游泳 · 空格上浮 · Shift 下潜':runLocked?'持续跑步 · CapsLock 切回步行':'Shift 跑步 · CapsLock 持续跑步');const rideCamera=commute?.cameraPose(yaw,pitch)??yuyuan?.cameraPose(yaw,pitch)??privateSuites?.cameraPose(yaw,pitch)??towerInteriors?.cameraPose(yaw,pitch);if(rideCamera&&active){camera.position.set(rideCamera.position.x,rideCamera.position.y,rideCamera.position.z);camera.lookAt(rideCamera.focus.x,rideCamera.focus.y,rideCamera.focus.z);}const inConv=Boolean(document.body.classList?.contains?.('in-conversation'));const highW=isHighView();for(const label of wayfindingLabels){const d2=label.position.distanceToSquared(camera.position);label.visible=!inConv&&d2>16&&(highW?d2<(isMobile?16900:32400):d2<9025);}story?.tick(active?dt:0,active&&!document.hidden);contextGuideClock+=dt;if(contextGuideClock>=.25||(!active||document.hidden||story?.filming)&&contextGuide.current){contextGuide.tick(Math.min(contextGuideClock,.25),{playing:active&&!document.hidden,journey:story?.state,pos,touch:isMobile||touch,creative:!life?.state.survival,nearCar:commuteText==='V 接管汽车',night:dayClock>=120,nearBund:Math.hypot(pos.x-LANDMARKS.bund.x,pos.z-LANDMARKS.bund.z)<45,quiet:!!story?.filming||inConv||Boolean(document.body.classList?.contains?.('quest-intro-showing'))});contextGuideClock=0;}if(story?.filming){chunkWork.process(isMobile?2:3);story.filmFrame(storyDt);}photo?.update();renderScene();lastFrameWorkMs=performance.now()-frameWorkStart;performanceProbe?.frame(now,lastFrameWorkMs,active||story?.filming);
 }
 function onResize(){
  mobileLayout?.apply();touchMovement?.reset();mobilePacer.reset();
@@ -874,9 +1049,10 @@ if(['localhost','127.0.0.1'].includes(location.hostname))window.__game={
   setPos:(x,y,z)=>{teleport({x,y,z});pos.x=x;pos.y=y;pos.z=z;ensureChunks({x,y,z},true,true);camera.position.set(x,y+1.62,z);},
  setLujiazuiPhase,
   lookAt:(x,y,z)=>{lookTowards({x,y,z});camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld();renderScene();},
-  setTime:(min)=>{dayClock=phaseFromMinutes(min);updateSky(0);const n=dayClock>=120;skyline?.tick?.(0,{night:n,festival:false,time:0,showTime:0});adventure?.show?.tick?.(0,n,0);civil?.tick?.(0,{night:n,rain:0,dayClock,festival:false,showTime:0,time:0});},
-  setNight:()=>{dayClock=165;updateSky(0);skyline?.tick?.(0,{night:true,festival:false,time:0,showTime:0});adventure?.show?.tick?.(0,true,0);civil?.tick?.(0,{night:true,rain:0,dayClock:165,festival:false,showTime:0,time:0});},
-  setDay:()=>{dayClock=36;updateSky(0);skyline?.tick?.(0,{night:false,festival:false,time:0,showTime:0});adventure?.show?.tick?.(0,false,0);civil?.tick?.(0,{night:false,rain:0,dayClock:36,festival:false,showTime:0,time:0});},
+  setTime:(min)=>{dayClock=phaseFromMinutes(min);updateSky(0);const n=dayClock>=NIGHT_CLOCK;skyline?.tick?.(0,{night:n,festival:false,time:0,showTime:0,duskFactor:currentDuskFactor});adventure?.show?.tick?.(0,n,0,currentDuskFactor);const cl=weather?.tick?.(0,dayClock);if(clouds?.tick&&cl)clouds.tick(0,elapsed,cl);civil?.tick?.(0,{night:n,rain:cl?.rain??0,dayClock,festival:false,showTime:0,time:0});},
+  setWeather:(mode,fieryTier)=>{weather?.state?.setMode?.(mode);if(fieryTier!==undefined)weather?.setFieryTier?.(fieryTier);const cl=weather?.tick?.(60,dayClock);if(clouds?.tick&&cl)clouds.tick(60,elapsed,cl);},
+  setNight:()=>{dayClock=165;updateSky(0);skyline?.tick?.(0,{night:true,festival:false,time:0,showTime:0,duskFactor:0});adventure?.show?.tick?.(0,true,0,0);const cl=weather?.tick?.(0,165);if(clouds?.tick&&cl)clouds.tick(0,elapsed,cl);civil?.tick?.(0,{night:true,rain:cl?.rain??0,dayClock:165,festival:false,showTime:0,time:0});},
+  setDay:()=>{dayClock=36;updateSky(0);skyline?.tick?.(0,{night:false,festival:false,time:0,showTime:0,duskFactor:0});adventure?.show?.tick?.(0,false,0,0);const cl=weather?.tick?.(0,36);if(clouds?.tick&&cl)clouds.tick(0,elapsed,cl);civil?.tick?.(0,{night:false,rain:cl?.rain??0,dayClock:36,festival:false,showTime:0,time:0});},
   render:()=>{camera.position.set(pos.x,pos.y+1.62,pos.z);camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld();renderScene();},
   scene,renderer,enter:()=>enter(),terrainChunkKeys:()=>[...chunks.keys()]
 };

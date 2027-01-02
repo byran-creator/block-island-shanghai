@@ -158,7 +158,151 @@ export function createCityTraffic({scene,world,getPos,routePose,cars,solids=null
  for(const r of signalRoots){r.updateMatrixWorld(true);r.traverse(o=>{if(o.isMesh&&o.geometry.type==='BoxGeometry'){const b=new THREE.Box3().setFromObject(o);solids?.add(b.min.x,b.min.y,b.min.z,b.max.x,b.max.y,b.max.z,'traffic-light');}});}
  function officer(signal,i){let point;for(const [dx,dz]of [[5.5,-8],[-5.5,8],[8,-8]])if(clearPoint(signal.x+dx,signal.z+dz)&&!roadContains(signal.x+dx,signal.z+dz)){point={x:signal.x+dx,z:signal.z+dz};break;}if(!point)return;const r=new THREE.Group();r.position.set(point.x,26,point.z);root.add(r);cube(r,'#88b4d5',0,1,0,.46,.7,.3);cube(r,'#d4eb69',0,1.06,-.17,.45,.53,.08);for(const y of [.86,1.23])cube(r,'#eef6ed',0,y,-.22,.47,.06,.03);cube(r,'#e3b38b',0,1.61,0,.34,.34,.33);cube(r,'#f0f2ee',0,1.83,0,.43,.15,.42);cube(r,'#243649',0,1.77,-.17,.4,.06,.14);for(const x of [-.12,.12])cube(r,'#293a52',x,.38,0,.18,.76,.23);const arm=new THREE.Group();arm.position.set(.31,1.3,0);cube(arm,'#88b4d5',0,-.22,0,.16,.45,.18);cube(arm,'#f2efdf',0,-.49,0,.17,.18,.18);r.add(arm);cube(r,'#88b4d5',-.3,1,0,.16,.58,.18);styleNpc({root:r,torso:r.children[0],head:r.children[4],arms:[arm,r.children[10]],legs:[r.children[7],r.children[8]]},i,'officer');r.updateMatrixWorld(true);for(const c of r.children)if(c!==arm)c.traverse(o=>{o.matrixAutoUpdate=false;});officers.push({root:r,arm,signal,phase:i});}
  signals.filter((s,i)=>i!==2&&s.id!=='stele-66').forEach(officer);
- function bus(route,i){const r=new THREE.Group();r.name='blue-white-city-bus';root.add(r);cube(r,'#e7eeed',0,1.1,0,1.65,1.65,4.8);cube(r,'#287aad',0,.42,0,1.7,.38,4.82);cube(r,'#273d4a',0,1.56,-2.43,1.45,.92,.05);cube(r,'#395866',0,1.5,2.43,1.45,.85,.05);cube(r,'#e8eeed',0,2.02,0,1.7,.15,4.9);for(const x of [-.83,.83]){for(let z=-1.65;z<=1.75;z+=.8)cube(r,'#578b9b',x,1.48,z,.05,.8,.67);for(const z of [-1.5,1.5])cube(r,'#202d35',x,.3,z,.18,.6,.6);}for(const z of [-1.45,.9])cube(r,'#213b49',-.85,1,z,.05,1.3,.6);cube(r,'#a3cad1',-.88,1.2,-1.45,.03,.82,.46);board(r,route.id==='bund'?'游1 · 滨江环线':'游2 · 陆家嘴',0,1.87,-2.47,1.35,.24);const lights=[-.54,.54].map(x=>cube(r,'#fff4ae',x,.66,-2.48,.24,.17,.06,true));r.updateMatrixWorld(true);for(const c of r.children)c.traverse(o=>{o.matrixAutoUpdate=false;});const t=80+i*route.samples.lengthMeters/2;return {root:r,lights,route:route.samples,t:t%route.samples.lengthMeters,dir:1,lane:2.2,speed:2.6,halfLength:2.45,halfWidth:.93,height:2.1,kind:'bus',stopD:80,stopCooldown:0,dwell:0,crossings:routeCrossings(route.samples,signals)};}
+ // Authentic Shanghai Sunwin SWB6129BEV "白金刚" flagship pure-electric bus (申沃9系全低地板 · 久事纯净白+海派蓝绿腰带 · 1 merged mesh + 2 LED headlamps + front/side amber LED matrix signs!)
+ const busBodyMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.28,metalness:.26,envMapIntensity:.95});
+ const busLampMat=new THREE.MeshBasicMaterial({color:'#fff9dc'});
+ const busHeadsignCache=new Map();
+ function busHeadsign(parent,text,x,y,z,w,h,angle=0){
+  let entry=busHeadsignCache.get(text);
+  if(!entry){
+   const c=document.createElement('canvas');c.width=256;c.height=64;
+   const ctx=c.getContext('2d');
+   ctx.fillStyle='#0d1218';ctx.fillRect(0,0,256,64);
+   ctx.fillStyle='#1a222b';ctx.fillRect(4,4,248,56);
+   ctx.fillStyle='#0d1218';ctx.fillRect(8,8,240,48);
+   ctx.fillStyle='#ffbe48';ctx.font='bold 29px sans-serif';ctx.textAlign='center';
+   ctx.fillText(text,128,43);
+   const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;
+   entry=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});
+   busHeadsignCache.set(text,entry);
+  }
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),entry);
+  m.position.set(x,y,z);m.rotation.y=angle;m.userData.range=125;m.userData.panel=true;
+  parent.add(m);return m;
+ }
+ function createSunwinBusGeometry(){
+  const pos=[],col=[];
+  const quad=(pts,hex)=>{const c=new THREE.Color(hex);for(const i of [0,1,2,0,2,3]){pos.push(...pts[i]);col.push(c.r,c.g,c.b);}};
+  const bx=(x,y,z,w,h,d,hex)=>{
+   const a=x-w/2,b=x+w/2,l=y-h/2,t=y+h/2,f=z-d/2,r=z+d/2;
+   quad([[a,l,f],[a,t,f],[b,t,f],[b,l,f]],hex);quad([[a,l,r],[b,l,r],[b,t,r],[a,t,r]],hex);
+   quad([[a,l,f],[a,l,r],[a,t,r],[a,t,f]],hex);quad([[b,l,f],[b,t,f],[b,t,r],[b,l,r]],hex);
+   quad([[a,t,f],[a,t,r],[b,t,r],[b,t,f]],hex);quad([[a,l,f],[b,l,f],[b,l,r],[a,l,r]],hex);
+  };
+  const wheel=(cx,cy,cz,rad,w)=>{
+   const segs=10,x0=cx-w/2,x1=cx+w/2;
+   for(let s=0;s<segs;s++){
+    const a0=s/segs*Math.PI*2,a1=(s+1)/segs*Math.PI*2;
+    const y0=cy+Math.sin(a0)*rad,z0=cz+Math.cos(a0)*rad,y1=cy+Math.sin(a1)*rad,z1=cz+Math.cos(a1)*rad;
+    quad([[x0,y0,z0],[x1,y0,z0],[x1,y1,z1],[x0,y1,z1]],'#1c2228');
+    const rim=rad*.62,hub=rad*.26;
+    const ry0=cy+Math.sin(a0)*rim,rz0=cz+Math.cos(a0)*rim,ry1=cy+Math.sin(a1)*rim,rz1=cz+Math.cos(a1)*rim;
+    const hy0=cy+Math.sin(a0)*hub,hz0=cz+Math.cos(a0)*hub,hy1=cy+Math.sin(a1)*hub,hz1=cz+Math.cos(a1)*hub;
+    const sx=cx<0?x0-.005:x1+.005;
+    if(cx>0){
+     quad([[sx,y0,z0],[sx,ry0,rz0],[sx,ry1,rz1],[sx,y1,z1]],'#232b32');
+     quad([[sx,ry0,rz0],[sx,hy0,hz0],[sx,hy1,hz1],[sx,ry1,rz1]],s%2?'#c7d2da':'#aebbc4');
+     quad([[sx,cy,cz],[sx,hy1,hz1],[sx,hy0,hz0],[sx,cy,cz]],'#36424c');
+    }else{
+     quad([[sx,y1,z1],[sx,ry1,rz1],[sx,ry0,rz0],[sx,y0,z0]],'#232b32');
+     quad([[sx,ry1,rz1],[sx,hy1,hz1],[sx,hy0,hz0],[sx,ry0,rz0]],s%2?'#c7d2da':'#aebbc4');
+     quad([[sx,cy,cz],[sx,hy0,hz0],[sx,hy1,hz1],[sx,cy,cz]],'#36424c');
+    }
+   }
+  };
+  const white='#f0f4f7',pearl='#dfe7ec',blue='#1677ba',teal='#28b5a6',black='#151c23',graphite='#26313a',glassLo='#284c60',glassHi='#3f6e86',chrome='#cfd8df',redLed='#df3038',greenPlate='#3dc26e';
+  // 1. Low-floor graphite chassis skirt + 4 sculpted cylindrical tires & deep-dish alloy rims (wheel wells tucked cleanly inside white fender!)
+  bx(0,.32,0,1.70,.16,4.76,graphite);
+  for(const sx of [-1,1])for(const sz of [-1.48,1.48]){
+   bx(sx*.72,.38,sz,.16,.52,.72,'#14191f'); // Recessed dark wheel well cleanly inside ±0.88 body
+   wheel(sx*.80,.34,sz,.33,.19);
+  }
+  // 2. Main pure ceramic-white SWB6129BEV body with chamfered aerodynamic front nose & roof brow
+  bx(0,1.18,.04,1.76,1.72,4.68,white);
+  // Sloped raked aerodynamic front fascia (z=-2.30 -> -2.42, outward -Z winding!)
+  quad([[-.88,.36,-2.42],[-.88,.94,-2.40],[.88,.94,-2.40],[.88,.36,-2.42]],white);
+  quad([[-.88,.94,-2.40],[-.86,2.04,-2.30],[.86,2.04,-2.30],[.88,.94,-2.40]],black);
+  quad([[-.79,1.02,-2.404],[-.77,1.78,-2.322],[.77,1.78,-2.322],[.79,1.02,-2.404]],glassLo); // Panoramic front windshield
+  quad([[-.77,1.52,-2.354],[-.77,1.78,-2.322],[.77,1.78,-2.322],[.77,1.52,-2.354]],glassHi); // Sky reflection sheen
+  quad([[-.86,2.04,-2.30],[-.88,2.10,-2.16],[.88,2.10,-2.16],[.86,2.04,-2.30]],white); // Smooth roof brow bevel
+  for(const sx of [-1,1]){
+   const fSide=[[sx*.88,.36,-2.42],[sx*.88,.36,-2.30],[sx*.88,.94,-2.30],[sx*.88,.94,-2.40]];
+   quad(sx<0?fSide:fSide.toReversed(),white);
+   const uSide=[[sx*.88,.94,-2.40],[sx*.88,.94,-2.30],[sx*.88,2.04,-2.30],[sx*.86,2.04,-2.30]];
+   quad(sx<0?uSide:uSide.toReversed(),black);
+  }
+  // 3. Signature Shanghai Jiushi Hai-Pai Blue + Eco-Teal sweeping waist livery
+  bx(0,.62,.02,1.785,.28,4.70,blue);
+  bx(0,.80,.02,1.792,.09,4.70,teal);
+  bx(0,.44,.02,1.782,.09,4.72,graphite);
+  bx(0,.58,-2.425,1.74,.20,.02,blue);
+  bx(0,.72,-2.420,1.74,.06,.02,teal);
+  // 4. Continuous flush-bonded panoramic tinted glasshouse & piano-black belt surround
+  bx(0,1.46,.14,1.782,.96,4.52,black);
+  for(const sx of [-1,1]){
+   for(let wz=-1.52;wz<=1.86;wz+=.84){
+    bx(sx*.895,1.42,wz,.018,.78,.74,glassLo);
+    bx(sx*.897,1.67,wz,.016,.24,.74,glassHi);
+    bx(sx*.893,1.16,wz,.012,.10,.70,'#46423a'); // Subtle warm cabin interior hint
+   }
+  }
+  // 5. Curbside (x=-0.895) wide double-leaf sliding passenger doors + amber step trim + side route frame
+  for(const dz of [-1.72,.28]){
+   bx(-.896,1.14,dz,.025,1.48,.76,black);
+   bx(-.902,1.34,dz-.19,.018,1.02,.32,glassLo);
+   bx(-.902,1.34,dz+.19,.018,1.02,.32,glassLo);
+   bx(-.904,.46,dz,.016,.07,.70,'#f2b238'); // Low-floor accessible yellow step strip
+  }
+  // 6. Sunwin 9-series front fascia details: chrome trim bar, radar sensor panel, headlamp housings, Shanghai 沪A EV plate, twin rabbit-ear mirrors!
+  bx(0,.88,-2.415,1.66,.05,.03,chrome);
+  bx(0,.46,-2.430,.72,.16,.02,black); // Front ADAS radar & intake grille
+  bx(0,.44,-2.442,.36,.11,.015,greenPlate); // Front 沪A EV green plate
+  bx(0,.48,-2.444,.36,.03,.015,'#eef3f6');
+  for(const sx of [-1,1]){
+   bx(sx*.62,.68,-2.426,.34,.18,.03,black); // Matrix LED headlamp bezel
+   bx(sx*.66,.46,-2.428,.16,.08,.02,'#d4dee4'); // Lower corner fog lamp
+   // Extended aerodynamic bus wing mirrors ("兔耳"后视镜) strictly inside ±0.925 x -2.445
+   bx(sx*.87,1.82,-2.35,.10,.05,.18,black);
+   bx(sx*.90,1.64,-2.43,.06,.30,.08,white);
+   bx(sx*.89,1.64,-2.40,.05,.24,.03,'#2a3e4d');
+  }
+  // 7. Contoured Rooftop EV Battery & HVAC Aerodynamic Fairing Pod
+  bx(0,2.08,.06,1.76,.08,4.56,pearl);
+  bx(0,2.20,.12,1.42,.18,3.36,white);
+  bx(0,2.19,-1.64,1.34,.14,.30,pearl);
+  bx(0,2.19,1.88,1.34,.14,.30,pearl);
+  for(const lz of [-.75,.15,1.05])bx(0,2.295,lz,1.02,.025,.52,'#3c4b57'); // Roof HVAC louvers
+  // 8. Sculpted Rear Fascia: piano-black upper mask, high LED brake bar, vertical matrix LED taillights, rear 沪A EV plate
+  bx(0,1.46,2.39,1.68,1.02,.03,black);
+  bx(0,1.48,2.405,1.44,.64,.02,glassLo);
+  bx(0,1.94,2.408,.68,.06,.02,redLed); // High-mounted center brake light
+  for(const sx of [-1,1]){
+   bx(sx*.75,1.22,2.406,.14,.74,.03,black);
+   bx(sx*.75,1.24,2.416,.08,.64,.02,redLed); // Vertical matrix crimson LED taillight
+   bx(sx*.75,.86,2.416,.08,.10,.02,'#ffae32'); // Amber turn signal
+  }
+  bx(0,.52,2.405,.38,.12,.02,greenPlate); // Rear 沪A EV green plate
+  bx(0,.56,2.407,.38,.03,.02,'#eef3f6');
+  bx(0,.34,2.40,1.72,.14,.04,graphite); // Rear bumper diffuser
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  g.computeVertexNormals();g.computeBoundingBox();
+  return g;
+ }
+ const sunwinBusGeo=createSunwinBusGeometry();
+ const busLampGeo=new THREE.BoxGeometry(.26,.08,.04);
+ function bus(route,i){
+  const r=new THREE.Group();r.name='blue-white-city-bus';root.add(r);
+  const body=new THREE.Mesh(sunwinBusGeo,busBodyMat);body.userData.range=285;body.userData.rgbColors=true;r.add(body);
+  const frontSign=busHeadsign(r,route.id==='bund'?'游1 · 滨江环线':'游2 · 陆家嘴',0,1.90,-2.326,1.34,.22,Math.PI);
+  frontSign.rotation.x=-.09;
+  busHeadsign(r,route.id==='bund'?'游1 滨江':'游2 陆家嘴',-.905,1.82,-.92,.64,.16,-Math.PI/2);
+  const lights=[-.62,.62].map(x=>{const m=new THREE.Mesh(busLampGeo,busLampMat);m.position.set(x,.68,-2.444);m.userData.range=285;r.add(m);return m;});
+  r.updateMatrixWorld(true);for(const c of r.children)c.traverse(o=>{o.matrixAutoUpdate=false;});
+  const t=80+i*route.samples.lengthMeters/2;
+  return {root:r,lights,route:route.samples,t:t%route.samples.lengthMeters,dir:1,lane:2.2,speed:2.6,halfLength:2.45,halfWidth:.93,height:2.1,kind:'bus',stopD:80,stopCooldown:0,dwell:0,crossings:routeCrossings(route.samples,signals)};
+ }
  for(const route of CAR_ROUTES.filter(r=>['bund','pudong'].includes(r.id)))for(let i=0;i<2;i++)buses.push(bus(route,i));
  // Follow the street block around instead of turning across both live traffic lanes.
  const rear=CAR_ROUTES.find(r=>r.id==='bund').samples;
